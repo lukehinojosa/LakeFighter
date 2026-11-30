@@ -17,9 +17,9 @@ add_executable(tests
 target_link_libraries(tests PRIVATE core net cyclone cyclone2d ai engine doctest::doctest)
 template_set_warnings(tests)
 
-if(TARGET game_input)
-    target_sources(tests PRIVATE InputTests.cpp)
-    target_link_libraries(tests PRIVATE game_input)
+if(TARGET game_core)
+    target_sources(tests PRIVATE InputTests.cpp CombatTests.cpp)
+    target_link_libraries(tests PRIVATE game_core)
 endif()
 
 if(TARGET net_sockets)

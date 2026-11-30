@@ -17,7 +17,7 @@ public:
     void drawLive(const InputFrame& frame, Vector2 topLeft) const;
 
     // The log, newest at the top
-    void drawHistory(Vector2 topLeft) const;
+    void drawHistory(Vector2 topLeft, int maxRows) const;
 
 private:
     InputHistory mHistory;

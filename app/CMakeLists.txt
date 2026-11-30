@@ -1,5 +1,12 @@
-# Input handling lives in its own library so the unit tests can link it without the rest of the game
-add_library(game_input STATIC
+if(NOT TEMPLATE_YAML_CONFIG)
+    message(FATAL_ERROR "Lake Fighter reads its frame data from YAML, so TEMPLATE_YAML_CONFIG must be ON")
+endif()
+
+# Game logic with no drawing lives in its own library so the unit tests can link it without the rest of the game
+add_library(game_core STATIC
+    src/combat/Arena.cpp
+    src/combat/MoveData.cpp
+    src/fighters/Fighter.cpp
     src/input/Bindings.cpp
     src/input/Direction.cpp
     src/input/InputBuffer.cpp
@@ -7,18 +14,19 @@ add_library(game_input STATIC
     src/input/InputTypes.cpp
     src/input/PlayerInput.cpp
 )
-target_include_directories(game_input PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(game_input PUBLIC engine)
-template_set_warnings(game_input)
+target_include_directories(game_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(game_core PUBLIC engine)
+template_set_warnings(game_core)
 
 add_executable(app
     src/main.cpp
     src/Game.cpp
     src/scenes/MenuScenes.cpp
     src/scenes/TrainingScene.cpp
+    src/ui/FighterView.cpp
     src/ui/InputDisplay.cpp
 )
-target_link_libraries(app PRIVATE engine game_input)
+target_link_libraries(app PRIVATE engine game_core)
 template_set_warnings(app)
 template_add_data_dir(app ${CMAKE_CURRENT_SOURCE_DIR}/assets assets)
 template_add_data_dir(app ${CMAKE_CURRENT_SOURCE_DIR}/config config)

@@ -1,5 +1,6 @@
 #include "InputDisplay.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "../input/Direction.h"
@@ -118,14 +119,15 @@ void InputDisplay::drawLive(const InputFrame& frame, Vector2 topLeft) const
     drawPill({ topLeft.x + width - 78.0f, topLeft.y + 76.0f, 64.0f, 24.0f }, "Start", frame.isHeld(Button::Start));
 }
 
-void InputDisplay::drawHistory(Vector2 topLeft) const
+void InputDisplay::drawHistory(Vector2 topLeft, int maxRows) const
 {
     const float rowHeight = 26.0f;
     const float width = 190.0f;
     const auto& entries = mHistory.getEntries();
-    DrawRectangleRounded({ topLeft.x, topLeft.y, width, rowHeight * InputHistory::MAX_ENTRIES + 12.0f }, 0.05f, 8, kPanel);
+    int rows = std::min(maxRows, (int)entries.size());
+    DrawRectangleRounded({ topLeft.x, topLeft.y, width, rowHeight * maxRows + 12.0f }, 0.05f, 8, kPanel);
 
-    for (int row = 0; row < (int)entries.size(); ++row)
+    for (int row = 0; row < rows; ++row)
     {
         const InputHistory::Entry& entry = entries[row];
         float y = topLeft.y + 6.0f + row * rowHeight;

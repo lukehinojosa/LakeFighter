@@ -1,0 +1,292 @@
+# Lampsilis, the Eastern lampmussel. Edit and press F5 in training to reload, no rebuild needed.
+#
+# Units: distances in world units (the screen is 720 tall), speeds in units per frame, times in frames at 60 Hz.
+# Boxes are [x, y, width, height] from the fighter's feet: x points the way the fighter faces, y points up.
+#
+# Each move lasts startup + active + recovery frames. Startup counts only the frames before the first active one,
+# so a move with startup 3 hits on frame 4.
+#   damage          health taken on hit (scaled down from the third hit of a combo)
+#   hitstun         frames the opponent can't act after being hit
+#   blockstun       frames the opponent can't act after blocking
+#   hitstop         frames both fighters freeze on contact
+#   pushback_hit    how far the opponent slides on hit (pushback_block on block)
+#   guard           mid (block either way), low (crouch to block) or high (stand to block)
+#   knockdown       true to knock a grounded opponent down
+#   chain           true to cancel into a light normal once the move connects
+#   special_cancel  true to cancel into a special once it connects (specials arrive in M2)
+#   hitboxes        boxes that hit; frames default to the active frames, or give frames: [first, last]
+#   hurtboxes       extra boxes that can be hit during the move; left out, each hitbox stays hittable into the
+#                   first half of recovery
+#
+# Frame advantage on hit = hitstun - (active - 1 + recovery) when the first active frame connects; the same with
+# blockstun on block. Training mode shows the measured value.
+
+character:
+  name: "Lampsilis"
+  health: 1000
+  walk_forward: 4.0
+  walk_back: 3.2
+  dash_forward_frames: 18
+  dash_forward_distance: 150
+  dash_back_frames: 22
+  dash_back_distance: 130
+  prejump: 4
+  jump_velocity: 17
+  jump_forward_speed: 4.5
+  gravity: 0.9
+  landing: 3
+  knockdown_frames: 40
+  getup_frames: 20
+  pushbox_width: 70
+  hurtbox_standing: [-45, 0, 90, 150]
+  hurtbox_crouching: [-50, 0, 100, 95]
+  hurtbox_airborne: [-40, 10, 80, 130]
+
+moves:
+  # Standing shell: jab, strong, fierce
+  stand_ls:
+    startup: 3
+    active: 2
+    recovery: 7
+    damage: 30
+    hitstun: 12 # +4
+    blockstun: 10 # +2
+    hitstop: 8
+    pushback_hit: 10
+    pushback_block: 12
+    chain: true
+    special_cancel: true
+    hitboxes:
+      - box: [30, 95, 50, 22]
+
+  stand_ms:
+    startup: 5
+    active: 3
+    recovery: 12
+    damage: 60
+    hitstun: 17 # +3
+    blockstun: 13 # -1
+    hitstop: 10
+    pushback_hit: 14
+    pushback_block: 16
+    special_cancel: true
+    hitboxes:
+      - box: [30, 90, 70, 28]
+
+  stand_hs:
+    startup: 8
+    active: 4
+    recovery: 20
+    damage: 90
+    hitstun: 24 # +1
+    blockstun: 19 # -4
+    hitstop: 12
+    pushback_hit: 20
+    pushback_block: 22
+    special_cancel: true
+    hitboxes:
+      - box: [35, 80, 85, 40]
+
+  # Standing foot: short, forward, roundhouse
+  stand_lf:
+    startup: 4
+    active: 2
+    recovery: 9
+    damage: 30
+    hitstun: 12 # +2
+    blockstun: 9 # -1
+    hitstop: 8
+    pushback_hit: 10
+    pushback_block: 12
+    special_cancel: true
+    hitboxes:
+      - box: [30, 35, 60, 24]
+
+  stand_mf:
+    startup: 7
+    active: 3
+    recovery: 15
+    damage: 60
+    hitstun: 19 # +2
+    blockstun: 14 # -3
+    hitstop: 10
+    pushback_hit: 14
+    pushback_block: 16
+    hitboxes:
+      - box: [35, 60, 75, 28]
+
+  stand_hf:
+    startup: 11
+    active: 4
+    recovery: 20
+    damage: 100
+    hitstun: 25 # +2
+    blockstun: 19 # -4
+    hitstop: 12
+    pushback_hit: 22
+    pushback_block: 24
+    hitboxes:
+      - box: [40, 100, 85, 35]
+
+  # Crouching shell
+  crouch_ls:
+    startup: 3
+    active: 2
+    recovery: 7
+    damage: 25
+    hitstun: 11 # +3
+    blockstun: 9 # +1
+    hitstop: 8
+    pushback_hit: 10
+    pushback_block: 12
+    chain: true
+    special_cancel: true
+    hitboxes:
+      - box: [30, 55, 50, 20]
+
+  crouch_ms:
+    startup: 5
+    active: 3
+    recovery: 11
+    damage: 55
+    hitstun: 16 # +3
+    blockstun: 12 # -1
+    hitstop: 10
+    pushback_hit: 14
+    pushback_block: 16
+    special_cancel: true
+    hitboxes:
+      - box: [30, 50, 65, 26]
+
+  crouch_hs: # Anti-air: reaches high above the head
+    startup: 6
+    active: 5
+    recovery: 22
+    damage: 90
+    hitstun: 24 # -2
+    blockstun: 18 # -8
+    hitstop: 12
+    pushback_hit: 16
+    pushback_block: 18
+    special_cancel: true
+    hitboxes:
+      - box: [10, 70, 60, 110]
+
+  # Crouching foot: these hit low
+  crouch_lf:
+    startup: 4
+    active: 2
+    recovery: 8
+    damage: 20
+    hitstun: 11 # +2
+    blockstun: 9 # 0
+    hitstop: 8
+    pushback_hit: 10
+    pushback_block: 12
+    guard: low
+    chain: true
+    special_cancel: true
+    hitboxes:
+      - box: [30, 5, 60, 20]
+
+  crouch_mf:
+    startup: 6
+    active: 3
+    recovery: 15
+    damage: 50
+    hitstun: 18 # +1
+    blockstun: 14 # -3
+    hitstop: 10
+    pushback_hit: 14
+    pushback_block: 16
+    guard: low
+    special_cancel: true
+    hitboxes:
+      - box: [35, 5, 80, 22]
+
+  crouch_hf: # Sweep
+    startup: 7
+    active: 4
+    recovery: 24
+    damage: 90
+    blockstun: 12 # -15
+    hitstop: 12
+    pushback_hit: 10
+    pushback_block: 18
+    guard: low
+    knockdown: true
+    hitboxes:
+      - box: [40, 0, 95, 25]
+
+  # Jumping attacks must be blocked standing
+  jump_ls:
+    startup: 4
+    active: 6
+    recovery: 4
+    damage: 40
+    hitstun: 15
+    blockstun: 12
+    hitstop: 8
+    guard: high
+    hitboxes:
+      - box: [15, -5, 50, 40]
+
+  jump_ms:
+    startup: 5
+    active: 5
+    recovery: 6
+    damage: 65
+    hitstun: 18
+    blockstun: 14
+    hitstop: 10
+    guard: high
+    hitboxes:
+      - box: [20, -10, 60, 45]
+
+  jump_hs:
+    startup: 7
+    active: 5
+    recovery: 8
+    damage: 90
+    hitstun: 20
+    blockstun: 16
+    hitstop: 12
+    guard: high
+    hitboxes:
+      - box: [20, -20, 75, 55]
+
+  jump_lf:
+    startup: 4
+    active: 8
+    recovery: 4
+    damage: 40
+    hitstun: 15
+    blockstun: 12
+    hitstop: 8
+    guard: high
+    hitboxes:
+      - box: [10, -15, 55, 35]
+
+  jump_mf:
+    startup: 6
+    active: 5
+    recovery: 6
+    damage: 65
+    hitstun: 18
+    blockstun: 14
+    hitstop: 10
+    guard: high
+    hitboxes:
+      - box: [20, -20, 65, 40]
+
+  jump_hf:
+    startup: 8
+    active: 5
+    recovery: 8
+    damage: 95
+    hitstun: 20
+    blockstun: 16
+    hitstop: 12
+    guard: high
+    hitboxes:
+      - box: [25, -25, 80, 45]
