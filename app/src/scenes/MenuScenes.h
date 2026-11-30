@@ -3,20 +3,23 @@
 #include <engine/Scene.h>
 
 #include "../input/PlayerInput.h"
+#include "../ui/PixelCanvas.h"
 
-// The first screen: the game's name and a way in
+// The first screen: the game's name over a slow pan along the shore, and a way in
 class TitleScene : public engine::Scene
 {
 public:
-    explicit TitleScene(PlayerInput& input) : mInput(input) {}
+    TitleScene(PlayerInput& input, PixelCanvas& canvas) : mInput(input), mCanvas(canvas) {}
 
 private:
     void onEnter() override;
+    void onRenderOffscreen() override;
     void onUpdate(double frameDt, double alpha) override;
     void onDraw2D() override;
     void onGui() override;
 
     PlayerInput& mInput;
+    PixelCanvas& mCanvas;
     bool mFocusMenu = false;
 };
 

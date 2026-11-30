@@ -1,11 +1,14 @@
 #include "MenuScenes.h"
 
+#include <cmath>
 #include <string>
 
 #include <imgui.h>
 
 #include <engine/Game.h>
 #include <engine/SceneManager.h>
+
+#include "../ui/LakeBackdrop.h"
 
 namespace
 {
@@ -44,11 +47,25 @@ void TitleScene::onUpdate(double, double)
     }
 }
 
+void TitleScene::onRenderOffscreen()
+{
+    mCanvas.begin();
+    // One pixel every two 60 Hz steps: an even cadence keeps it smooth, where slower pans show each pixel step
+    float pan = (float)std::floor(GetTime() * 30.0);
+    LakeBackdrop::draw(pan, (float)GetTime());
+
+    const char* title = "LAKE FIGHTER";
+    int x = (PixelCanvas::WIDTH - MeasureText(title, 20)) / 2;
+    DrawText(title, x + 1, 33, 20, Color{ 40, 30, 60, 255 });
+    DrawText(title, x, 32, 20, Color{ 255, 240, 200, 255 });
+    const char* prompt = "PRESS START OR ENTER";
+    DrawText(prompt, (PixelCanvas::WIDTH - MeasureText(prompt, 10)) / 2, 58, 10, Color{ 255, 230, 190, 255 });
+    mCanvas.end();
+}
+
 void TitleScene::onDraw2D()
 {
-    DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(), { 20, 90, 120, 255 }, { 6, 28, 46, 255 });
-    drawCentredText(getConfig().title.c_str(), GetScreenHeight() / 2 - 110, 64, RAYWHITE);
-    drawCentredText("Press Start or Enter", GetScreenHeight() / 2 - 30, 20, Fade(RAYWHITE, 0.6f));
+    mCanvas.present();
 }
 
 void TitleScene::onGui()

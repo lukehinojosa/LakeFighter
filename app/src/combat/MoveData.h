@@ -36,8 +36,8 @@ struct MoveData
     int hitstun = 0;
     int blockstun = 0;
     int hitstop = 8;
-    float pushbackHit = 10.0f;
-    float pushbackBlock = 12.0f;
+    float pushbackHit = 4.0f;
+    float pushbackBlock = 5.0f;
     Guard guard = Guard::Mid;
     bool knockdown = false;
     bool chain = false; // Can be cancelled into a light normal once it connects
@@ -51,28 +51,31 @@ struct MoveData
     int totalFrames() const { return startup + active + recovery; }
 };
 
-// A fighter's movement numbers, body boxes and moves. Speeds are in units per frame.
+// A fighter's movement numbers, body boxes and moves. Distances are in game pixels, speeds in pixels per frame.
 struct CharacterData
 {
     std::string name = "Fighter";
     int health = 1000;
-    float walkForward = 4.0f;
-    float walkBack = 3.2f;
+    float walkForward = 1.6f;
+    float walkBack = 1.3f;
     int dashForwardFrames = 18;
-    float dashForwardDistance = 150.0f;
+    float dashForwardDistance = 60.0f;
     int dashBackFrames = 22;
-    float dashBackDistance = 130.0f;
+    float dashBackDistance = 52.0f;
     int prejump = 4;
-    float jumpVelocity = 17.0f;
-    float jumpForwardSpeed = 4.5f;
-    float gravity = 0.9f;
+    float jumpVelocity = 6.8f;
+    float jumpForwardSpeed = 1.8f;
+    float gravity = 0.36f;
     int landing = 3;
     int knockdownFrames = 40;
     int getupFrames = 20;
-    float pushboxWidth = 70.0f;
-    Box hurtStanding{ -45.0f, 0.0f, 90.0f, 150.0f };
-    Box hurtCrouching{ -50.0f, 0.0f, 100.0f, 95.0f };
-    Box hurtAirborne{ -40.0f, 10.0f, 80.0f, 130.0f };
+    float airHitLaunch = 3.2f; // Upward speed when hit out of the air
+    float knockdownLaunch = 2.4f; // Upward speed when swept off the ground
+    float knockback = 1.2f; // Backward speed while flying from either
+    float pushboxWidth = 28.0f;
+    Box hurtStanding{ -18.0f, 0.0f, 36.0f, 60.0f };
+    Box hurtCrouching{ -20.0f, 0.0f, 40.0f, 38.0f };
+    Box hurtAirborne{ -16.0f, 4.0f, 32.0f, 52.0f };
     std::map<std::string, MoveData> moves;
 
     // Null when the character has no move by that name

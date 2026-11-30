@@ -130,6 +130,9 @@ namespace
         readValue(character, "landing", data.landing);
         readValue(character, "knockdown_frames", data.knockdownFrames);
         readValue(character, "getup_frames", data.getupFrames);
+        readValue(character, "air_hit_launch", data.airHitLaunch);
+        readValue(character, "knockdown_launch", data.knockdownLaunch);
+        readValue(character, "knockback", data.knockback);
         readValue(character, "pushbox_width", data.pushboxWidth);
         if (character["hurtbox_standing"])
         {

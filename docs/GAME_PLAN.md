@@ -1,6 +1,6 @@
 # Lake Fighter: Game Plan
 
-A 2D fighting game in the arcade versus-fighter style, set underwater in Lake Champlain. You play a native mussel defending the lake bed from invasive zebra mussels: beat them, then collect them before they reattach. Three stages of rising difficulty lead into a two-phase boss fight against a giant pair of hands belonging to a researcher running a transect overhead.
+A pixel-art fighting game in the arcade versus-fighter style, set on the Burlington, Vermont shore of Lake Champlain, looking west across the water to New York. You play a native mussel defending the shoreline from invasive zebra mussels: beat them, then collect them before they reattach. Three stages of rising difficulty lead into a two-phase boss fight against a giant pair of hands belonging to a researcher running a transect overhead.
 
 Everything here (characters, move names, art, stages) is original. We borrow the genre's conventions: six attack buttons, motion inputs, frame data, blocking, supers.
 
@@ -69,20 +69,22 @@ Each enemy runs a small state machine (approach, poke, block, retreat, special) 
 
 ## 3. Stages
 
-Each stage is a series of arena screens. The camera locks while a wave is active, then slides to the next screen once the wave is cleared and collected, like a beat-em-up's screen push. Health carries over between screens within a stage and refills partly between stages.
+The whole game takes place along one long scrolling stretch of shoreline, viewed facing west from Burlington: the beach of sand and rock in the foreground where the fights happen, the open lake beyond, and the New York shore (Plattsburgh and smaller towns) under the Adirondacks on the horizon, at sunset. Stages differ by how far along the shore they are and in their mix of sand and rock, not by switching to a new location.
+
+Each stage is a series of arena screens along that shore. The camera locks while a wave is active, then slides to the next screen once the wave is cleared and collected, like a beat-em-up's screen push. Health carries over between screens within a stage and refills partly between stages.
 
 | Stage | Setting | Screens | Waves and difficulty |
 | --- | --- | --- | --- |
-| 1. Shallows | Sunlit rocky shoreline, pebbles and sand | 3 | Strikers only, 1 to 2 on screen at a time. Low AI tier, long reattach timer. Doubles as the tutorial: on-screen prompts for each special. |
-| 2. Weed Beds | Murkier water, eelgrass and milfoil | 3 | Strikers, Veligers, Lashers, Spitters. Up to 3 at once. Mid AI tier, shorter reattach timer. |
-| 3. The Pilings | A ferry dock's pilings and a sunken hull, crusted with zebra mussels | 3 + finale | Every type including Colonies, up to 4 at once. High AI tier, shortest reattach timer. Ends with the Dreissena 1v1 (best of 3 rounds, in the classic round format). |
-| 4. The Transect | A grid of quadrats on the lake bed; a researcher wades above, transect tape stretched along the floor | Boss arena | See below. |
+| 1. The Beach | Mostly sand, a first rocky stretch | 3 | Strikers only, 1 to 2 on screen at a time. Low AI tier, long reattach timer. Doubles as the tutorial: on-screen prompts for each special. |
+| 2. The Cobbles | Longer rocky stretches between the sand | 3 | Strikers, Veligers, Lashers, Spitters. Up to 3 at once. Mid AI tier, shorter reattach timer. |
+| 3. The Ledges | Mostly rock and shale ledges crusted with zebra mussels | 3 + finale | Every type including Colonies, up to 4 at once. High AI tier, shortest reattach timer. Ends with the Dreissena 1v1 (best of 3 rounds, in the classic round format). |
+| 4. The Transect | Quadrat frames laid on the sand at the water's edge, transect tape stretched along the beach | Boss arena | See below. |
 
 Difficulty scales through: number of enemies on screen at once, enemy type mix, AI tier, enemy health and damage, reattach timer, and collection quota.
 
 ## 4. Boss: The Transect
 
-The researcher stands in the background, mostly above the water line (shown as a blurry, shimmering figure looking down, so detail is minimal). Only their two hands reach into the arena. The hands are the targets.
+The researcher wades in the shallows behind the beach, mostly cut off by the top of the screen (so detail is minimal). Only their two hands reach down into the arena. The hands are the targets.
 
 ### How the fight works
 
@@ -174,8 +176,9 @@ Add to `tests/`: motion parser (236, 623, 214, charge, 236236, with and without 
 ## 7. Art and audio
 
 - Start with placeholder shapes (colored rectangles and circles with hitbox overlays) so gameplay can be tuned before any art exists.
-- Then sprite sheets loaded through `engine::Animation::fromSheet`. Suggested style: chunky pixel art at a low internal resolution (for example 384x216) scaled up to the window, which keeps sprite work manageable.
-- Underwater look: parallax background layers, a light-ray overlay, drifting particles, a slight wave distortion shader on the background only.
+- Then sprite sheets loaded through `engine::Animation::fromSheet`.
+- The game draws at 384x216 and scales up to the window by the largest whole number that fits (1152x648 by default, 1920x1080 at 5x), so every pixel stays square and sharp. World units are game pixels: a fighter stands about 60 pixels tall. Fighters move on a single line, as in Street Fighter 4 to 6: the depth of the beach and the lake is only visual.
+- The backdrop is parallax layers: sunset sky and clouds, the Adirondacks, the New York shore with Plattsburgh's buildings and lights, the lake with the sun's glitter path and a sailboat, and the beach of sand and rock with waves lapping at its edge. It is drawn in code for now, laid out so painted layers can replace each one.
 - Audio: hit sounds per strength, a block sound, a collect "plink", special-move cues, one music track per stage plus the boss.
 
 ## 8. Milestones

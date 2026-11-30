@@ -10,6 +10,7 @@
 #include <core/Config.h>
 
 #include "../ui/FighterView.h"
+#include "../ui/LakeBackdrop.h"
 
 namespace
 {
@@ -19,14 +20,16 @@ namespace
 
     void drawHealthBar(float x, float y, float width, float ratio, bool fillFromRight, const char* name)
     {
-        const float height = 22.0f;
-        DrawRectangleRec({ x - 3, y - 3, width + 6, height + 6 }, Fade(BLACK, 0.6f));
+        const float height = 7.0f;
+        DrawRectangleRec({ x - 1, y - 1, width + 2, height + 2 }, Color{ 30, 22, 40, 255 });
         DrawRectangleRec({ x, y, width, height }, Color{ 120, 30, 30, 255 });
-        float fill = width * std::clamp(ratio, 0.0f, 1.0f);
+        float fill = std::round(width * std::clamp(ratio, 0.0f, 1.0f));
         float fillX = fillFromRight ? x + width - fill : x;
         DrawRectangleRec({ fillX, y, fill, height }, Color{ 250, 210, 70, 255 });
-        int nameX = fillFromRight ? (int)x : (int)(x + width - MeasureText(name, 18));
-        DrawText(name, nameX, (int)(y + height + 6), 18, RAYWHITE);
+        DrawRectangleRec({ fillX, y, fill, 1 }, Color{ 255, 240, 160, 255 });
+        int nameX = fillFromRight ? (int)x : (int)(x + width - MeasureText(name, 10));
+        DrawText(name, nameX + 1, (int)(y + height + 4), 10, Color{ 30, 22, 40, 255 });
+        DrawText(name, nameX, (int)(y + height + 3), 10, RAYWHITE);
     }
 }
 
@@ -197,56 +200,17 @@ void TrainingScene::onUpdate(double, double)
     }
 }
 
-void TrainingScene::drawStage(const StageView& view) const
+void TrainingScene::onRenderOffscreen()
 {
-    const int width = GetScreenWidth();
-    const int height = GetScreenHeight();
-    const int floorY = (int)view.floorY;
-
-    DrawRectangleGradientV(0, 0, width, floorY, { 30, 110, 140, 255 }, { 8, 40, 64, 255 });
-    float time = (float)getTime();
-    for (int ray = 0; ray < 7; ++ray)
-    {
-        float worldX = 120.0f + ray * 240.0f;
-        float x = view.toScreen(worldX, 0.0f).x * 0.6f + width * 0.2f + std::sin(time * 0.4f + ray) * 30.0f;
-        DrawTriangle({ x - 20.0f, 0.0f }, { x - 140.0f, (float)floorY }, { x + 60.0f, (float)floorY }, Fade(WHITE, 0.035f));
-    }
-    DrawRectangleGradientV(0, floorY, width, height - floorY, { 120, 105, 70, 255 }, { 60, 50, 35, 255 });
-
-    // Pebbles at fixed spots on the lake bed, so the camera's movement is visible
-    float stageWidth = mArena ? mArena->getSettings().stageWidth : 1600.0f;
-    for (int i = 0; i * 37.0f < stageWidth; ++i)
-    {
-        float worldX = i * 37.0f + (float)((i * 73) % 23);
-        float depth = (float)((i * 41) % 60);
-        Vector2 point = view.toScreen(worldX, 0.0f);
-        float size = (3.0f + (float)((i * 17) % 6)) * view.scale;
-        DrawEllipse((int)point.x, (int)(point.y + (8.0f + depth) * view.scale), size * 1.6f, size, Color{ 90, 80, 60, 255 });
-    }
-
-    Vector2 leftWall = view.toScreen(0.0f, 0.0f);
-    Vector2 rightWall = view.toScreen(stageWidth, 0.0f);
-    if (leftWall.x > 0.0f)
-    {
-        DrawRectangle(0, 0, (int)leftWall.x, height, Fade(BLACK, 0.5f));
-    }
-    if (rightWall.x < width)
-    {
-        DrawRectangle((int)rightWall.x, 0, width - (int)rightWall.x, height, Fade(BLACK, 0.5f));
-    }
-}
-
-void TrainingScene::onDraw2D()
-{
-    float focus = 800.0f;
-    float stageWidth = 1600.0f;
+    mCanvas.begin();
+    float stageWidth = mArena ? mArena->getSettings().stageWidth : 1536.0f;
+    float focus = stageWidth / 2;
     if (mArena)
     {
         focus = (mArena->getFighter(0).getX() + mArena->getFighter(1).getX()) / 2;
-        stageWidth = mArena->getSettings().stageWidth;
     }
-    StageView view = StageView::follow(focus, stageWidth, GetScreenWidth(), GetScreenHeight());
-    drawStage(view);
+    StageView view = StageView::follow(focus, stageWidth, PixelCanvas::WIDTH);
+    LakeBackdrop::draw(view.cameraX, (float)getTime());
 
     if (mArena)
     {
@@ -256,7 +220,7 @@ void TrainingScene::onDraw2D()
             const Fighter& fighter = mArena->getFighter(index);
             FighterState state = fighter.getState();
             bool reacting = state == FighterState::Hitstun || state == FighterState::Blockstun || state == FighterState::AirHit;
-            float shake = (hitstop > 0 && reacting) ? ((hitstop % 2 == 0) ? 4.0f : -4.0f) : 0.0f;
+            float shake = (hitstop > 0 && reacting) ? ((hitstop % 2 == 0) ? 1.0f : -1.0f) : 0.0f;
             drawFighter(fighter, view, index == 0 ? kPlayerLook : kDummyLook, shake);
         }
         if (mShowBoxes)
@@ -266,36 +230,55 @@ void TrainingScene::onDraw2D()
         }
     }
 
-    drawHud();
+    drawGameHud();
+    mCanvas.end();
 }
 
-void TrainingScene::drawHud() const
+void TrainingScene::onDraw2D()
 {
-    const int width = GetScreenWidth();
-    const int height = GetScreenHeight();
-    const float barWidth = width / 2.0f - 90.0f;
+    mCanvas.present();
+    drawTrainingOverlay();
+}
+
+void TrainingScene::drawGameHud() const
+{
+    if (!mArena)
+    {
+        return;
+    }
+    const Fighter& player = mArena->getFighter(0);
+    const Fighter& dummy = mArena->getFighter(1);
+    const float barWidth = 168.0f;
+    drawHealthBar(8.0f, 6.0f, barWidth, (float)player.getHealth() / player.getMaxHealth(), true, player.getData().name.c_str());
+    drawHealthBar(PixelCanvas::WIDTH - 8.0f - barWidth, 6.0f, barWidth, (float)dummy.getHealth() / dummy.getMaxHealth(), false, "Dummy");
+
+    if (mComboShowFrames > 0 && mShownComboHits > 0)
+    {
+        float alpha = std::min(1.0f, mComboShowFrames / 30.0f);
+        const char* hits = TextFormat(mShownComboHits == 1 ? "%d HIT" : "%d HITS", mShownComboHits);
+        DrawText(hits, 9, 77, 20, Fade(Color{ 60, 30, 20, 255 }, alpha));
+        DrawText(hits, 8, 76, 20, Fade(Color{ 255, 220, 90, 255 }, alpha));
+        DrawText(TextFormat("%d DAMAGE", mShownComboDamage), 8, 96, 10, Fade(RAYWHITE, alpha));
+    }
+}
+
+void TrainingScene::drawTrainingOverlay() const
+{
+    Rectangle canvas = mCanvas.getScreenRect();
+    const float scale = canvas.width / PixelCanvas::WIDTH;
+    const int centerX = (int)(canvas.x + canvas.width / 2);
+    int y = (int)(canvas.y + 28.0f * scale);
 
     if (mArena)
     {
         const Fighter& player = mArena->getFighter(0);
-        const Fighter& dummy = mArena->getFighter(1);
-        drawHealthBar(40.0f, 24.0f, barWidth, (float)player.getHealth() / player.getMaxHealth(), true, player.getData().name.c_str());
-        drawHealthBar(width - 40.0f - barWidth, 24.0f, barWidth, (float)dummy.getHealth() / dummy.getMaxHealth(), false, "Dummy");
-
-        if (mComboShowFrames > 0 && mShownComboHits > 0)
-        {
-            float alpha = std::min(1.0f, mComboShowFrames / 30.0f);
-            const char* hits = TextFormat(mShownComboHits == 1 ? "%d HIT" : "%d HITS", mShownComboHits);
-            DrawText(hits, 40, 110, 40, Fade(Color{ 255, 220, 90, 255 }, alpha));
-            DrawText(TextFormat("%d damage", mShownComboDamage), 42, 152, 20, Fade(RAYWHITE, alpha));
-        }
-
         const Arena::Advantage& advantage = mArena->getAdvantage();
         if (advantage.valid)
         {
             const char* text = TextFormat("%+d on %s", advantage.frames, advantage.blocked ? "block" : "hit");
             Color color = advantage.frames > 0 ? Color{ 120, 230, 120, 255 } : (advantage.frames < 0 ? Color{ 255, 120, 110, 255 } : RAYWHITE);
-            DrawText(text, (width - MeasureText(text, 24)) / 2, 74, 24, color);
+            DrawText(text, centerX - MeasureText(text, 24) / 2 + 2, y + 2, 24, Fade(BLACK, 0.6f));
+            DrawText(text, centerX - MeasureText(text, 24) / 2, y, 24, color);
         }
 
         std::string status = std::string(stateName(player.getState()));
@@ -305,32 +288,36 @@ void TrainingScene::drawHud() const
             const char* phase = frame <= pMove->startup ? "startup" : (frame <= pMove->lastActive() ? "active" : "recovery");
             status = TextFormat("%s  %d/%d  %s", pMove->name.c_str(), frame, pMove->totalFrames(), phase);
         }
-        DrawText(status.c_str(), (width - MeasureText(status.c_str(), 18)) / 2, 52, 18, Fade(RAYWHITE, 0.8f));
+        DrawText(status.c_str(), centerX - MeasureText(status.c_str(), 18) / 2 + 1, y + 29, 18, Fade(BLACK, 0.6f));
+        DrawText(status.c_str(), centerX - MeasureText(status.c_str(), 18) / 2, y + 28, 18, RAYWHITE);
+    }
+    if (mFrozen)
+    {
+        DrawText("FROZEN", centerX - MeasureText("FROZEN", 20) / 2, y + 50, 20, Color{ 140, 210, 255, 255 });
+    }
+
+    const int width = GetScreenWidth();
+    const int height = GetScreenHeight();
+    if (!mLoadError.empty())
+    {
+        DrawText(TextFormat("Frame data error: %s", mLoadError.c_str()), 20, height - 30, 18, Color{ 255, 120, 110, 255 });
+    }
+    else if (mLoadMessageFrames > 0)
+    {
+        DrawText(mLoadMessage.c_str(), 20, height - 30, 18, Fade(RAYWHITE, mLoadMessageFrames / 120.0f));
     }
 
     int pad = mInput.getGamepad();
     std::string device = pad >= 0 ? std::string("Controller: ") + GetGamepadName(pad) : "Keyboard";
-    DrawText(device.c_str(), 40, 76, 16, Fade(RAYWHITE, 0.7f));
+    std::string footer = device + TextFormat("   %.0f Hz   %d fps   tick %lld", 1.0 / getFixedDt(), GetFPS(), mTicks);
+    DrawText(footer.c_str(), width - MeasureText(footer.c_str(), 14) - 12, height - 20, 14, Fade(RAYWHITE, 0.8f));
     const char* keys = "F1 boxes   F2 freeze   F3 step   F4 reset   F5 reload frame data";
-    DrawText(keys, width - 40 - MeasureText(keys, 16), 76, 16, Fade(RAYWHITE, 0.7f));
-    if (mFrozen)
-    {
-        DrawText("FROZEN", (width - MeasureText("FROZEN", 20)) / 2, 104, 20, Color{ 140, 210, 255, 255 });
-    }
-    if (!mLoadError.empty())
-    {
-        DrawText(TextFormat("Frame data error: %s", mLoadError.c_str()), 40, height - 180, 18, Color{ 255, 120, 110, 255 });
-    }
-    else if (mLoadMessageFrames > 0)
-    {
-        DrawText(mLoadMessage.c_str(), 40, height - 180, 18, Fade(RAYWHITE, mLoadMessageFrames / 120.0f));
-    }
+    DrawText(keys, width - MeasureText(keys, 14) - 12, height - 38, 14, Fade(RAYWHITE, 0.8f));
 
-    std::string stats = TextFormat("%.0f Hz   %d fps   tick %lld", 1.0 / getFixedDt(), GetFPS(), mTicks);
-    DrawText(stats.c_str(), width - MeasureText(stats.c_str(), 14) - 12, height - 20, 14, Fade(RAYWHITE, 0.5f));
-
-    mDisplay.drawHistory({ (float)width - 210.0f, 110.0f }, 12);
-    mDisplay.drawLive(mInput.getCurrent(), { 20.0f, (float)height - 145.0f });
+    // Up in the sky, clear of the beach where the fighters stand
+    float panelTop = canvas.y + 26.0f * scale;
+    mDisplay.drawHistory({ (float)width - 210.0f, panelTop }, 8);
+    mDisplay.drawLive(mInput.getCurrent(), { 20.0f, panelTop });
 }
 
 void TrainingScene::onGui()

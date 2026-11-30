@@ -10,13 +10,14 @@
 #include "../input/PlayerInput.h"
 #include "../ui/FighterView.h"
 #include "../ui/InputDisplay.h"
+#include "../ui/PixelCanvas.h"
 
 // Training mode: the player against a dummy that can stand, crouch, jump and block, with hitboxes, frame stepping,
 // frame advantage and live reloading of the frame data
 class TrainingScene : public engine::Scene
 {
 public:
-    TrainingScene(Session& session, PlayerInput& input) : mSession(session), mInput(input) {}
+    TrainingScene(Session& session, PlayerInput& input, PixelCanvas& canvas) : mSession(session), mInput(input), mCanvas(canvas) {}
 
 private:
     enum class DummyStance
@@ -37,17 +38,19 @@ private:
     void onResume() override;
     void onFixedUpdate(double dt) override;
     void onUpdate(double frameDt, double alpha) override;
+    void onRenderOffscreen() override;
     void onDraw2D() override;
     void onGui() override;
 
     void loadData();
     InputFrame makeDummyInput() const;
     void trackCombo();
-    void drawStage(const StageView& view) const;
-    void drawHud() const;
+    void drawGameHud() const; // In canvas pixels
+    void drawTrainingOverlay() const; // In window pixels, over the canvas
 
     Session& mSession;
     PlayerInput& mInput;
+    PixelCanvas& mCanvas;
     InputDisplay mDisplay;
     long long mTicks = 0;
 

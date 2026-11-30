@@ -97,6 +97,16 @@ moves:
         settings.startGap = 100.0f;
         return settings;
     }
+
+    // Far enough apart that nothing reaches, on a stage wide enough not to get in the way
+    Arena::Settings farSettings(float gap)
+    {
+        Arena::Settings settings;
+        settings.stageWidth = 3000.0f;
+        settings.maxSeparation = 2000.0f;
+        settings.startGap = gap;
+        return settings;
+    }
 }
 
 TEST_CASE("Character data loads moves and fills in defaults")
@@ -134,9 +144,7 @@ TEST_CASE("Bad character data reports an error and leaves the old data alone")
 TEST_CASE("A whiffed normal lasts exactly its total frames")
 {
     CharacterData data = loadTester();
-    Arena::Settings settings;
-    settings.startGap = 700.0f;
-    Arena arena(data, data, settings);
+    Arena arena(data, data, farSettings(700.0f));
     Fighter& player = arena.getFighter(0);
 
     arena.tick(press(Button::LS), hold(5));
@@ -238,9 +246,7 @@ TEST_CASE("A light normal chains into another when pressed during hitstop")
 TEST_CASE("Jumping leaves the ground and lands again")
 {
     CharacterData data = loadTester();
-    Arena::Settings settings;
-    settings.startGap = 700.0f;
-    Arena arena(data, data, settings);
+    Arena arena(data, data, farSettings(700.0f));
     Fighter& player = arena.getFighter(0);
 
     arena.tick(hold(8), hold(5));
@@ -265,9 +271,7 @@ TEST_CASE("Jumping leaves the ground and lands again")
 TEST_CASE("Tapping forward twice dashes")
 {
     CharacterData data = loadTester();
-    Arena::Settings settings;
-    settings.startGap = 900.0f;
-    Arena arena(data, data, settings);
+    Arena arena(data, data, farSettings(900.0f));
     Fighter& player = arena.getFighter(0);
     float start = player.getX();
 

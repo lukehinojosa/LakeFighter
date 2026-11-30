@@ -242,8 +242,8 @@ void Fighter::receiveHit(const MoveData& move, int attackerFacing, bool blocked)
 
     if (wasAirborne || move.knockdown)
     {
-        mVelX = attackerFacing * 3.0f;
-        mVelY = wasAirborne ? 8.0f : 6.0f;
+        mVelX = attackerFacing * mData.knockback;
+        mVelY = wasAirborne ? mData.airHitLaunch : mData.knockdownLaunch;
         mPushRemaining = 0.0f;
         enter(FighterState::AirHit);
         return;
@@ -337,20 +337,22 @@ std::vector<Rect> Fighter::getHurtboxes() const
 
 Rect Fighter::getPushbox() const
 {
+    // As tall as the body's hurtbox for the current stance, and lower still when lying down
     float half = mData.pushboxWidth / 2;
     if (mState == FighterState::Knockdown || mState == FighterState::GetUp)
     {
-        return Rect{ mX - half, mY, mX + half, mY + 40.0f };
+        return Rect{ mX - half, mY, mX + half, mY + mData.hurtCrouching.h * 0.4f };
     }
-    switch (getStance())
+    const Box* pBody = &mData.hurtStanding;
+    if (getStance() == Stance::Airborne)
     {
-    case Stance::Airborne:
-        return Rect{ mX - half, mY + 30.0f, mX + half, mY + 120.0f };
-    case Stance::Crouching:
-        return Rect{ mX - half, mY, mX + half, mY + 90.0f };
-    default:
-        return Rect{ mX - half, mY, mX + half, mY + 140.0f };
+        pBody = &mData.hurtAirborne;
     }
+    else if (getStance() == Stance::Crouching)
+    {
+        pBody = &mData.hurtCrouching;
+    }
+    return Rect{ mX - half, mY + pBody->y, mX + half, mY + pBody->y + pBody->h };
 }
 
 Stance Fighter::getStance() const

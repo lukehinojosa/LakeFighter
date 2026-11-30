@@ -21,10 +21,16 @@ void Game::onInit()
     mPlayerInput.setBindings(std::move(bindings));
 #endif
 
-    getScenes().add<TitleScene>("title", mPlayerInput);
-    getScenes().add<TrainingScene>("training", mSession, mPlayerInput);
+    mCanvas.load();
+    getScenes().add<TitleScene>("title", mPlayerInput, mCanvas);
+    getScenes().add<TrainingScene>("training", mSession, mPlayerInput, mCanvas);
     getScenes().add<PauseScene>("pause", mPlayerInput);
     getScenes().switchTo("title", engine::SceneTransition{ 0.0f, 0.5f });
+}
+
+void Game::onShutdown()
+{
+    mCanvas.unload();
 }
 
 void Game::onBeginFrame(double)

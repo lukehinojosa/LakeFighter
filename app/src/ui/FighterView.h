@@ -5,16 +5,16 @@
 #include "../combat/Box.h"
 #include "../fighters/Fighter.h"
 
-// Maps world units (floor at y = 0, y up) to the screen, following a camera that slides along the stage
+// Maps world pixels (floor at y = 0, y up) to canvas pixels, following a camera that slides along the stage
 struct StageView
 {
-    float scale = 1.0f;
-    float cameraX = 0.0f; // World x at the middle of the screen
-    float floorY = 0.0f; // Screen y of the floor
-    float screenWidth = 0.0f;
+    static constexpr float FLOOR_Y = 198.0f; // Canvas row the fighters stand on
 
-    // Fits the stage's height to the screen and centres the camera between the fighters, kept inside the stage
-    static StageView follow(float focusX, float stageWidth, int screenWidth, int screenHeight);
+    float cameraX = 0.0f; // World x at the canvas's left edge, always a whole pixel
+    float floorY = FLOOR_Y;
+
+    // Centres the camera between the fighters, kept inside the stage
+    static StageView follow(float focusX, float stageWidth, int canvasWidth);
 
     Vector2 toScreen(float x, float y) const;
     Rectangle toScreen(const Rect& rect) const;

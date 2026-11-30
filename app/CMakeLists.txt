@@ -25,6 +25,8 @@ add_executable(app
     src/scenes/TrainingScene.cpp
     src/ui/FighterView.cpp
     src/ui/InputDisplay.cpp
+    src/ui/LakeBackdrop.cpp
+    src/ui/PixelCanvas.cpp
 )
 target_link_libraries(app PRIVATE engine game_core)
 template_set_warnings(app)

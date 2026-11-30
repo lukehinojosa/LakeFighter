@@ -3,8 +3,8 @@
 
 window:
   title: "Lake Fighter"
-  width: 1280
-  height: 720
+  width: 1152 # the game draws at 384x216 and scales up by whole numbers, so multiples of that look sharpest
+  height: 648
 
 physics:
   fixed_hz: 60 # gameplay steps per second; frame data counts these, so keep it at 60

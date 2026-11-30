@@ -11,9 +11,9 @@ class Arena
 public:
     struct Settings
     {
-        float stageWidth = 1600.0f;
-        float maxSeparation = 1000.0f; // How far apart the fighters can get, so both stay on screen
-        float startGap = 300.0f;
+        float stageWidth = 1536.0f;
+        float maxSeparation = 340.0f; // How far apart the fighters can get, so both stay on the 384-wide screen
+        float startGap = 120.0f;
     };
 
     // Frame advantage after the last hit or block: positive means the attacker can act first

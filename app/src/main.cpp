@@ -10,6 +10,9 @@ int main()
     engine::GameConfig settings;
     settings.title = "Lake Fighter";
     settings.fixedHz = 60.0;
+    settings.width = 1152; // Three times the 384x216 canvas
+    settings.height = 648;
+    settings.msaa = false; // Pixel art wants hard edges
 #ifdef TEMPLATE_HAS_CONFIG
     core::Config config;
     config.load(core::Config::findFile("game.yaml", "GAME_CONFIG"));

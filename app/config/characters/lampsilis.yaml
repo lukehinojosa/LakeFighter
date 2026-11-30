@@ -1,6 +1,6 @@
 # Lampsilis, the Eastern lampmussel. Edit and press F5 in training to reload, no rebuild needed.
 #
-# Units: distances in world units (the screen is 720 tall), speeds in units per frame, times in frames at 60 Hz.
+# Units: distances in game pixels (the screen is 384x216), speeds in pixels per frame, times in frames at 60 Hz.
 # Boxes are [x, y, width, height] from the fighter's feet: x points the way the fighter faces, y points up.
 #
 # Each move lasts startup + active + recovery frames. Startup counts only the frames before the first active one,
@@ -24,23 +24,26 @@
 character:
   name: "Lampsilis"
   health: 1000
-  walk_forward: 4.0
-  walk_back: 3.2
+  walk_forward: 1.6
+  walk_back: 1.3
   dash_forward_frames: 18
-  dash_forward_distance: 150
+  dash_forward_distance: 60
   dash_back_frames: 22
-  dash_back_distance: 130
+  dash_back_distance: 52
   prejump: 4
-  jump_velocity: 17
-  jump_forward_speed: 4.5
-  gravity: 0.9
+  jump_velocity: 6.8
+  jump_forward_speed: 1.8
+  gravity: 0.36
   landing: 3
   knockdown_frames: 40
   getup_frames: 20
-  pushbox_width: 70
-  hurtbox_standing: [-45, 0, 90, 150]
-  hurtbox_crouching: [-50, 0, 100, 95]
-  hurtbox_airborne: [-40, 10, 80, 130]
+  air_hit_launch: 3.2 # upward speed when hit out of the air
+  knockdown_launch: 2.4 # upward speed when swept
+  knockback: 1.2 # backward speed while flying from either
+  pushbox_width: 28
+  hurtbox_standing: [-18, 0, 36, 60]
+  hurtbox_crouching: [-20, 0, 40, 38]
+  hurtbox_airborne: [-16, 4, 32, 52]
 
 moves:
   # Standing shell: jab, strong, fierce
@@ -52,12 +55,12 @@ moves:
     hitstun: 12 # +4
     blockstun: 10 # +2
     hitstop: 8
-    pushback_hit: 10
-    pushback_block: 12
+    pushback_hit: 4
+    pushback_block: 5
     chain: true
     special_cancel: true
     hitboxes:
-      - box: [30, 95, 50, 22]
+      - box: [12, 38, 20, 9]
 
   stand_ms:
     startup: 5
@@ -67,11 +70,11 @@ moves:
     hitstun: 17 # +3
     blockstun: 13 # -1
     hitstop: 10
-    pushback_hit: 14
-    pushback_block: 16
+    pushback_hit: 6
+    pushback_block: 6
     special_cancel: true
     hitboxes:
-      - box: [30, 90, 70, 28]
+      - box: [12, 36, 28, 11]
 
   stand_hs:
     startup: 8
@@ -81,11 +84,11 @@ moves:
     hitstun: 24 # +1
     blockstun: 19 # -4
     hitstop: 12
-    pushback_hit: 20
-    pushback_block: 22
+    pushback_hit: 8
+    pushback_block: 9
     special_cancel: true
     hitboxes:
-      - box: [35, 80, 85, 40]
+      - box: [14, 32, 34, 16]
 
   # Standing foot: short, forward, roundhouse
   stand_lf:
@@ -96,11 +99,11 @@ moves:
     hitstun: 12 # +2
     blockstun: 9 # -1
     hitstop: 8
-    pushback_hit: 10
-    pushback_block: 12
+    pushback_hit: 4
+    pushback_block: 5
     special_cancel: true
     hitboxes:
-      - box: [30, 35, 60, 24]
+      - box: [12, 14, 24, 10]
 
   stand_mf:
     startup: 7
@@ -110,10 +113,10 @@ moves:
     hitstun: 19 # +2
     blockstun: 14 # -3
     hitstop: 10
-    pushback_hit: 14
-    pushback_block: 16
+    pushback_hit: 6
+    pushback_block: 6
     hitboxes:
-      - box: [35, 60, 75, 28]
+      - box: [14, 24, 30, 11]
 
   stand_hf:
     startup: 11
@@ -123,10 +126,10 @@ moves:
     hitstun: 25 # +2
     blockstun: 19 # -4
     hitstop: 12
-    pushback_hit: 22
-    pushback_block: 24
+    pushback_hit: 9
+    pushback_block: 10
     hitboxes:
-      - box: [40, 100, 85, 35]
+      - box: [16, 40, 34, 14]
 
   # Crouching shell
   crouch_ls:
@@ -137,12 +140,12 @@ moves:
     hitstun: 11 # +3
     blockstun: 9 # +1
     hitstop: 8
-    pushback_hit: 10
-    pushback_block: 12
+    pushback_hit: 4
+    pushback_block: 5
     chain: true
     special_cancel: true
     hitboxes:
-      - box: [30, 55, 50, 20]
+      - box: [12, 22, 20, 8]
 
   crouch_ms:
     startup: 5
@@ -152,11 +155,11 @@ moves:
     hitstun: 16 # +3
     blockstun: 12 # -1
     hitstop: 10
-    pushback_hit: 14
-    pushback_block: 16
+    pushback_hit: 6
+    pushback_block: 6
     special_cancel: true
     hitboxes:
-      - box: [30, 50, 65, 26]
+      - box: [12, 20, 26, 10]
 
   crouch_hs: # Anti-air: reaches high above the head
     startup: 6
@@ -166,11 +169,11 @@ moves:
     hitstun: 24 # -2
     blockstun: 18 # -8
     hitstop: 12
-    pushback_hit: 16
-    pushback_block: 18
+    pushback_hit: 6
+    pushback_block: 7
     special_cancel: true
     hitboxes:
-      - box: [10, 70, 60, 110]
+      - box: [4, 28, 24, 44]
 
   # Crouching foot: these hit low
   crouch_lf:
@@ -181,13 +184,13 @@ moves:
     hitstun: 11 # +2
     blockstun: 9 # 0
     hitstop: 8
-    pushback_hit: 10
-    pushback_block: 12
+    pushback_hit: 4
+    pushback_block: 5
     guard: low
     chain: true
     special_cancel: true
     hitboxes:
-      - box: [30, 5, 60, 20]
+      - box: [12, 2, 24, 8]
 
   crouch_mf:
     startup: 6
@@ -197,12 +200,12 @@ moves:
     hitstun: 18 # +1
     blockstun: 14 # -3
     hitstop: 10
-    pushback_hit: 14
-    pushback_block: 16
+    pushback_hit: 6
+    pushback_block: 6
     guard: low
     special_cancel: true
     hitboxes:
-      - box: [35, 5, 80, 22]
+      - box: [14, 2, 32, 9]
 
   crouch_hf: # Sweep
     startup: 7
@@ -211,12 +214,12 @@ moves:
     damage: 90
     blockstun: 12 # -15
     hitstop: 12
-    pushback_hit: 10
-    pushback_block: 18
+    pushback_hit: 4
+    pushback_block: 7
     guard: low
     knockdown: true
     hitboxes:
-      - box: [40, 0, 95, 25]
+      - box: [16, 0, 38, 10]
 
   # Jumping attacks must be blocked standing
   jump_ls:
@@ -229,7 +232,7 @@ moves:
     hitstop: 8
     guard: high
     hitboxes:
-      - box: [15, -5, 50, 40]
+      - box: [6, -2, 20, 16]
 
   jump_ms:
     startup: 5
@@ -241,7 +244,7 @@ moves:
     hitstop: 10
     guard: high
     hitboxes:
-      - box: [20, -10, 60, 45]
+      - box: [8, -4, 24, 18]
 
   jump_hs:
     startup: 7
@@ -253,7 +256,7 @@ moves:
     hitstop: 12
     guard: high
     hitboxes:
-      - box: [20, -20, 75, 55]
+      - box: [8, -8, 30, 22]
 
   jump_lf:
     startup: 4
@@ -265,7 +268,7 @@ moves:
     hitstop: 8
     guard: high
     hitboxes:
-      - box: [10, -15, 55, 35]
+      - box: [4, -6, 22, 14]
 
   jump_mf:
     startup: 6
@@ -277,7 +280,7 @@ moves:
     hitstop: 10
     guard: high
     hitboxes:
-      - box: [20, -20, 65, 40]
+      - box: [8, -8, 26, 16]
 
   jump_hf:
     startup: 8
@@ -289,4 +292,4 @@ moves:
     hitstop: 12
     guard: high
     hitboxes:
-      - box: [25, -25, 80, 45]
+      - box: [10, -10, 32, 18]
