@@ -37,6 +37,8 @@ if(EMSCRIPTEN)
     add_link_options("-sEXPORTED_RUNTIME_METHODS=['ccall','UTF8ToString','HEAPF32']")
 endif()
 
+# Build folders set up before CPM.cmake was checked in remember where it was downloaded to, which stops it loading
+unset(CPM_DIRECTORY CACHE)
 include(cmake/CPM.cmake)
 include(cmake/Targets.cmake)
 
