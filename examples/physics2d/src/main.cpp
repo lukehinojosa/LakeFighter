@@ -8,7 +8,7 @@ int main()
 {
     // Window and timing settings come from config/physics2d.yaml; missing keys keep these defaults
     engine::GameConfig settings;
-    settings.title = "CppTemplate 2D Physics";
+    settings.title = "Lake Fighter 2D Physics";
     settings.fixedHz = 60.0;
     Physics2DSettings physics;
 #ifdef TEMPLATE_HAS_CONFIG

@@ -4,6 +4,5 @@
 // reference to each scene that needs it when adding the scene.
 struct Session
 {
-    int gamesStarted = 0;
-    int boxesDropped = 0;
+    int trainingVisits = 0;
 };

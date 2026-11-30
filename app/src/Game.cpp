@@ -2,18 +2,32 @@
 
 #include <utility>
 
-#include "scenes/MenuScenes.h"
-#include "scenes/PlayScene.h"
+#ifdef TEMPLATE_HAS_CONFIG
+#include <core/Config.h>
+#endif
 
-Game::Game(engine::GameConfig config) : engine::Game(std::move(config))
+#include "scenes/MenuScenes.h"
+#include "scenes/TrainingScene.h"
+
+Game::Game(engine::GameConfig config) : engine::Game(std::move(config)), mPlayerInput(getInput())
 {
 }
 
 void Game::onInit()
 {
-    // Data for the whole run goes in by reference here; data for one visit goes with switchTo(), like the tower height
-    getScenes().add<TitleScene>("title", mSession);
-    getScenes().add<PlayScene>("play", mSession);
-    getScenes().add<PauseScene>("pause");
+#ifdef TEMPLATE_HAS_CONFIG
+    Bindings bindings = Bindings::defaults();
+    bindings.load(core::Config::findFile("controls.yaml", "CONTROLS_CONFIG"));
+    mPlayerInput.setBindings(std::move(bindings));
+#endif
+
+    getScenes().add<TitleScene>("title", mPlayerInput);
+    getScenes().add<TrainingScene>("training", mSession, mPlayerInput);
+    getScenes().add<PauseScene>("pause", mPlayerInput);
     getScenes().switchTo("title", engine::SceneTransition{ 0.0f, 0.5f });
+}
+
+void Game::onBeginFrame(double)
+{
+    mPlayerInput.beginFrame();
 }

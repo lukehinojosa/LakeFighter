@@ -1,4 +1,4 @@
-# Builds CppTemplate on Windows after install.bat has run once. The README's Command line section lists the
+# Builds Lake Fighter on Windows after install.bat has run once. The README's Command line section lists the
 # options.
 param(
     [ValidateSet('Debug', 'Release')]
@@ -58,7 +58,7 @@ function Get-CachedMsvc([string]$BuildDir)
     {
         return $null
     }
-    $line = Select-String -Path $cache -Pattern '^CMAKE_CXX_COMPILER:FILEPATH=(.+)$' | Select-Object -First 1
+    $line = Select-String -Path $cache -Pattern '^CMAKE_CXX_COMPILER:(?:FILEPATH|STRING)=(.+)$' | Select-Object -First 1
     if (-not $line)
     {
         return $null

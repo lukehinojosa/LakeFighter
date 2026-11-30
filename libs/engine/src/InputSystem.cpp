@@ -2,6 +2,7 @@
 #include "engine/InterfaceEvent.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include <imgui.h>
 
@@ -16,6 +17,8 @@ namespace engine
         {
             return;
         }
+
+        updateGamepads();
 
         bool imguiOwnsKeyboard = false;
         bool imguiOwnsMouse = false;
@@ -72,5 +75,72 @@ namespace engine
                 pEventSystem->fireEvent(MouseEvent(position, button, InputAction::RELEASED));
             }
         }
+    }
+
+    void InputSystem::updateGamepads()
+    {
+        core::EventSystem* pEventSystem = core::EventSystem::getInstance();
+        for (int pad = 0; pad < MAX_PADS; ++pad)
+        {
+            bool connected = IsGamepadAvailable(pad);
+            if (connected != mPadConnected[pad])
+            {
+                mPadConnected[pad] = connected;
+                pEventSystem->fireEvent(GamepadConnectionEvent(pad, connected));
+            }
+            if (!connected)
+            {
+                continue;
+            }
+
+            for (int button = GAMEPAD_BUTTON_LEFT_FACE_UP; button <= GAMEPAD_BUTTON_RIGHT_THUMB; ++button)
+            {
+                GamepadButton padButton = static_cast<GamepadButton>(button);
+                if (IsGamepadButtonPressed(pad, padButton))
+                {
+                    pEventSystem->fireEvent(GamepadButtonEvent(pad, padButton, InputAction::PRESSED));
+                }
+                if (IsGamepadButtonReleased(pad, padButton))
+                {
+                    pEventSystem->fireEvent(GamepadButtonEvent(pad, padButton, InputAction::RELEASED));
+                }
+            }
+        }
+    }
+
+    bool InputSystem::isGamepadConnected(int gamepad) const
+    {
+        return gamepad >= 0 && gamepad < MAX_PADS && mPadConnected[gamepad];
+    }
+
+    int InputSystem::getFirstGamepad() const
+    {
+        for (int pad = 0; pad < MAX_PADS; ++pad)
+        {
+            if (mPadConnected[pad])
+            {
+                return pad;
+            }
+        }
+        return -1;
+    }
+
+    Vector2 InputSystem::getStick(int gamepad, bool rightStick, float deadzone) const
+    {
+        if (!isGamepadConnected(gamepad))
+        {
+            return { 0.0f, 0.0f };
+        }
+        GamepadAxis axisX = rightStick ? GAMEPAD_AXIS_RIGHT_X : GAMEPAD_AXIS_LEFT_X;
+        GamepadAxis axisY = rightStick ? GAMEPAD_AXIS_RIGHT_Y : GAMEPAD_AXIS_LEFT_Y;
+        Vector2 stick{ GetGamepadAxisMovement(gamepad, axisX), GetGamepadAxisMovement(gamepad, axisY) };
+
+        float length = std::sqrt(stick.x * stick.x + stick.y * stick.y);
+        if (length <= deadzone || deadzone >= 1.0f)
+        {
+            return { 0.0f, 0.0f };
+        }
+        float scaled = std::min((length - deadzone) / (1.0f - deadzone), 1.0f);
+        return { stick.x / length * scaled, stick.y / length * scaled };
     }
 }

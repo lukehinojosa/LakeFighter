@@ -59,7 +59,7 @@ struct PlaygroundBody
 // Everything game.yaml can change
 struct SandboxSettings
 {
-    engine::GameConfig game{ "CppTemplate Sandbox" };
+    engine::GameConfig game{ "Lake Fighter Sandbox" };
     float restitution = 0.6f;
     std::string relayUrl = "ws://localhost:9000";
 };

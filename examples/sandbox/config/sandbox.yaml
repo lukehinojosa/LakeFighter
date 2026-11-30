@@ -2,7 +2,7 @@
 # Override the path with the SANDBOX_CONFIG environment variable.
 
 window:
-  title: "CppTemplate Sandbox"
+  title: "Lake Fighter Sandbox"
   width: 1280
   height: 720
 

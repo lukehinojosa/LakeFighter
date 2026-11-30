@@ -3,6 +3,7 @@
 #include <engine/Game.h>
 
 #include "Session.h"
+#include "input/PlayerInput.h"
 
 // Adds the game's scenes and starts on the title; the scene manager drives them from there. Owns what the scenes
 // share for the whole run, which outlasts any one scene.
@@ -13,6 +14,8 @@ public:
 
 private:
     void onInit() override;
+    void onBeginFrame(double frameDt) override;
 
     Session mSession;
+    PlayerInput mPlayerInput;
 };

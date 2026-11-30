@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include <imgui.h>
 #include <rlImGui.h>
 
 #include <core/EventSystem.h>
@@ -95,6 +96,7 @@ namespace engine
         }
 
         rlImGuiSetup(true);
+        ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad; // Menus can be driven with a controller
         onInit();
     }
 
@@ -118,6 +120,7 @@ namespace engine
 #endif
 
         mInput.update();
+        onBeginFrame(frameDt);
         mAudio.update();
         mCallbacks.update(frameDt);
 

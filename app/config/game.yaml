@@ -2,12 +2,12 @@
 # Override the path with the GAME_CONFIG environment variable.
 
 window:
-  title: "Game"
+  title: "Lake Fighter"
   width: 1280
   height: 720
 
 physics:
-  fixed_hz: 50 # physics steps per second, independent of frame rate
+  fixed_hz: 60 # gameplay steps per second; frame data counts these, so keep it at 60
 
 audio:
   master_volume: 0.8 # 0 to 1

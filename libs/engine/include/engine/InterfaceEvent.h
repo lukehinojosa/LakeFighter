@@ -11,6 +11,8 @@ namespace engine
     {
         KEYBOARD_EVENT = core::NUM_BASE_EVENT_TYPES,
         MOUSE_EVENT,
+        GAMEPAD_BUTTON_EVENT,
+        GAMEPAD_CONNECTION_EVENT,
         NUM_INTERFACE_EVENT_TYPES
     };
 
@@ -49,5 +51,37 @@ namespace engine
         Vector2 mPosition;
         MouseButton mButton;
         InputAction mAction;
+    };
+
+    class GamepadButtonEvent : public core::Event
+    {
+    public:
+        GamepadButtonEvent(int gamepad, GamepadButton button, InputAction action)
+            : Event(GAMEPAD_BUTTON_EVENT), mGamepad(gamepad), mButton(button), mAction(action)
+        {
+        }
+
+        int getGamepad() const { return mGamepad; }
+        GamepadButton getButton() const { return mButton; }
+        InputAction getAction() const { return mAction; }
+
+    private:
+        int mGamepad;
+        GamepadButton mButton;
+        InputAction mAction;
+    };
+
+    // Fired when a gamepad is plugged in or removed while the game runs, and for pads already present at startup
+    class GamepadConnectionEvent : public core::Event
+    {
+    public:
+        GamepadConnectionEvent(int gamepad, bool connected) : Event(GAMEPAD_CONNECTION_EVENT), mGamepad(gamepad), mConnected(connected) {}
+
+        int getGamepad() const { return mGamepad; }
+        bool isConnected() const { return mConnected; }
+
+    private:
+        int mGamepad;
+        bool mConnected;
     };
 }

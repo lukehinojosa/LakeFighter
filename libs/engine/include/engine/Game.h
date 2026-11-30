@@ -15,7 +15,7 @@ namespace engine
 {
     struct GameConfig
     {
-        std::string title = "CppTemplate";
+        std::string title = "Lake Fighter";
         int width = 1280;
         int height = 720;
         double fixedHz = 50.0; // Physics rate, independent of the frame rate
@@ -42,6 +42,9 @@ namespace engine
     protected:
         virtual void onInit() {}
         virtual void onShutdown() {}
+
+        // Once per frame, right after input is polled and before any scene or fixed step runs
+        virtual void onBeginFrame(double /*frameDt*/) {}
 
         // Called zero or more times per frame with a constant dt
         virtual void onFixedUpdate(double /*dt*/) {}

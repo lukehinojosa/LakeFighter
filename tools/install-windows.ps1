@@ -1,4 +1,4 @@
-# Installs whatever CppTemplate needs on Windows 10/11 with winget and emsdk. Safe to re-run; -CheckOnly only
+# Installs whatever Lake Fighter needs on Windows 10/11 with winget and emsdk. Safe to re-run; -CheckOnly only
 # reports, and -NoWeb skips emsdk.
 param(
     [switch]$CheckOnly,
@@ -153,7 +153,7 @@ function Get-EmsdkSource([string]$Dir)
 }
 
 Write-Host ""
-Write-Host "CppTemplate dependencies" -ForegroundColor Cyan
+Write-Host "Lake Fighter dependencies" -ForegroundColor Cyan
 
 # Emscripten is the slowest download, so it installs in the background while winget works through the rest
 $emsdkJob = $null

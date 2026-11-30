@@ -1,5 +1,7 @@
 #include "MenuScenes.h"
 
+#include <string>
+
 #include <imgui.h>
 
 #include <engine/Game.h>
@@ -9,10 +11,15 @@ namespace
 {
     const engine::SceneTransition kFade = engine::SceneTransition::fade(0.6f);
 
-    // A small window in the middle of the screen, sized to its buttons
-    bool beginCentredWindow(const char* name)
+    // A small window in the middle of the screen, sized to its buttons. Focusing it lets a controller drive it.
+    bool beginCentredWindow(const char* name, bool& focus)
     {
         ImGui::SetNextWindowPos({ (float)GetScreenWidth() / 2, (float)GetScreenHeight() / 2 + 40.0f }, ImGuiCond_Always, { 0.5f, 0.5f });
+        if (focus)
+        {
+            ImGui::SetNextWindowFocus();
+            focus = false;
+        }
         return ImGui::Begin(name, nullptr,
                             ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
                                 ImGuiWindowFlags_NoSavedSettings);
@@ -24,34 +31,33 @@ namespace
     }
 }
 
+void TitleScene::onEnter()
+{
+    mFocusMenu = true;
+}
+
 void TitleScene::onUpdate(double, double)
 {
-    if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))
+    if (mInput.menuConfirmPressed())
     {
-        switchTo("play", mTowerHeight, kFade);
+        switchTo("training", kFade);
     }
 }
 
 void TitleScene::onDraw2D()
 {
-    drawCentredText(getConfig().title.c_str(), GetScreenHeight() / 2 - 90, 48, RAYWHITE);
-    drawCentredText("Press Enter to play", GetScreenHeight() / 2 - 30, 20, GRAY);
-    if (mSession.gamesStarted > 0)
-    {
-        drawCentredText(TextFormat("Games this run: %d   Boxes dropped: %d", mSession.gamesStarted, mSession.boxesDropped),
-                        GetScreenHeight() / 2 + 110, 20, LIGHTGRAY);
-    }
+    DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(), { 20, 90, 120, 255 }, { 6, 28, 46, 255 });
+    drawCentredText(getConfig().title.c_str(), GetScreenHeight() / 2 - 110, 64, RAYWHITE);
+    drawCentredText("Press Start or Enter", GetScreenHeight() / 2 - 30, 20, Fade(RAYWHITE, 0.6f));
 }
 
 void TitleScene::onGui()
 {
-    if (beginCentredWindow("Title"))
+    if (beginCentredWindow("Title", mFocusMenu))
     {
-        ImGui::SetNextItemWidth(160.0f);
-        ImGui::SliderInt("##height", &mTowerHeight, 1, 10, "Tower of %d");
-        if (ImGui::Button("Play", { 160.0f, 0.0f }))
+        if (ImGui::Button("Training", { 160.0f, 0.0f }))
         {
-            switchTo("play", mTowerHeight, kFade);
+            switchTo("training", kFade);
         }
 #ifndef __EMSCRIPTEN__
         if (ImGui::Button("Quit", { 160.0f, 0.0f }))
@@ -63,9 +69,14 @@ void TitleScene::onGui()
     ImGui::End();
 }
 
+void PauseScene::onEnter()
+{
+    mFocusMenu = true;
+}
+
 void PauseScene::onUpdate(double, double)
 {
-    if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_P))
+    if (mInput.pressedThisFrame(Button::Start))
     {
         pop();
     }
@@ -75,20 +86,20 @@ void PauseScene::onDraw2D()
 {
     DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, 0.5f));
     drawCentredText("Paused", GetScreenHeight() / 2 - 90, 40, RAYWHITE);
+    std::string reason = getParameter<std::string>("");
+    if (!reason.empty())
+    {
+        drawCentredText(reason.c_str(), GetScreenHeight() / 2 - 44, 20, { 255, 200, 120, 255 });
+    }
 }
 
 void PauseScene::onGui()
 {
-    if (beginCentredWindow("Paused"))
+    if (beginCentredWindow("Paused", mFocusMenu))
     {
         if (ImGui::Button("Resume", { 160.0f, 0.0f }))
         {
             pop();
-        }
-        if (ImGui::Button("Restart", { 160.0f, 0.0f }))
-        {
-            // The same value the play scene was started with, so it restarts as it began
-            switchTo("play", getScenes().find("play")->getParameter(), kFade);
         }
         if (ImGui::Button("Title", { 160.0f, 0.0f }))
         {

@@ -1,6 +1,8 @@
-# CppTemplate
+# Lake Fighter
 
-A starting point for C++20 games and simulations that runs on Windows, Linux, and in the browser. It comes with raylib rendering (lighting, shadows, sky, terrain) and audio, Dear ImGui tools, Cyclone physics in 3D and 2D, game AI, an event-driven game architecture, and netcode: TCP, UDP with LAN discovery, and a WebSocket relay that works the same on desktop and web.
+A 2D fighting game set in Lake Champlain: a native mussel battles and collects invasive zebra mussels across three stages, then faces a giant pair of researcher's hands. The design and milestones are in [docs/GAME_PLAN.md](docs/GAME_PLAN.md).
+
+It is built on a C++20 template that runs on Windows, Linux, and in the browser. It comes with raylib rendering (lighting, shadows, sky, terrain) and audio, Dear ImGui tools, Cyclone physics in 3D and 2D, game AI, an event-driven game architecture, and netcode: TCP, UDP with LAN discovery, and a WebSocket relay that works the same on desktop and web.
 
 **Status:** builds on Windows (MSVC) and for the web (Emscripten, WebGL2). The game in `app/` is a short starting point; the sandbox example shows every library working together; the physics2d example shows the 2D engine; and the unit tests cover core, net, ai, engine, and both physics engines.
 
@@ -18,9 +20,9 @@ Windows 10/11, from the repo folder in File Explorer:
 
 | Folder | Contents |
 | --- | --- |
-| `app/src/` | The game, as scenes: a title screen, `scenes/PlayScene.cpp`, which drops physics boxes on a floor (Space drops another, R resets) and is where game code goes, and a pause menu (Escape or P). `Game.cpp` adds the scenes. Data a scene needs for one visit goes along with `switchTo()`, like the tower height the title hands the play scene; data that lasts the whole run lives in `Game`, which hands the scenes a reference when adding them, like the `Session` counts the title screen shows. |
+| `app/src/` | The game, as scenes: a title screen, `scenes/TrainingScene.cpp` (the lake bed with the input display, where fighters arrive next), and a pause menu (Escape, P or Start). `Game.cpp` adds the scenes and owns what lasts the whole run, such as the `Session` and the player's `PlayerInput`. `input/` turns keyboard and controller input into numpad directions and game buttons, one frame per 60 Hz step; `ui/` holds the input display. |
 | `app/assets/` | Images and sounds, loaded as `"assets/name.png"` |
-| `app/config/` | Runtime settings in `game.yaml`; changes apply without a rebuild |
+| `app/config/` | Runtime settings in `game.yaml` and key and controller bindings in `controls.yaml`; changes apply without a rebuild |
 | `examples/sandbox/` | A demo of every library: lighting and shadows, terrain, the physics playground, boids, audio, networking. Reference for how to use each one. |
 | `examples/physics2d/` | The 2D physics engine on its own: stacks, a ramp, a chain on joints; click to drop shapes and drag them around |
 | `libs/cyclone/` | Cyclone physics (Millington, *Game Physics Engine Development*) |

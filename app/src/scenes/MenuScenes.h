@@ -2,31 +2,37 @@
 
 #include <engine/Scene.h>
 
-#include "../Session.h"
+#include "../input/PlayerInput.h"
 
-// The first screen: the game's name, what's happened so far this run, and a way in
+// The first screen: the game's name and a way in
 class TitleScene : public engine::Scene
 {
 public:
-    explicit TitleScene(const Session& session) : mSession(session) {}
+    explicit TitleScene(PlayerInput& input) : mInput(input) {}
 
 private:
+    void onEnter() override;
     void onUpdate(double frameDt, double alpha) override;
     void onDraw2D() override;
     void onGui() override;
 
-    const Session& mSession;
-
-    // Handed to the play scene when it starts
-    int mTowerHeight = 4;
+    PlayerInput& mInput;
+    bool mFocusMenu = false;
 };
 
-// Drawn over the paused game, which stays on screen behind it
+// Drawn over the paused game, which stays on screen behind it. A string parameter says why it paused.
 class PauseScene : public engine::Scene
 {
+public:
+    explicit PauseScene(PlayerInput& input) : mInput(input) {}
+
 private:
     bool isOverlay() const override { return true; }
+    void onEnter() override;
     void onUpdate(double frameDt, double alpha) override;
     void onDraw2D() override;
     void onGui() override;
+
+    PlayerInput& mInput;
+    bool mFocusMenu = false;
 };

@@ -2,7 +2,7 @@
 # Override the path with the PHYSICS2D_CONFIG environment variable.
 
 window:
-  title: "CppTemplate 2D Physics"
+  title: "Lake Fighter 2D Physics"
   width: 1280
   height: 720
 
