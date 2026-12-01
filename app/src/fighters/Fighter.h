@@ -92,6 +92,7 @@ public:
     // Collected and cleared by the arena after each step
     FighterRequests takeRequests();
     void setProjectileActive(bool active) { mProjectileActive = active; }
+    bool isProjectileActive() const { return mProjectileActive; }
 
     // Counts down after armor soaks a hit, for drawing the flash
     int getArmorFlash() const { return mArmorFlash; }

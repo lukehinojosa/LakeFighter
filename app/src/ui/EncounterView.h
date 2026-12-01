@@ -4,7 +4,8 @@
 
 // Draws an encounter's fighters and projectiles, with enemy health bars, reattach timers and the collect prompt.
 // Bodies on the ground go first, then standing enemies, then the player on top.
-void drawEncounter(const Encounter& encounter, float cameraX, int tick, int uiTick, bool showBoxes, bool allowCollect);
+void drawEncounter(const Encounter& encounter, float cameraX, int tick, int uiTick, bool showBoxes, bool allowCollect,
+                   bool showEnemyHealth = true);
 
 // The player's health and meter, the collected count with pips, and the score
 void drawEncounterHud(const Encounter& encounter, int score, int tick);

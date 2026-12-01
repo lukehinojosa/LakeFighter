@@ -10,6 +10,7 @@ namespace
     const float kAntiAirRange = 56.0f;
     const int kAttackAfterTakeoff = 9; // Frames into a jump before a jump attack comes out
     const int kChargeFrames = 44; // Long enough for any charge input
+    const float kDashDistance = 60.0f; // How much further than its spacing a target must be before it dashes in
 
     InputFrame hold(int direction)
     {
@@ -41,6 +42,12 @@ namespace
     bool endsWith(const std::string& text, const std::string& suffix)
     {
         return text.size() >= suffix.size() && text.compare(text.size() - suffix.size(), suffix.size(), suffix) == 0;
+    }
+
+    bool isFree(const Fighter& fighter)
+    {
+        FighterState state = fighter.getState();
+        return state == FighterState::Idle || state == FighterState::Walk || state == FighterState::Crouch;
     }
 
     bool startsWith(const std::string& text, const char* prefix)
@@ -132,6 +139,26 @@ InputFrame EnemyAI::think(const Arena& arena, int self, bool mayAttack)
         queueMove(me, profile.antiAir);
     }
 
+    // An opponent stuck in the recovery of a move gets punished, if the punish comes out in time
+    const MoveData* pTargetMove = target.getCurrentMove();
+    bool recovering = pTargetMove != nullptr && target.getMoveFrame() > pTargetMove->lastActive() && !target.isAirborne();
+    if (!recovering)
+    {
+        mLastPunished = nullptr;
+    }
+    else if (mayAttack && mScript.empty() && isFree(me) && pTargetMove != mLastPunished && !profile.punish.empty())
+    {
+        mLastPunished = pTargetMove;
+        const MoveData* pPunish = me.getData().findMove(profile.punish);
+        int left = pTargetMove->totalFrames() - target.getMoveFrame();
+        float now = std::fabs(target.getX() - me.getX());
+        if (pPunish != nullptr && left > pPunish->startup && now >= profile.punishNear && now <= profile.punishFar &&
+            roll() < mTier.punishChance)
+        {
+            queueMove(me, profile.punish);
+        }
+    }
+
     bool turnChanged = mayAttack != mHadTurn;
     mHadTurn = mayAttack;
     if (mScript.empty())
@@ -195,7 +222,7 @@ void EnemyAI::choosePlan(const Fighter& me, float distance, bool mayAttack)
     float strongest = 0.0f;
     for (const AiAttack& attack : profile.attacks)
     {
-        if (distance >= attack.minRange && distance <= attack.maxRange)
+        if (distance >= attack.minRange && distance <= attack.maxRange && canUse(me, attack.move))
         {
             total += attack.weight;
             strongest = std::max(strongest, attack.weight);
@@ -206,7 +233,7 @@ void EnemyAI::choosePlan(const Fighter& me, float distance, bool mayAttack)
         float pick = roll() * total;
         for (const AiAttack& attack : profile.attacks)
         {
-            if (distance < attack.minRange || distance > attack.maxRange)
+            if (distance < attack.minRange || distance > attack.maxRange || !canUse(me, attack.move))
             {
                 continue;
             }
@@ -227,11 +254,35 @@ void EnemyAI::choosePlan(const Fighter& me, float distance, bool mayAttack)
     else if (distance > profile.spacingFar)
     {
         mPlan = Plan::Approach;
+        if (distance > profile.spacingFar + kDashDistance && profile.dashChance > 0.0f && roll() < profile.dashChance)
+        {
+            queueDash(me);
+        }
     }
     else
     {
         mPlan = roll() < 0.25f ? Plan::Retreat : Plan::Hold;
     }
+}
+
+bool EnemyAI::canUse(const Fighter& me, const std::string& moveName) const
+{
+    const MoveData* pMove = me.getData().findMove(moveName);
+    if (pMove == nullptr || pMove->meterCost > me.getMeter())
+    {
+        return false;
+    }
+    return pMove->projectile.spawnFrame == 0 || !me.isProjectileActive();
+}
+
+void EnemyAI::queueDash(const Fighter& me)
+{
+    // Tap forward twice, coming back to neutral between
+    int forward = absolute(6, me.getFacing());
+    mScript.push_back(hold(forward));
+    mScript.push_back(hold(5));
+    mScript.push_back(hold(forward));
+    mScript.push_back(hold(forward));
 }
 
 void EnemyAI::queueMove(const Fighter& me, const std::string& moveName)

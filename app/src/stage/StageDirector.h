@@ -16,10 +16,12 @@ struct StageTally
     int stageScore = 0;
     int healthBonus = 0;
     int cleanBonus = 0; // For a stage where nothing reattached
+    int rivalBonus = 0; // For each round won in the finale
 };
 
 // Runs an arcade run through the stages: locks each screen until its wave is collected, lets the player walk the
-// camera on to the next one, carries health between screens, and offers continues after a knockout
+// camera on to the next one, carries health between screens, and offers continues after a knockout. A stage with
+// a finale ends in a 1v1 against its rival, fought in rounds.
 class StageDirector
 {
 public:
@@ -28,6 +30,9 @@ public:
         Intro, // The stage's title card
         Fighting,
         Moving, // Screen cleared: the player walks right to push the camera on to the next one
+        RoundIntro, // The finale: the round's number, then the fight
+        Dueling,
+        RoundOver, // Showing who took the round
         Defeated, // Knocked out, before the continue offer
         Continue, // Counting down; continueRun or giveUp
         StageClear, // The tally; advance moves on
@@ -43,13 +48,25 @@ public:
     static constexpr int TALLY_FRAMES = 60; // Before the stage clear can be skipped
     static constexpr int STAGE_CLEAR_FRAMES = 420; // Moves on by itself after this
     static constexpr int CLEAN_BONUS = 500;
+    static constexpr int ROUND_INTRO_FRAMES = 120;
+    static constexpr int RIVAL_INTRO_FRAMES = 210; // The first round also introduces the rival
+    static constexpr int ROUND_OVER_FRAMES = 150;
+    static constexpr int ROUND_BONUS = 1000;
+
+    enum class RoundResult
+    {
+        None,
+        PlayerWon,
+        RivalWon,
+        Draw
+    };
 
     // enemies maps each name a screen or juvenile lists to its data; the player, stages and enemies must outlive the director
     StageDirector(const CharacterData& player, const std::vector<StageData>& stages, const std::map<std::string, const CharacterData*>& enemies,
                   unsigned seed = 1);
 
-    // A new run from the first stage
-    void start();
+    // A new run, from the first stage unless one further on is given
+    void start(int firstStage = 0);
 
     void tick(const InputFrame& input);
 
@@ -77,6 +94,17 @@ public:
     int getScreenFrames() const { return mScreenFrames; } // Frames of fighting since the screen started, for hints
     const StageTally& getTally() const { return mTally; }
 
+    bool isInDuel() const { return mInDuel; } // In the finale
+    int getRivalSlot() const { return mRivalSlot; }
+    int getRound() const { return mRound; }
+    int getPlayerWins() const { return mPlayerWins; }
+    int getRivalWins() const { return mRivalWins; }
+    int getRoundsToWin() const { return getStage().finale.roundsToWin; }
+    int getRoundSecondsLeft() const;
+    RoundResult getRoundResult() const { return mRoundResult; }
+    bool wasTimeUp() const { return mTimeUp; }
+    int getRoundIntroFrames() const { return mRound == 1 ? RIVAL_INTRO_FRAMES : ROUND_INTRO_FRAMES; }
+
 private:
     float screenLeft(int screen) const;
     EncounterSettings screenSettings(int screen) const;
@@ -84,6 +112,10 @@ private:
     void beginScreen(int screen);
     void bankScreen();
     void finishStage();
+    const CharacterData* findRival() const;
+    void beginMatch();
+    void startRound();
+    void endRound();
     void setPhase(Phase phase);
 
     const CharacterData& mPlayer;
@@ -102,6 +134,16 @@ private:
     int mScreenMeter = 0; // The player's meter as the screen started, restored on a continue
     bool mScreenBanked = false;
     bool mStageBanked = false;
+
+    bool mInDuel = false;
+    int mRivalSlot = -1;
+    int mRound = 0;
+    int mPlayerWins = 0;
+    int mRivalWins = 0;
+    int mRoundFrames = 0;
+    int mRivalMeter = 0;
+    RoundResult mRoundResult = RoundResult::None;
+    bool mTimeUp = false;
 
     int mRunScore = 0; // Banked from finished stages, with their bonuses
     int mRunCollected = 0;

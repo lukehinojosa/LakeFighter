@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <cmath>
 #include <string>
 
 #include "combat/Arena.h"
@@ -216,15 +217,38 @@ TEST_CASE("Pressing an attack over a dazed enemy collects it instead of attackin
     int slot = dazeEnemy(encounter);
     Arena& arena = encounter.getArena();
     arena.getFighter(slot).setX(arena.getFighter(Encounter::PLAYER).getX() + 10.0f);
-    int meter = arena.getFighter(Encounter::PLAYER).getMeter();
+    Fighter& player = arena.getFighter(Encounter::PLAYER);
+    int meter = player.getMeter();
+    player.setHealth(100);
     REQUIRE(encounter.findCollectable() == slot);
 
     encounter.tick(pressing(Button::MF));
     CHECK_FALSE(arena.isActive(slot));
     CHECK(encounter.getCollected() == 1);
     CHECK(encounter.getScore() > 100);
-    CHECK(arena.getFighter(Encounter::PLAYER).getMeter() >= meter + 100);
-    CHECK(arena.getFighter(Encounter::PLAYER).getState() != FighterState::Attack);
+    CHECK(player.getMeter() >= meter + 100);
+    CHECK(player.getState() != FighterState::Attack);
+    CHECK(player.getHealth() == 100 + (int)std::lround(player.getMaxHealth() * settings.collectHeal));
+}
+
+TEST_CASE("Collecting heals the player, but never past full health")
+{
+    CharacterData hitter = load(kHitter);
+    CharacterData mussel = load(kTarget);
+    EncounterSettings settings = quickSettings();
+    settings.spawnDelay = 500;
+    Encounter encounter(hitter, mussel, settings);
+    run(encounter, 2);
+    int slot = dazeEnemy(encounter);
+    Arena& arena = encounter.getArena();
+    Fighter& player = arena.getFighter(Encounter::PLAYER);
+    arena.getFighter(slot).setX(player.getX() + 10.0f);
+    player.setHealth(player.getMaxHealth() - 10);
+    REQUIRE(encounter.findCollectable() == slot);
+
+    encounter.tick(pressing(Button::MF));
+    CHECK(encounter.getCollected() == 1);
+    CHECK(player.getHealth() == player.getMaxHealth());
 }
 
 TEST_CASE("Bodies out of reach can't be collected")

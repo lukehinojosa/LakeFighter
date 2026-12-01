@@ -2,8 +2,10 @@
 
 #include <cmath>
 
+#include <core/Config.h>
 #include <engine/SceneManager.h>
 
+#include "../stage/StageData.h"
 #include "../ui/LakeBackdrop.h"
 
 namespace
@@ -15,16 +17,53 @@ void TitleScene::onEnter()
 {
     mLeaving = false;
     mLastMouse = GetMousePosition();
+    buildMainMenu();
+}
+
+void TitleScene::startArcade(int stage)
+{
+    if (!mLeaving)
+    {
+        mLeaving = true;
+        mSession.arcadeStage = stage;
+        switchTo("arcade", kFade);
+    }
+}
+
+void TitleScene::buildStageMenu()
+{
+    mInStageMenu = true;
+    mStageNames.clear();
+    const std::vector<std::string>& files = arcadeStageFiles();
+    for (int index = 0; index < (int)files.size(); ++index)
+    {
+        StageData stage;
+        std::string name = "Stage " + std::to_string(index + 1);
+        if (loadStageFile(core::Config::findFile(files[index]), stage).empty() && !stage.name.empty())
+        {
+            name = std::to_string(index + 1) + "  " + stage.name;
+        }
+        mStageNames.push_back(name);
+    }
+    mLayout.top = 64.0f;
+    mLayout.width = 136.0f;
+    mMenu.clear();
+    for (int index = 0; index < (int)mStageNames.size(); ++index)
+    {
+        mMenu.addAction(mStageNames[index], [this, index]() { startArcade(index); });
+    }
+    mMenu.addAction("Back", [this]() { mMenuSwitch = MenuSwitch::Main; });
+}
+
+void TitleScene::buildMainMenu()
+{
+    int selected = mInStageMenu ? 1 : 0; // Coming back from the stage select keeps it highlighted
+    mInStageMenu = false;
     mLayout.top = 70.0f;
     mLayout.width = 112.0f;
     mMenu.clear();
-    mMenu.addAction("Arcade", [this]() {
-        if (!mLeaving)
-        {
-            mLeaving = true;
-            switchTo("arcade", kFade);
-        }
-    });
+    mMenu.addAction("Arcade", [this]() { startArcade(0); });
+    mMenu.addAction("Stage select", [this]() { mMenuSwitch = MenuSwitch::Stages; });
     mMenu.addAction("Skirmish", [this]() {
         if (!mLeaving)
         {
@@ -49,6 +88,7 @@ void TitleScene::onEnter()
 #ifndef __EMSCRIPTEN__
     mMenu.addAction("Quit", [this]() { requestQuit(); });
 #endif
+    mMenu.select(selected);
 }
 
 void TitleScene::onUpdate(double, double)
@@ -56,9 +96,23 @@ void TitleScene::onUpdate(double, double)
     ++mTick;
     MenuInput input = mInput.getMenuInput();
     input.confirm = input.confirm || mInput.menuConfirmPressed(); // Start works here too
-    input.back = false;
-    mMenu.update(input);
+    input.back = input.back && mInStageMenu;
+    if (mMenu.update(input) == Menu::Result::Back)
+    {
+        mMenuSwitch = MenuSwitch::Main;
+    }
     handleMenuMouse(mMenu, mLayout, mCanvas, mLastMouse);
+
+    // Rebuilt only after the menu is done with its items, since an action may be what asked
+    if (mMenuSwitch == MenuSwitch::Main)
+    {
+        buildMainMenu();
+    }
+    else if (mMenuSwitch == MenuSwitch::Stages)
+    {
+        buildStageMenu();
+    }
+    mMenuSwitch = MenuSwitch::None;
 }
 
 void TitleScene::onRenderOffscreen()
@@ -73,7 +127,7 @@ void TitleScene::onRenderOffscreen()
     DrawText(title, x + 1, 33, 20, Color{ 40, 30, 60, 255 });
     DrawText(title, x, 32, 20, Color{ 255, 240, 200, 255 });
 
-    drawMenu(mMenu, "MAIN MENU", mLayout, mTick);
+    drawMenu(mMenu, mInStageMenu ? "STAGE SELECT" : "MAIN MENU", mLayout, mTick);
 
     PadStyle style = mInput.getPadStyle();
     std::string hint = std::string(style == PadStyle::Keyboard ? "Arrows or WASD: move    " : "D-pad or stick: move    ") + confirmLabel(style) + ": select";

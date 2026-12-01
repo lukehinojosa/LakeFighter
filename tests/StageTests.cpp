@@ -43,6 +43,7 @@ stage:
   name: "First"
   start: 0
   reattach_frames: 900
+  collect_heal: 0
 screens:
   - enemies: [mussel]
     max_on_screen: 1
@@ -55,6 +56,7 @@ stage:
   name: "Second"
   start: 1536
   heal: 0.5
+  collect_heal: 0
 screens:
   - enemies: [mussel]
 )";
@@ -216,6 +218,22 @@ TEST_CASE("A finished stage is tallied, and the next starts partly healed")
     runUntilChange(director, InputFrame{}, StageDirector::STAGE_CLEAR_FRAMES + 10);
     CHECK(director.getPhase() == Phase::Complete);
     CHECK(director.getTotalCollected() == 4);
+}
+
+TEST_CASE("A run can start from a later stage, at full health with a fresh score")
+{
+    Fixture fixture;
+    StageDirector director(fixture.player, fixture.stages, fixture.enemies);
+    director.start(1);
+    CHECK(director.getPhase() == Phase::Intro);
+    CHECK(director.getStageIndex() == 1);
+    CHECK(director.getCameraX() == 1536.0f);
+    CHECK(playerOf(director).getHealth() == playerOf(director).getMaxHealth());
+    CHECK(director.getScore() == 0);
+    CHECK(director.getContinuesLeft() == StageDirector::CONTINUES);
+
+    director.start(7); // Past the last stage: starts the last one
+    CHECK(director.getStageIndex() == 1);
 }
 
 TEST_CASE("A knockout offers continues that restart the screen at full health")

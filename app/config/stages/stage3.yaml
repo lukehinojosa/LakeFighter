@@ -1,5 +1,9 @@
-# Stage 3, The Ledges: rock and shale crusted with zebra mussels, sharp enemies and quick reattaching. The field
-# guide is in stage1.yaml.
+# Stage 3, The Ledges: rock and shale crusted with zebra mussels, sharp enemies and quick reattaching, then a
+# 1v1 against Dreissena on the last screen. The field guide is in stage1.yaml, plus the finale section:
+#   rival          character file of the rival, fought 1v1 after the last screen
+#   rounds_to_win  rounds either side needs to take the match
+#   round_seconds  length of each round; when time runs out, the bigger share of health left takes it
+#   ai             the rival's tier, with punish_chance for punishing moves left open
 
 stage:
   name: "The Ledges"
@@ -29,3 +33,15 @@ screens:
   - enemies: [colony, lasher, spitter, striker, veliger, colony]
     max_on_screen: 4
     attackers: 2
+
+finale:
+  rival: dreissena
+  rounds_to_win: 2
+  round_seconds: 60
+  ai:
+    reaction: 10
+    block_chance: 0.55
+    anti_air_chance: 0.6
+    aggression: 0.55
+    decision_frames: 16
+    punish_chance: 0.6

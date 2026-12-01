@@ -21,6 +21,7 @@ struct EncounterSettings
     const CharacterData* juvenile = nullptr; // Drops off a reattaching enemy now and then; none when null
     int juvenileEvery = 0; // Every this many reattachments on the screen, a juvenile appears; 0 for never
     int collectMeter = 100;
+    float collectHeal = 0.3f; // Of the player's full health, given back for each one collected
     int collectScore = 100;
     int quickBonus = 100; // Extra score for collecting at once, shrinking to nothing as the reattach time runs out
     AiTier tier;
@@ -45,6 +46,10 @@ public:
     // A fresh screen with these settings: enemies and counts are cleared but the player keeps their health, meter
     // and place, moved inside the new screen if needed
     void startScreen(EncounterSettings settings);
+
+    // A 1v1 on this screen: no waves, just the rival facing the player from a third of the way in, each side.
+    // Returns the rival's slot. The player keeps their meter; health is left to the caller.
+    int startDuel(EncounterSettings settings, const CharacterData& rival);
 
     // Widens or moves the stretch everyone is kept inside, such as while the camera slides to the next screen
     void setBounds(float left, float right);

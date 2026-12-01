@@ -69,6 +69,17 @@ void Encounter::startScreen(EncounterSettings settings)
     mReattaches = 0;
 }
 
+int Encounter::startDuel(EncounterSettings settings, const CharacterData& rival)
+{
+    settings.quota = 0;
+    settings.attackers = 1;
+    settings.juvenile = nullptr;
+    startScreen(std::move(settings));
+    float third = (mSettings.right - mSettings.left) / 3.0f;
+    mArena.getFighter(PLAYER).setX(mSettings.left + third);
+    return addEnemy(rival, mSettings.right - third, -1, false);
+}
+
 void Encounter::setBounds(float left, float right)
 {
     mArena.setBounds(left + kScreenMargin, right - kScreenMargin);
@@ -207,6 +218,8 @@ void Encounter::tick(const InputFrame& playerInput)
         mLastCollectScore = mSettings.collectScore + mSettings.quickBonus * left / std::max(1, mSettings.reattachFrames);
         mScore += mLastCollectScore;
         player.addMeter(mSettings.collectMeter);
+        int heal = (int)std::lround(player.getMaxHealth() * mSettings.collectHeal);
+        player.setHealth(std::min(player.getMaxHealth(), player.getHealth() + heal));
         input.pressed &= (ButtonMask)~kAttackButtons; // The press scooped the body up instead of attacking
     }
 

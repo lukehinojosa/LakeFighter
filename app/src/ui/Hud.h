@@ -13,6 +13,9 @@ const Color kHudWarning{ 255, 130, 110, 255 };
 void drawShadowText(const std::string& line, int x, int y, Color color, int size = 10);
 void drawShadowTextCentred(const std::string& line, int y, Color color, int size = 10);
 
+// Breaks text across lines no wider than maxWidth, such as a long file path in an error
+void drawShadowTextWrapped(const std::string& text, int x, int y, int maxWidth, Color color);
+
 // A health bar with the fighter's name under it; ratio is the health left, from 0 to 1
 void drawHealthBar(float x, float y, float width, float ratio, bool fillFromRight, const char* name);
 

@@ -229,7 +229,7 @@ void SkirmishScene::drawHud() const
 {
     if (!mEncounter)
     {
-        drawShadowText("Couldn't load the fighters: " + mLoadError, 8, 8, kHudWarning);
+        drawShadowTextWrapped("Couldn't load the fighters: " + mLoadError, 8, 8, PixelCanvas::WIDTH - 16, kHudWarning);
         return;
     }
     drawEncounterHud(*mEncounter, mEncounter->getScore(), (int)mTicks);

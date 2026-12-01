@@ -202,7 +202,7 @@ ai:
 
 TEST_CASE("Every character and stage file loads, and every enemy a stage names has a file")
 {
-    for (const char* name : { "lampsilis", "striker", "veliger", "lasher", "spitter", "colony" })
+    for (const char* name : { "lampsilis", "striker", "veliger", "lasher", "spitter", "colony", "dreissena" })
     {
         CAPTURE(name);
         loadFile(name);
@@ -215,9 +215,12 @@ TEST_CASE("Every character and stage file loads, and every enemy a stage names h
         INFO(error);
         REQUIRE(error.empty());
         std::vector<std::string> names;
-        if (!stage.juvenile.empty())
+        for (const std::string& extra : { stage.juvenile, stage.finale.rival })
         {
-            names.push_back(stage.juvenile);
+            if (!extra.empty())
+            {
+                names.push_back(extra);
+            }
         }
         for (const ScreenData& screen : stage.screens)
         {

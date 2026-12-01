@@ -7,6 +7,7 @@
 
 #include <engine/Scene.h>
 
+#include "../Session.h"
 #include "../input/PlayerInput.h"
 #include "../stage/StageDirector.h"
 #include "../ui/EncounterView.h"
@@ -19,7 +20,7 @@
 class StageScene : public engine::Scene
 {
 public:
-    StageScene(PlayerInput& input, PixelCanvas& canvas) : mInput(input), mCanvas(canvas) {}
+    StageScene(Session& session, PlayerInput& input, PixelCanvas& canvas) : mSession(session), mInput(input), mCanvas(canvas) {}
 
 private:
     enum class MenuMode
@@ -47,12 +48,16 @@ private:
     void openResults();
     void drawWorld() const;
     void drawHud() const;
+    void drawDuelHud() const;
+    void drawRoundCard() const;
+    void drawRoundResult() const;
     void drawHints() const;
     void drawStageCard() const;
     void drawGoArrow() const;
     void drawTally() const;
     void drawOverlay() const;
 
+    Session& mSession;
     PlayerInput& mInput;
     PixelCanvas& mCanvas;
 

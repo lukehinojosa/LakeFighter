@@ -17,6 +17,7 @@ namespace
     const FighterLook kLasherLook{ Color{ 176, 156, 104, 255 }, Color{ 56, 44, 28, 255 }, true };
     const FighterLook kSpitterLook{ Color{ 196, 190, 172, 255 }, Color{ 70, 72, 84, 255 }, true };
     const FighterLook kColonyLook{ Color{ 142, 122, 92, 255 }, Color{ 44, 34, 24, 255 }, true };
+    const FighterLook kRivalLook{ Color{ 64, 54, 46, 255 }, Color{ 236, 220, 176, 255 }, true };
     const int kPopupFrames = 50;
 
     const FighterLook& lookFor(const Encounter& encounter, int slot)
@@ -41,6 +42,10 @@ namespace
         if (name == "Colony")
         {
             return kColonyLook;
+        }
+        if (name == "Dreissena")
+        {
+            return kRivalLook;
         }
         return kStrikerLook;
     }
@@ -90,7 +95,7 @@ namespace
     }
 }
 
-void drawEncounter(const Encounter& encounter, float cameraX, int tick, int uiTick, bool showBoxes, bool allowCollect)
+void drawEncounter(const Encounter& encounter, float cameraX, int tick, int uiTick, bool showBoxes, bool allowCollect, bool showEnemyHealth)
 {
     StageView view;
     view.cameraX = std::round(cameraX);
@@ -146,7 +151,7 @@ void drawEncounter(const Encounter& encounter, float cameraX, int tick, int uiTi
         {
             drawDazedMarker(encounter, slot, view, uiTick, slot == collectable);
         }
-        else if (!enemy.isDefeated())
+        else if (!enemy.isDefeated() && showEnemyHealth)
         {
             drawEnemyHealth(enemy, view);
         }

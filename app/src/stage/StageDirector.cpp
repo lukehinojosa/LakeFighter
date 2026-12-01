@@ -16,7 +16,7 @@ StageDirector::StageDirector(const CharacterData& player, const std::vector<Stag
     start();
 }
 
-void StageDirector::start()
+void StageDirector::start(int firstStage)
 {
     mRunScore = 0;
     mRunCollected = 0;
@@ -27,7 +27,7 @@ void StageDirector::start()
         setPhase(Phase::Complete);
         return;
     }
-    enterStage(0, false);
+    enterStage(std::clamp(firstStage, 0, (int)mStages.size() - 1), false);
 }
 
 float StageDirector::screenLeft(int screen) const
@@ -56,6 +56,7 @@ EncounterSettings StageDirector::screenSettings(int screen) const
     settings.spawnDelay = stage.spawnDelay;
     settings.reattachFrames = stage.reattachFrames;
     settings.reattachHealth = stage.reattachHealth;
+    settings.collectHeal = stage.collectHeal;
     settings.tier = stage.tier;
     auto juvenile = mEnemies.find(stage.juvenile);
     if (!stage.juvenile.empty() && juvenile != mEnemies.end())
@@ -73,6 +74,7 @@ void StageDirector::enterStage(int stage, bool heal)
     int meter = player.getMeter();
     mStage = stage;
     mStageBanked = false;
+    mInDuel = false;
     mTally = StageTally{};
     player.reset(screenLeft(0) + kStartOffset, 1);
     if (heal)
@@ -107,10 +109,93 @@ void StageDirector::finishStage()
 {
     mTally.healthBonus = mEncounter->getArena().getFighter(Encounter::PLAYER).getHealth();
     mTally.cleanBonus = mTally.reattached == 0 ? CLEAN_BONUS : 0;
-    mRunScore += mTally.stageScore + mTally.healthBonus + mTally.cleanBonus;
+    mRunScore += mTally.stageScore + mTally.healthBonus + mTally.cleanBonus + mTally.rivalBonus;
+    mInDuel = false;
     mRunCollected += mTally.collected;
     mStageBanked = true;
     setPhase(Phase::StageClear);
+}
+
+const CharacterData* StageDirector::findRival() const
+{
+    const std::string& name = getStage().finale.rival;
+    auto found = mEnemies.find(name);
+    return name.empty() || found == mEnemies.end() ? nullptr : found->second;
+}
+
+void StageDirector::beginMatch()
+{
+    mInDuel = true;
+    mRound = 1;
+    mPlayerWins = 0;
+    mRivalWins = 0;
+    mRivalMeter = 0;
+    mScreenMeter = mEncounter->getArena().getFighter(Encounter::PLAYER).getMeter();
+    startRound();
+}
+
+void StageDirector::startRound()
+{
+    // Both start each round at full health; meter carries over
+    Fighter& player = mEncounter->getArena().getFighter(Encounter::PLAYER);
+    int meter = player.getMeter();
+    player.reset(player.getX(), 1);
+    player.setMeter(meter);
+    EncounterSettings settings = screenSettings(mScreen);
+    settings.tier = getStage().finale.tier;
+    mRivalSlot = mEncounter->startDuel(settings, *findRival());
+    mEncounter->getArena().getFighter(mRivalSlot).setMeter(mRivalMeter);
+    mRoundFrames = 0;
+    mRoundResult = RoundResult::None;
+    mTimeUp = false;
+    setPhase(Phase::RoundIntro);
+}
+
+void StageDirector::endRound()
+{
+    const Fighter& player = mEncounter->getArena().getFighter(Encounter::PLAYER);
+    const Fighter& rival = mEncounter->getArena().getFighter(mRivalSlot);
+    bool playerDown = player.isDefeated();
+    bool rivalDown = rival.isDefeated();
+    mTimeUp = !playerDown && !rivalDown && mRoundFrames >= getStage().finale.roundSeconds * 60;
+    if (!playerDown && !rivalDown && !mTimeUp)
+    {
+        return;
+    }
+    if (mTimeUp)
+    {
+        // Whoever has more of their health left takes it
+        float playerShare = (float)player.getHealth() / (float)player.getMaxHealth();
+        float rivalShare = (float)rival.getHealth() / (float)rival.getMaxHealth();
+        playerDown = playerShare < rivalShare;
+        rivalDown = rivalShare < playerShare;
+    }
+    if (playerDown == rivalDown)
+    {
+        mRoundResult = RoundResult::Draw;
+    }
+    else if (rivalDown)
+    {
+        mRoundResult = RoundResult::PlayerWon;
+        ++mPlayerWins;
+    }
+    else
+    {
+        mRoundResult = RoundResult::RivalWon;
+        ++mRivalWins;
+    }
+    mRivalMeter = rival.getMeter();
+    setPhase(Phase::RoundOver);
+}
+
+int StageDirector::getRoundSecondsLeft() const
+{
+    if (!mInDuel)
+    {
+        return 0;
+    }
+    int total = getStage().finale.roundSeconds * 60;
+    return (std::max(0, total - mRoundFrames) + 59) / 60;
 }
 
 void StageDirector::setPhase(Phase phase)
@@ -144,10 +229,49 @@ void StageDirector::tick(const InputFrame& input)
             {
                 setPhase(Phase::Moving);
             }
+            else if (findRival() != nullptr)
+            {
+                beginMatch();
+            }
             else
             {
                 finishStage();
             }
+        }
+        break;
+    case Phase::RoundIntro:
+        if (mPhaseFrames >= getRoundIntroFrames())
+        {
+            setPhase(Phase::Dueling);
+        }
+        break;
+    case Phase::Dueling:
+        if (mEncounter->getArena().getSuperFreeze() == 0)
+        {
+            ++mRoundFrames;
+        }
+        mEncounter->tick(input);
+        endRound();
+        break;
+    case Phase::RoundOver:
+        mEncounter->tick(InputFrame{});
+        if (mPhaseFrames < ROUND_OVER_FRAMES)
+        {
+            break;
+        }
+        if (mPlayerWins >= getRoundsToWin())
+        {
+            mTally.rivalBonus = ROUND_BONUS * mPlayerWins;
+            finishStage();
+        }
+        else if (mRivalWins >= getRoundsToWin())
+        {
+            setPhase(Phase::Defeated);
+        }
+        else
+        {
+            ++mRound;
+            startRound();
         }
         break;
     case Phase::Moving:
@@ -202,6 +326,13 @@ void StageDirector::continueRun()
     }
     --mContinuesLeft;
     Fighter& player = mEncounter->getArena().getFighter(Encounter::PLAYER);
+    if (mInDuel)
+    {
+        // The match starts over from the first round
+        player.setMeter(mScreenMeter);
+        beginMatch();
+        return;
+    }
     player.reset(screenLeft(mScreen) + kStartOffset, 1);
     player.setMeter(mScreenMeter);
     beginScreen(mScreen);

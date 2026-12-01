@@ -40,10 +40,10 @@ void Game::onInit()
 #endif
 
     mCanvas.load();
-    getScenes().add<TitleScene>("title", mPlayerInput, mCanvas);
+    getScenes().add<TitleScene>("title", mSession, mPlayerInput, mCanvas);
     getScenes().add<ControllerTestScene>("controllertest", mPlayerInput, mCanvas);
     getScenes().add<TrainingScene>("training", mSession, mPlayerInput, mCanvas);
-    getScenes().add<StageScene>("arcade", mPlayerInput, mCanvas);
+    getScenes().add<StageScene>("arcade", mSession, mPlayerInput, mCanvas);
     getScenes().add<SkirmishScene>("skirmish", mPlayerInput, mCanvas);
     getScenes().switchTo("title", engine::SceneTransition{ 0.0f, 0.5f });
 }

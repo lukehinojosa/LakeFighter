@@ -12,6 +12,25 @@ void drawShadowText(const std::string& line, int x, int y, Color color, int size
     DrawText(line.c_str(), x, y, size, color);
 }
 
+void drawShadowTextWrapped(const std::string& text, int x, int y, int maxWidth, Color color)
+{
+    std::string line;
+    for (char c : text)
+    {
+        if (!line.empty() && MeasureText((line + c).c_str(), 10) > maxWidth)
+        {
+            drawShadowText(line, x, y, color);
+            y += 12;
+            line.clear();
+        }
+        line += c;
+    }
+    if (!line.empty())
+    {
+        drawShadowText(line, x, y, color);
+    }
+}
+
 void drawShadowTextCentred(const std::string& line, int y, Color color, int size)
 {
     drawShadowText(line, (PixelCanvas::WIDTH - MeasureText(line.c_str(), size)) / 2, y, color, size);

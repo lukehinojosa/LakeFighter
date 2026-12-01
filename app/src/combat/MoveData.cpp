@@ -264,6 +264,13 @@ namespace
         readSpan(node["spacing"], "ai.spacing", ai.spacingNear, ai.spacingFar);
         readSpan(node["wait"], "ai.wait", ai.waitNear, ai.waitFar);
         readValue(node, "hop_chance", ai.hopChance);
+        readValue(node, "dash_chance", ai.dashChance);
+        readValue(node, "punish", ai.punish);
+        if (!ai.punish.empty())
+        {
+            requireMove(ai.punish, "ai.punish");
+        }
+        readSpan(node["punish_range"], "ai.punish_range", ai.punishNear, ai.punishFar);
         readValue(node, "anti_air", ai.antiAir);
         if (!ai.antiAir.empty())
         {

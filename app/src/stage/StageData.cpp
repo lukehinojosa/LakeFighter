@@ -35,6 +35,8 @@ namespace
         readOptional(node, "anti_air_chance", tier.antiAirChance);
         readOptional(node, "aggression", tier.aggression);
         readOptional(node, "decision_frames", tier.decisionFrames);
+        readOptional(node, "punish_chance", tier.punishChance);
+        requireShare(tier.punishChance, "ai.punish_chance");
         requireShare(tier.blockChance, "ai.block_chance");
         requireShare(tier.antiAirChance, "ai.anti_air_chance");
         requireShare(tier.aggression, "ai.aggression");
@@ -84,6 +86,7 @@ namespace
         readOptional(stage, "spawn_delay", data.spawnDelay);
         readOptional(stage, "reattach_frames", data.reattachFrames);
         readOptional(stage, "reattach_health", data.reattachHealth);
+        readOptional(stage, "collect_heal", data.collectHeal);
         readOptional(stage, "juvenile", data.juvenile);
         readOptional(stage, "juvenile_every", data.juvenileEvery);
         if (data.juvenileEvery < 1)
@@ -92,11 +95,24 @@ namespace
         }
         requireShare(data.heal, "heal");
         requireShare(data.reattachHealth, "reattach_health");
+        requireShare(data.collectHeal, "collect_heal");
         if (data.reattachFrames < 1)
         {
             throw std::runtime_error("reattach_frames must be at least 1");
         }
         data.tier = readTier(stage["ai"]);
+
+        if (const YAML::Node finale = root["finale"])
+        {
+            readOptional(finale, "rival", data.finale.rival);
+            readOptional(finale, "rounds_to_win", data.finale.roundsToWin);
+            readOptional(finale, "round_seconds", data.finale.roundSeconds);
+            if (data.finale.rival.empty() || data.finale.roundsToWin < 1 || data.finale.roundSeconds < 1)
+            {
+                throw std::runtime_error("finale needs a rival, and rounds_to_win and round_seconds of at least 1");
+            }
+            data.finale.tier = readTier(finale["ai"]);
+        }
 
         const YAML::Node screens = root["screens"];
         if (!screens || !screens.IsSequence() || screens.size() == 0)
@@ -109,6 +125,12 @@ namespace
         }
         return data;
     }
+}
+
+const std::vector<std::string>& arcadeStageFiles()
+{
+    static const std::vector<std::string> files = { "stages/stage1.yaml", "stages/stage2.yaml", "stages/stage3.yaml" };
+    return files;
 }
 
 std::string loadStageFile(const std::string& path, StageData& out)

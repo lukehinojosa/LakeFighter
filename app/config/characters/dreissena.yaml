@@ -1,0 +1,266 @@
+# Dreissena, the rival: a zebra mussel grown into a full fighter, with tools to match Lampsilis. It throws
+# byssal spikes from range, swats jumps with an invincible rising strike, dashes in, punishes moves left open,
+# and spends a full meter on Colony Storm. Fought 1v1 in rounds at the end of stage 3.
+# Same format as lampsilis.yaml; the ai section is described in striker.yaml, plus:
+#   punish        move used on a target stuck in a move's recovery, when the tier's punish chance comes up
+#   punish_range  [near, far] distances it punishes from
+#   dash_chance   chance to dash in rather than walk when far away
+
+character:
+  name: "Dreissena"
+  health: 1000
+  on_defeat: ko
+  walk_forward: 1.5
+  walk_back: 1.3
+  dash_forward_frames: 18
+  dash_forward_distance: 62
+  dash_back_frames: 22
+  dash_back_distance: 52
+  prejump: 4
+  jump_velocity: 6.8
+  jump_forward_speed: 1.9
+  gravity: 0.36
+  landing: 3
+  knockdown_frames: 40
+  getup_frames: 20
+  air_hit_launch: 3.2
+  knockdown_launch: 2.4
+  knockback: 1.2
+  pushbox_width: 28
+  throw_tech_window: 10
+  hurtbox_standing: [-18, 0, 36, 60]
+  hurtbox_crouching: [-20, 0, 40, 38]
+  hurtbox_airborne: [-16, 4, 32, 52]
+
+moves:
+  stand_ls:
+    startup: 3
+    active: 2
+    recovery: 7
+    damage: 30
+    hitstun: 12 # +4
+    blockstun: 10 # +2
+    hitstop: 8
+    pushback_hit: 4
+    pushback_block: 5
+    chain: true
+    special_cancel: true
+    hitboxes:
+      - box: [12, 38, 20, 9]
+
+  stand_ms:
+    startup: 5
+    active: 3
+    recovery: 12
+    damage: 60
+    hitstun: 17 # +3
+    blockstun: 13 # -1
+    hitstop: 10
+    pushback_hit: 6
+    pushback_block: 6
+    special_cancel: true
+    hitboxes:
+      - box: [12, 36, 30, 11]
+
+  # Its best punish: slow, but far-reaching and heavy
+  stand_hs:
+    startup: 8
+    active: 4
+    recovery: 20
+    damage: 95
+    hitstun: 24 # +1
+    blockstun: 19 # -4
+    hitstop: 12
+    pushback_hit: 8
+    pushback_block: 9
+    special_cancel: true
+    hitboxes:
+      - box: [14, 32, 36, 16]
+
+  crouch_lf:
+    startup: 4
+    active: 2
+    recovery: 8
+    damage: 20
+    hitstun: 11 # +2
+    blockstun: 9 # 0
+    hitstop: 8
+    pushback_hit: 4
+    pushback_block: 5
+    guard: low
+    chain: true
+    special_cancel: true
+    hitboxes:
+      - box: [12, 2, 24, 8]
+
+  crouch_mf:
+    startup: 6
+    active: 3
+    recovery: 15
+    damage: 50
+    hitstun: 18 # +1
+    blockstun: 14 # -3
+    hitstop: 10
+    pushback_hit: 6
+    pushback_block: 6
+    guard: low
+    special_cancel: true
+    hitboxes:
+      - box: [14, 2, 32, 9]
+
+  crouch_hf: # Sweep
+    startup: 7
+    active: 4
+    recovery: 24
+    damage: 90
+    blockstun: 12 # -15
+    hitstop: 12
+    pushback_hit: 4
+    pushback_block: 7
+    guard: low
+    knockdown: true
+    hitboxes:
+      - box: [16, 0, 40, 10]
+
+  jump_hf:
+    startup: 8
+    active: 5
+    recovery: 8
+    damage: 95
+    hitstun: 20
+    blockstun: 16
+    hitstop: 12
+    guard: high
+    hitboxes:
+      - box: [10, -10, 32, 18]
+
+  throw:
+    kind: throw
+    startup: 4
+    active: 2
+    recovery: 22
+    damage: 120
+    hitstop: 0
+    knockdown: true
+    hitboxes:
+      - box: [8, 10, 22, 40]
+
+  # Byssal Spike (236 + S): a thread-tipped dart. Light is slow, heavy is fast. One out at a time.
+  byssal_spike_ls:
+    kind: special
+    input: 236LS
+    startup: 12
+    active: 2
+    recovery: 30
+    damage: 60
+    hitstun: 20
+    blockstun: 16
+    hitstop: 8
+    pushback_hit: 6
+    pushback_block: 8
+    super_cancel: true
+    projectile:
+      spawn_frame: 13
+      speed: 1.8
+      lifetime: 230
+      origin: [26, 32]
+      box: [-7, -5, 14, 10]
+
+  byssal_spike_hs:
+    kind: special
+    input: 236HS
+    startup: 12
+    active: 2
+    recovery: 30
+    damage: 60
+    hitstun: 20
+    blockstun: 16
+    hitstop: 8
+    pushback_hit: 6
+    pushback_block: 8
+    super_cancel: true
+    projectile:
+      spawn_frame: 13
+      speed: 3.2
+      lifetime: 160
+      origin: [26, 32]
+      box: [-7, -5, 14, 10]
+
+  # Byssal Rise (623 + S): rising strike, invincible at the start, wide open if blocked
+  byssal_rise_hs:
+    kind: special
+    input: 623HS
+    startup: 3
+    active: 12
+    recovery: 18
+    landing_recovery: 14
+    damage: 115
+    hitstun: 30
+    blockstun: 16
+    hitstop: 12
+    knockdown: true
+    invincible: [1, 7]
+    launch: { frame: 4, up: 6.2, forward: 1.2 }
+    hitboxes:
+      - box: [6, 18, 24, 44]
+        frames: [4, 7]
+      - box: [4, 30, 22, 42]
+        frames: [8, 15]
+
+  # Colony Storm (236236 + S, one full bar): a crushing flurry of shells that ends in a knockdown
+  colony_storm:
+    kind: super
+    input: 236236S
+    meter_cost: 1000
+    super_freeze: 40
+    startup: 8
+    active: 32
+    recovery: 30
+    damage: 45
+    hitstun: 30
+    blockstun: 20
+    hitstop: 4
+    pushback_hit: 1
+    pushback_block: 2
+    invincible: [1, 10]
+    motion:
+      - frames: [4, 20]
+        speed: 3
+    hitboxes:
+      - box: [8, 8, 42, 46]
+        frames: [9, 12]
+      - box: [8, 8, 42, 46]
+        frames: [15, 18]
+        group: 1
+      - box: [8, 8, 42, 46]
+        frames: [21, 24]
+        group: 2
+      - box: [8, 8, 42, 46]
+        frames: [27, 30]
+        group: 3
+      - box: [8, 8, 46, 50]
+        frames: [34, 40]
+        group: 4
+        damage: 160
+        hitstop: 16
+        pushback_hit: 0
+        knockdown: true
+
+ai:
+  spacing: [30, 70]
+  wait: [100, 140]
+  anti_air: byssal_rise_hs
+  punish: stand_hs
+  punish_range: [0, 62]
+  dash_chance: 0.35
+  attacks:
+    - { move: byssal_spike_hs, range: [130, 400], weight: 0.6 }
+    - { move: byssal_spike_ls, range: [130, 400], weight: 0.3 }
+    - { move: colony_storm, range: [0, 60], weight: 1 }
+    - { move: stand_ls, range: [0, 46], weight: 0.6 }
+    - { move: stand_ms, range: [0, 52], weight: 0.6 }
+    - { move: crouch_lf, range: [0, 46], weight: 0.5 }
+    - { move: stand_hs, range: [0, 56], weight: 0.4 }
+    - { move: crouch_hf, range: [20, 70], weight: 0.4 }
+    - { move: throw, range: [0, 36], weight: 0.3 }
+    - { move: jump_hf, range: [90, 150], weight: 0.25 }

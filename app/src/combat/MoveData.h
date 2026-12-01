@@ -158,6 +158,10 @@ struct AiProfile
     float waitNear = 95.0f; // Without the turn, it hangs back between these
     float waitFar = 125.0f;
     float hopChance = 0.0f; // Chance at each decision to hop toward or away instead
+    std::string punish; // Used on a target stuck in recovery within punish range, or empty for none
+    float punishNear = 0.0f;
+    float punishFar = 60.0f;
+    float dashChance = 0.0f; // Chance to dash in rather than walk when far away
 };
 
 // A fighter's movement numbers, body boxes and moves. Distances are in game pixels, speeds in pixels per frame.

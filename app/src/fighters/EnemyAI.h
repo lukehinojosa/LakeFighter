@@ -7,6 +7,7 @@
 
 class Arena;
 class Fighter;
+struct MoveData;
 
 // How sharp an enemy is; stages pick a tier, and harder tiers react faster and guard more
 struct AiTier
@@ -16,6 +17,7 @@ struct AiTier
     float antiAirChance = 0.15f; // Chance to swat a jump-in out of the air
     float aggression = 0.4f; // Chance to attack each time it decides, when in range and allowed to
     int decisionFrames = 24; // How long it sticks with a plan before rethinking
+    float punishChance = 0.0f; // Chance to punish a move it sees left open, for enemies with a punish move
 };
 
 // Drives an enemy fighter by producing its input each step, the same way a controller drives the player. What it
@@ -50,6 +52,8 @@ private:
     void choosePlan(const Fighter& me, float distance, bool mayAttack);
     void queueMove(const Fighter& me, const std::string& moveName); // Queues the inputs that start the move
     void queueHop(const Fighter& me, bool forward);
+    void queueDash(const Fighter& me);
+    bool canUse(const Fighter& me, const std::string& moveName) const; // Enough meter, and no projectile already out
     float roll(); // From 0 to 1
 
     AiTier mTier;
@@ -62,6 +66,7 @@ private:
     bool mGuarding = false;
     bool mSawJump = false;
     bool mAntiAir = false;
+    const MoveData* mLastPunished = nullptr; // So each opening is judged once
     bool mHadTurn = false;
     bool mFirstThought = true;
 };

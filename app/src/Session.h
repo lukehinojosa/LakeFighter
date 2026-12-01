@@ -5,4 +5,5 @@
 struct Session
 {
     int trainingVisits = 0;
+    int arcadeStage = 0; // Where the next arcade run starts, picked on the title's stage select
 };

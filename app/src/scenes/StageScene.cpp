@@ -1,6 +1,7 @@
 #include "StageScene.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 #include <raylib.h>
@@ -13,7 +14,6 @@
 
 namespace
 {
-    const char* const kStageFiles[] = { "stages/stage1.yaml", "stages/stage2.yaml", "stages/stage3.yaml" };
     const int kHintFrames = 270; // How long each of a screen's hints stays up
     const Color kDim{ 8, 4, 20, 255 };
 
@@ -36,7 +36,7 @@ void StageScene::loadData()
     std::vector<StageData> stages;
     std::map<std::string, CharacterData> enemies;
     std::string error = loadCharacterFile(core::Config::findFile("characters/lampsilis.yaml"), player);
-    for (const char* file : kStageFiles)
+    for (const std::string& file : arcadeStageFiles())
     {
         if (!error.empty())
         {
@@ -55,6 +55,7 @@ void StageScene::loadData()
     for (const StageData& stage : stages)
     {
         loadEnemy(stage.juvenile);
+        loadEnemy(stage.finale.rival);
         for (const ScreenData& screen : stage.screens)
         {
             for (const std::string& name : screen.enemies)
@@ -97,7 +98,7 @@ void StageScene::restart()
 {
     if (mDirector)
     {
-        mDirector->start();
+        mDirector->start(mSession.arcadeStage);
         mPopup.reset(mDirector->getEncounter());
     }
     mInput.resetTicks();
@@ -114,7 +115,7 @@ void StageScene::onFixedUpdate(double)
     mInput.sampleTick();
     ++mTicks;
     Phase before = mDirector->getPhase();
-    bool inControl = mMenuMode == MenuMode::None && (before == Phase::Fighting || before == Phase::Moving);
+    bool inControl = mMenuMode == MenuMode::None && (before == Phase::Fighting || before == Phase::Moving || before == Phase::Dueling);
     mDirector->tick(inControl ? mInput.getCurrent() : InputFrame{});
     mPopup.tick(mDirector->getEncounter());
 
@@ -258,7 +259,8 @@ void StageScene::drawWorld() const
     {
         return;
     }
-    drawEncounter(mDirector->getEncounter(), cameraX, (int)mTicks, mUiTick, mShowBoxes, mDirector->getPhase() == Phase::Fighting);
+    drawEncounter(mDirector->getEncounter(), cameraX, (int)mTicks, mUiTick, mShowBoxes, mDirector->getPhase() == Phase::Fighting,
+                  !mDirector->isInDuel());
     mPopup.draw(cameraX);
 }
 
@@ -267,7 +269,12 @@ void StageScene::drawHud() const
     if (!mDirector)
     {
         drawShadowText("Couldn't load the stages:", 8, 8, kHudWarning);
-        drawShadowText(mLoadError, 8, 22, kHudWarning);
+        drawShadowTextWrapped(mLoadError, 8, 22, PixelCanvas::WIDTH - 16, kHudWarning);
+        return;
+    }
+    if (mDirector->isInDuel())
+    {
+        drawDuelHud();
         return;
     }
     drawEncounterHud(mDirector->getEncounter(), mDirector->getScore(), (int)mTicks);
@@ -282,6 +289,85 @@ void StageScene::drawHud() const
         int y = PixelCanvas::HEIGHT - 22;
         DrawEllipse(x + 1, y + 1, 3.5f, 2.5f, kHudShadow);
         DrawEllipse(x, y, 3.5f, 2.5f, Color{ 178, 150, 72, 255 });
+    }
+}
+
+void StageScene::drawDuelHud() const
+{
+    // Health bars facing each other across the top, round wins under them, and the timer between
+    const Arena& arena = mDirector->getEncounter().getArena();
+    const Fighter& player = arena.getFighter(Encounter::PLAYER);
+    const Fighter& rival = arena.getFighter(mDirector->getRivalSlot());
+    const float barWidth = 160.0f;
+    float rivalX = PixelCanvas::WIDTH - 8.0f - barWidth;
+    drawHealthBar(8.0f, 6.0f, barWidth, (float)player.getHealth() / player.getMaxHealth(), true, player.getData().name.c_str());
+    drawHealthBar(rivalX, 6.0f, barWidth, (float)rival.getHealth() / rival.getMaxHealth(), false, rival.getData().name.c_str());
+    for (int round = 0; round < mDirector->getRoundsToWin(); ++round)
+    {
+        int playerPip = 8 + (int)barWidth - 6 - round * 9;
+        int rivalPip = (int)rivalX + round * 9;
+        Color off{ 70, 60, 90, 255 };
+        DrawRectangle(playerPip - 1, 16, 8, 6, kHudShadow);
+        DrawRectangle(playerPip, 17, 6, 4, round < mDirector->getPlayerWins() ? kHudHighlight : off);
+        DrawRectangle(rivalPip - 1, 16, 8, 6, kHudShadow);
+        DrawRectangle(rivalPip, 17, 6, 4, round < mDirector->getRivalWins() ? kHudHighlight : off);
+    }
+    int seconds = mDirector->getRoundSecondsLeft();
+    drawShadowTextCentred(std::to_string(seconds), 4, seconds <= 10 ? kHudWarning : kHudText, 20);
+
+    const float meterWidth = 72.0f;
+    const float meterY = PixelCanvas::HEIGHT - 8.0f;
+    drawMeterBar(8.0f, meterY, meterWidth, player.getMeter(), false, (int)mTicks);
+    drawMeterBar(PixelCanvas::WIDTH - 8.0f - meterWidth, meterY, meterWidth, rival.getMeter(), true, (int)mTicks);
+}
+
+void StageScene::drawRoundCard() const
+{
+    int frame = mDirector->getPhaseFrames();
+    int total = mDirector->getRoundIntroFrames();
+    int roundStart = total - StageDirector::ROUND_INTRO_FRAMES;
+    if (frame < roundStart)
+    {
+        // The rival steps up before the first round
+        float alpha = std::min({ 1.0f, frame / 15.0f, (roundStart - frame) / 15.0f });
+        DrawRectangle(0, 62, PixelCanvas::WIDTH, 50, Fade(kHudShadow, 0.6f * alpha));
+        drawShadowTextCentred("A RIVAL BLOCKS THE SHORE", 68, Fade(kHudText, alpha));
+        std::string name = mDirector->getEncounter().getArena().getFighter(mDirector->getRivalSlot()).getData().name;
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return (char)std::toupper(c); });
+        drawShadowTextCentred(name, 84, Fade(kHudWarning, alpha), 20);
+        return;
+    }
+    int need = mDirector->getRoundsToWin() - 1;
+    bool final = mDirector->getPlayerWins() == need && mDirector->getRivalWins() == need && need > 0;
+    if (frame < total - 30)
+    {
+        drawShadowTextCentred(final ? "FINAL ROUND" : TextFormat("ROUND %d", mDirector->getRound()), 76, kHudHighlight, 20);
+    }
+    else
+    {
+        drawShadowTextCentred("FIGHT!", 76, kHudWarning, 20);
+    }
+}
+
+void StageScene::drawRoundResult() const
+{
+    int frame = mDirector->getPhaseFrames();
+    if (frame < 60)
+    {
+        drawShadowTextCentred(mDirector->wasTimeUp() ? "TIME" : "K.O.", 76, kHudWarning, 20);
+        return;
+    }
+    switch (mDirector->getRoundResult())
+    {
+    case StageDirector::RoundResult::PlayerWon:
+        drawShadowTextCentred("YOU WIN THE ROUND", 76, kHudHighlight, 20);
+        break;
+    case StageDirector::RoundResult::RivalWon:
+        drawShadowTextCentred("DREISSENA TAKES IT", 76, kHudWarning, 20);
+        break;
+    default:
+        drawShadowTextCentred("DRAW", 76, kHudText, 20);
+        break;
     }
 }
 
@@ -337,11 +423,12 @@ void StageScene::drawTally() const
     };
     std::vector<Line> lines = { { "Collected", tally.collected },     { "Reattached", tally.reattached },
                                 { "Stage score", tally.stageScore },  { "Health bonus", tally.healthBonus },
-                                { "No reattaches", tally.cleanBonus }, { "Total score", mDirector->getScore() } };
+                                { "No reattaches", tally.cleanBonus }, { "Rival bonus", tally.rivalBonus },
+                                { "Total score", mDirector->getScore() } };
     int shown = std::min((int)lines.size(), frame / 10);
     for (int index = 0; index < shown; ++index)
     {
-        int y = 66 + index * 13 + (index == (int)lines.size() - 1 ? 4 : 0);
+        int y = 60 + index * 12 + (index == (int)lines.size() - 1 ? 4 : 0);
         Color color = index == (int)lines.size() - 1 ? kHudHighlight : kHudText;
         drawShadowText(lines[index].label, 116, y, color);
         std::string value = std::to_string(lines[index].value);
@@ -373,6 +460,14 @@ void StageScene::drawOverlay() const
         break;
     case Phase::Moving:
         drawGoArrow();
+        break;
+    case Phase::RoundIntro:
+        drawRoundCard();
+        break;
+    case Phase::Dueling:
+        break;
+    case Phase::RoundOver:
+        drawRoundResult();
         break;
     case Phase::Defeated:
         drawShadowTextCentred("KNOCKED OUT", 70, kHudWarning, 20);
