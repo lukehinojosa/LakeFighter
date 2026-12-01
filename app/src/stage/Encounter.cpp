@@ -1,0 +1,203 @@
+#include "Encounter.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace
+{
+    const float kSpawnInset = 24.0f; // How far inside the screen edge enemies appear
+    const float kScreenMargin = 8.0f; // Keeps whole bodies on screen, since they're drawn wider than their pushboxes
+    const float kCollectReach = 26.0f; // How far past the player's own width a body can lie and still be scooped up
+    const ButtonMask kAttackButtons = maskOf(Button::LS) | maskOf(Button::MS) | maskOf(Button::HS) | maskOf(Button::LF) | maskOf(Button::MF) |
+                                      maskOf(Button::HF);
+
+    Arena::Settings arenaSettings()
+    {
+        Arena::Settings settings;
+        settings.maxSeparation = 0.0f; // The locked screen keeps everyone in view instead
+        return settings;
+    }
+}
+
+Encounter::Encounter(const CharacterData& player, const CharacterData& enemy, EncounterSettings settings, unsigned seed)
+    : mEnemyData(enemy), mSettings(settings), mSeed(seed), mArena(arenaSettings())
+{
+    mArena.addFighter(player, 0.0f, 1, 0);
+    mArena.setBounds(mSettings.left + kScreenMargin, mSettings.right - kScreenMargin);
+    reset();
+}
+
+void Encounter::reset()
+{
+    for (int slot = 0; slot < mArena.getSlotCount(); ++slot)
+    {
+        if (slot != PLAYER)
+        {
+            mArena.removeFighter(slot);
+        }
+    }
+    mArena.reset();
+    mArena.getFighter(PLAYER).reset((mSettings.left + mSettings.right) / 2, 1);
+    mBrains.clear();
+    mDazedFrames.clear();
+    mSpawned = 0;
+    mSpawnTimer = mSettings.firstSpawnDelay;
+    mCollected = 0;
+    mScore = 0;
+    mReattaches = 0;
+    mCollectEvents = 0;
+}
+
+bool Encounter::isPlayerDefeated() const
+{
+    return mArena.getFighter(PLAYER).isDefeated();
+}
+
+int Encounter::getReattachLeft(int slot) const
+{
+    if (!mArena.isActive(slot) || slot >= (int)mDazedFrames.size() || mArena.getFighter(slot).getState() != FighterState::Dazed)
+    {
+        return 0;
+    }
+    return std::max(0, mSettings.reattachFrames - mDazedFrames[slot]);
+}
+
+int Encounter::findCollectable() const
+{
+    const Fighter& player = mArena.getFighter(PLAYER);
+    float reach = player.getData().pushboxWidth / 2 + kCollectReach;
+    int best = -1;
+    float bestDistance = reach;
+    for (int slot = 0; slot < mArena.getSlotCount(); ++slot)
+    {
+        if (slot == PLAYER || !mArena.isActive(slot) || mArena.getFighter(slot).getState() != FighterState::Dazed)
+        {
+            continue;
+        }
+        float distance = std::fabs(mArena.getFighter(slot).getX() - player.getX());
+        if (distance <= bestDistance)
+        {
+            best = slot;
+            bestDistance = distance;
+        }
+    }
+    return best;
+}
+
+int Encounter::countEnemies() const
+{
+    int count = 0;
+    for (int slot = 0; slot < mArena.getSlotCount(); ++slot)
+    {
+        if (slot != PLAYER && mArena.isActive(slot))
+        {
+            ++count;
+        }
+    }
+    return count;
+}
+
+std::vector<bool> Encounter::chooseAttackers() const
+{
+    // The enemies closest to the player get the turn to press in
+    std::vector<std::pair<float, int>> byDistance;
+    float playerX = mArena.getFighter(PLAYER).getX();
+    for (int slot = 0; slot < mArena.getSlotCount(); ++slot)
+    {
+        if (slot != PLAYER && mArena.isActive(slot) && !mArena.getFighter(slot).isDefeated())
+        {
+            byDistance.push_back({ std::fabs(mArena.getFighter(slot).getX() - playerX), slot });
+        }
+    }
+    std::sort(byDistance.begin(), byDistance.end());
+    std::vector<bool> attacking(mArena.getSlotCount(), false);
+    for (int index = 0; index < (int)byDistance.size() && index < mSettings.attackers; ++index)
+    {
+        attacking[byDistance[index].second] = true;
+    }
+    return attacking;
+}
+
+void Encounter::spawn()
+{
+    // From whichever edge is further from the player, so nobody appears on top of them
+    float playerX = mArena.getFighter(PLAYER).getX();
+    bool fromLeft = playerX - mSettings.left > mSettings.right - playerX;
+    float x = fromLeft ? mSettings.left + kSpawnInset : mSettings.right - kSpawnInset;
+    int slot = mArena.addFighter(mEnemyData, x, fromLeft ? 1 : -1, 1);
+    if ((int)mBrains.size() <= slot)
+    {
+        mBrains.resize(slot + 1);
+        mDazedFrames.resize(slot + 1, 0);
+    }
+    mBrains[slot] = std::make_unique<EnemyAI>(mSettings.tier, mSeed + 7919u * (unsigned)(mSpawned + 1));
+    mDazedFrames[slot] = 0;
+    ++mSpawned;
+}
+
+void Encounter::tick(const InputFrame& playerInput)
+{
+    InputFrame input = playerInput;
+    Fighter& player = mArena.getFighter(PLAYER);
+    FighterState state = player.getState();
+    bool free = state == FighterState::Idle || state == FighterState::Walk || state == FighterState::Crouch;
+    int collectable = free ? findCollectable() : -1;
+    if (collectable >= 0 && (input.pressed & kAttackButtons) != 0 && mArena.getHitstop() == 0 && mArena.getSuperFreeze() == 0)
+    {
+        int left = getReattachLeft(collectable);
+        mLastCollectX = mArena.getFighter(collectable).getX();
+        mArena.removeFighter(collectable);
+        mBrains[collectable].reset();
+        ++mCollected;
+        ++mCollectEvents;
+        mScore += mSettings.collectScore + mSettings.quickBonus * left / std::max(1, mSettings.reattachFrames);
+        player.addMeter(mSettings.collectMeter);
+        input.pressed &= (ButtonMask)~kAttackButtons; // The press scooped the body up instead of attacking
+    }
+
+    std::vector<bool> attacking = chooseAttackers();
+    std::vector<InputFrame> inputs(mArena.getSlotCount());
+    inputs[PLAYER] = isPlayerDefeated() ? InputFrame{} : input;
+    for (int slot = 0; slot < mArena.getSlotCount(); ++slot)
+    {
+        if (slot != PLAYER && mArena.isActive(slot) && slot < (int)mBrains.size() && mBrains[slot])
+        {
+            bool allowed = attacking[slot] && !isPlayerDefeated();
+            inputs[slot] = mBrains[slot]->think(mArena, slot, allowed);
+        }
+    }
+    mArena.tick(inputs);
+
+    for (int slot = 0; slot < mArena.getSlotCount() && slot < (int)mDazedFrames.size(); ++slot)
+    {
+        if (slot == PLAYER || !mArena.isActive(slot))
+        {
+            continue;
+        }
+        Fighter& enemy = mArena.getFighter(slot);
+        if (enemy.getState() != FighterState::Dazed)
+        {
+            mDazedFrames[slot] = 0;
+            continue;
+        }
+        if (mArena.getHitstop() == 0 && mArena.getSuperFreeze() == 0)
+        {
+            ++mDazedFrames[slot];
+        }
+        if (mDazedFrames[slot] >= mSettings.reattachFrames)
+        {
+            enemy.reattach((int)std::lround(enemy.getMaxHealth() * mSettings.reattachHealth));
+            mDazedFrames[slot] = 0;
+            ++mReattaches;
+        }
+    }
+
+    if (mSpawned < mSettings.quota && countEnemies() < mSettings.maxOnScreen && !isPlayerDefeated())
+    {
+        if (--mSpawnTimer <= 0)
+        {
+            spawn();
+            mSpawnTimer = mSettings.spawnDelay;
+        }
+    }
+}

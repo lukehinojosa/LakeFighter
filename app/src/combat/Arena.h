@@ -1,19 +1,20 @@
 #pragma once
 
-#include <array>
+#include <memory>
 #include <vector>
 
 #include "../fighters/Fighter.h"
 
-// Two fighters on a stage: moves them each step, keeps them apart and on screen, and resolves hits, blocks and
-// hitstop between them
+// Fighters on a stage, each on a team: moves them each step, keeps them apart and on screen, and resolves hits,
+// blocks and hitstop between fighters of different teams. Fighters live in numbered slots that stay put, so a
+// slot freed by a collected enemy can be filled by the next one.
 class Arena
 {
 public:
     struct Settings
     {
         float stageWidth = 1536.0f;
-        float maxSeparation = 340.0f; // How far apart the fighters can get, so both stay on the 384-wide screen
+        float maxSeparation = 340.0f; // How far apart opponents can get, so both stay on the 384-wide screen; 0 for no limit
         float startGap = 120.0f;
     };
 
@@ -21,6 +22,7 @@ public:
     struct Projectile
     {
         int owner = 0;
+        int team = 0;
         float x = 0.0f;
         float y = 0.0f;
         int facing = 1;
@@ -39,16 +41,40 @@ public:
         int frames = 0;
     };
 
+    // No fighters yet: add them with addFighter
+    explicit Arena(Settings settings);
+
+    // Two fighters facing each other on teams 0 and 1, for training and versus
     Arena(const CharacterData& first, const CharacterData& second);
     Arena(const CharacterData& first, const CharacterData& second, Settings settings);
 
-    // Both fighters back to their starting spots at full health
+    // Puts a fighter in the first free slot and returns that slot
+    int addFighter(const CharacterData& data, float x, int facing, int team);
+
+    // Frees a slot, along with the fighter's projectiles and any throw it was part of
+    void removeFighter(int slot);
+
+    // The two starting fighters back to their spots at full health; for the two-fighter form
     void reset();
 
+    // Keeps every fighter between these x positions, such as the edges of a locked screen
+    void setBounds(float left, float right);
+    float getBoundsLeft() const { return mLeft; }
+    float getBoundsRight() const { return mRight; }
+
+    // One input per slot; slots past the end of the list get no input
+    void tick(const std::vector<InputFrame>& inputs);
     void tick(const InputFrame& firstInput, const InputFrame& secondInput);
 
-    Fighter& getFighter(int index) { return mFighters[index]; }
-    const Fighter& getFighter(int index) const { return mFighters[index]; }
+    int getSlotCount() const { return (int)mSlots.size(); }
+    bool isActive(int slot) const { return slot >= 0 && slot < (int)mSlots.size() && mSlots[slot].pFighter != nullptr; }
+    int getTeam(int slot) const { return mSlots[slot].team; }
+    Fighter& getFighter(int slot) { return *mSlots[slot].pFighter; }
+    const Fighter& getFighter(int slot) const { return *mSlots[slot].pFighter; }
+
+    // The closest opponent still in the fight, or -1 when there is none
+    int findTarget(int slot) const;
+
     const Settings& getSettings() const { return mSettings; }
     int getHitstop() const { return mHitstop; }
     const Advantage& getAdvantage() const { return mAdvantage; }
@@ -58,15 +84,24 @@ public:
     int getSuperFreeze() const { return mFreeze; }
     int getFreezeOwner() const { return mFreezeOwner; }
 
-    // Whether an attack or projectile from the other fighter is on its way to this one
+    // Whether an attack or projectile from an opponent is on its way to this fighter
     bool isThreatened(int defender) const;
 
     // Counts every throw broken by a tech, so a display can notice a new one
     int getThrowTechs() const { return mThrowTechs; }
 
 private:
+    struct Slot
+    {
+        std::unique_ptr<Fighter> pFighter;
+        int team = 0;
+        int lastAttacker = -1;
+        float before = 0.0f; // Position at the start of the step
+    };
+
     struct HitEvent
     {
+        int target = -1;
         const HitData* pHit = nullptr;
         MoveKind kind = MoveKind::Normal;
         bool blocked = false;
@@ -77,25 +112,31 @@ private:
     {
         bool active = false;
         int attacker = 0;
+        int defender = 0;
         int frames = 0;
         HitData hit;
     };
 
+    bool opposed(int a, int b) const;
+    bool isSolid(int slot) const;
     void separatePushboxes();
+    void separatePair(Fighter& a, Fighter& b);
     void clampToStage();
-    void limitSeparation(const std::array<float, 2>& before);
+    void limitSeparation();
     void applyPulls();
     void handleRequests();
     void moveProjectiles();
     void updateGrab();
-    void breakThrow();
-    HitEvent findHit(int attacker) const;
+    void breakThrow(int a, int b);
+    HitEvent findHit(int attacker, int target) const;
     void resolveHits();
-    void startTracking(int attacker, bool blocked);
+    void startTracking(int attacker, int defender, bool blocked);
     void trackAdvantage();
 
     Settings mSettings;
-    std::array<Fighter, 2> mFighters;
+    std::vector<Slot> mSlots;
+    float mLeft = 0.0f;
+    float mRight = 0.0f;
     int mHitstop = 0;
     int mFreeze = 0;
     int mFreezeOwner = 0;
@@ -106,6 +147,7 @@ private:
     Advantage mAdvantage;
     bool mTracking = false;
     int mTrackAttacker = 0;
+    int mTrackDefender = 1;
     bool mTrackBlocked = false;
     int mTrackFrames = 0;
     int mAttackerReady = -1;

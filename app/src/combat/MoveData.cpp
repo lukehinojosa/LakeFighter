@@ -261,6 +261,15 @@ namespace
         readValue(character, "knockback", data.knockback);
         readValue(character, "pushbox_width", data.pushboxWidth);
         readValue(character, "throw_tech_window", data.throwTechWindow);
+        if (const YAML::Node defeat = character["on_defeat"])
+        {
+            std::string kind = defeat.as<std::string>();
+            if (kind != "daze" && kind != "ko")
+            {
+                throw std::runtime_error("on_defeat must be daze or ko, not '" + kind + "'");
+            }
+            data.dazeWhenDefeated = kind == "daze";
+        }
         if (character["hurtbox_standing"])
         {
             data.hurtStanding = readBox(character["hurtbox_standing"], "hurtbox_standing");

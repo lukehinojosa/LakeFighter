@@ -22,10 +22,15 @@ namespace
                       (unsigned char)(a.b + (b.b - a.b) * t), (unsigned char)(a.a + (b.a - a.a) * t) };
     }
 
+    bool isLying(FighterState state)
+    {
+        return state == FighterState::Knockdown || state == FighterState::AirHit || state == FighterState::Dazed || state == FighterState::KO;
+    }
+
     Box bodyBox(const Fighter& fighter)
     {
         const CharacterData& data = fighter.getData();
-        if (fighter.getState() == FighterState::Knockdown || fighter.getState() == FighterState::AirHit)
+        if (isLying(fighter.getState()))
         {
             return Box{ -30.0f, 0.0f, 60.0f, 20.0f };
         }
@@ -173,7 +178,7 @@ void drawFighter(const Fighter& fighter, const StageView& view, const FighterLoo
     DrawEllipseLines((int)center.x, (int)center.y, rx, ry, darken(shell, 0.55f));
 
     Vector2 eye{ std::round(center.x + facing * rx * 0.5f), std::round(center.y - ry * 0.25f) };
-    if (state == FighterState::Knockdown || state == FighterState::AirHit)
+    if (isLying(state))
     {
         DrawLineV({ eye.x - 2.0f, eye.y }, { eye.x + 3.0f, eye.y }, BLACK);
     }

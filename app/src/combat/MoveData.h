@@ -160,6 +160,7 @@ struct CharacterData
     float knockback = 1.2f; // Backward speed while flying from either
     float pushboxWidth = 28.0f;
     int throwTechWindow = 10; // Frames after being grabbed in which pressing throw breaks free
+    bool dazeWhenDefeated = false; // Lies dazed at zero health, to be collected, rather than knocked out
     Box hurtStanding{ -18.0f, 0.0f, 36.0f, 60.0f };
     Box hurtCrouching{ -20.0f, 0.0f, 40.0f, 38.0f };
     Box hurtAirborne{ -16.0f, 4.0f, 32.0f, 52.0f };

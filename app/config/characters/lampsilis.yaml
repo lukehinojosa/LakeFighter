@@ -57,6 +57,7 @@ character:
   knockback: 1.2 # backward speed while flying from either
   pushbox_width: 28
   throw_tech_window: 10 # frames after being grabbed in which pressing throw breaks free
+  on_defeat: ko # ko ends the fight; daze leaves the fighter lying until collected, as zebra mussels do
   hurtbox_standing: [-18, 0, 36, 60]
   hurtbox_crouching: [-20, 0, 40, 38]
   hurtbox_airborne: [-16, 4, 32, 52]

@@ -23,7 +23,9 @@ enum class FighterState
     Knockdown,
     GetUp,
     Grabbing, // Holding the opponent at the start of a throw
-    Grabbed // Held by a throw, with a moment to break free
+    Grabbed, // Held by a throw, with a moment to break free
+    Dazed, // Beaten and lying still until collected or reattached
+    KO // Beaten for good
 };
 
 const char* stateName(FighterState state);
@@ -133,6 +135,12 @@ public:
 
     // Moves with an input, super first, for the training command list
     const std::vector<const MoveData*>& getCommandMoves() const { return mCommands; }
+
+    // Out of health, whether still falling, dazed or knocked out: no longer a target or an obstacle
+    bool isDefeated() const { return mHealth <= 0; }
+
+    // A dazed fighter gets back up with this much health
+    void reattach(int health);
 
     int getHealth() const { return mHealth; }
     void setHealth(int health) { mHealth = health; }

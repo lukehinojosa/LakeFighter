@@ -68,6 +68,10 @@ const char* stateName(FighterState state)
         return "Knockdown";
     case FighterState::GetUp:
         return "GetUp";
+    case FighterState::Dazed:
+        return "Dazed";
+    case FighterState::KO:
+        return "KO";
     case FighterState::Grabbing:
         return "Grabbing";
     case FighterState::Grabbed:
@@ -226,7 +230,11 @@ void Fighter::update(const InputFrame& input, const OpponentView& opponent)
         break;
 
     case FighterState::Knockdown:
-        if (mStateFrame > mData.knockdownFrames)
+        if (isDefeated())
+        {
+            enter(mData.dazeWhenDefeated ? FighterState::Dazed : FighterState::KO);
+        }
+        else if (mStateFrame > mData.knockdownFrames)
         {
             enter(FighterState::GetUp);
         }
@@ -243,6 +251,10 @@ void Fighter::update(const InputFrame& input, const OpponentView& opponent)
     case FighterState::Grabbing:
     case FighterState::Grabbed:
         break; // The arena decides how a throw ends
+
+    case FighterState::Dazed:
+    case FighterState::KO:
+        break;
     }
 
     mPrevRelative = relativeDirection();
@@ -284,7 +296,7 @@ void Fighter::receiveHit(const HitData& hit, MoveKind kind, int attackerFacing, 
         // Specials and supers chip away a little health even when blocked
         if (kind == MoveKind::Special || kind == MoveKind::Super)
         {
-            mHealth = std::max(0, mHealth - std::max(1, hit.damage / 6));
+            mHealth = std::max(std::min(mHealth, 1), mHealth - std::max(1, hit.damage / 6)); // Chip never finishes anyone
         }
         addMeter(hit.damage / 3);
         mCrouching = directionY(relativeDirection()) == -1;
@@ -300,7 +312,7 @@ void Fighter::receiveHit(const HitData& hit, MoveKind kind, int attackerFacing, 
     mComboDamage += damage;
     addMeter(damage / 5);
 
-    if (wasAirborne || hit.knockdown)
+    if (wasAirborne || hit.knockdown || isDefeated())
     {
         mVelX = attackerFacing * mData.knockback;
         mVelY = wasAirborne ? mData.airHitLaunch : mData.knockdownLaunch;
@@ -311,6 +323,16 @@ void Fighter::receiveHit(const HitData& hit, MoveKind kind, int attackerFacing, 
 
     enter(FighterState::Hitstun);
     mStun = hit.hitstun;
+}
+
+void Fighter::reattach(int health)
+{
+    if (mState != FighterState::Dazed)
+    {
+        return;
+    }
+    mHealth = std::clamp(health, 1, mData.health);
+    enter(FighterState::GetUp);
 }
 
 bool Fighter::isThrowable() const
@@ -494,7 +516,7 @@ Rect Fighter::getPushbox() const
 {
     // As tall as the body's hurtbox for the current stance, and lower still when lying down
     float half = mData.pushboxWidth / 2;
-    if (mState == FighterState::Knockdown || mState == FighterState::GetUp)
+    if (mState == FighterState::Knockdown || mState == FighterState::GetUp || mState == FighterState::Dazed || mState == FighterState::KO)
     {
         return Rect{ mX - half, mY, mX + half, mY + mData.hurtCrouching.h * 0.4f };
     }
@@ -526,6 +548,8 @@ Stance Fighter::getStance() const
     case FighterState::Crouch:
     case FighterState::Knockdown:
     case FighterState::GetUp:
+    case FighterState::Dazed:
+    case FighterState::KO:
         return Stance::Crouching;
     case FighterState::Hitstun:
     case FighterState::Blockstun:
@@ -544,6 +568,8 @@ bool Fighter::isInvulnerable() const
     case FighterState::GetUp:
     case FighterState::Grabbing:
     case FighterState::Grabbed:
+    case FighterState::Dazed:
+    case FighterState::KO:
         return true;
     case FighterState::Attack:
         return mMove != nullptr && mMove->invincible.covers(mStateFrame);

@@ -18,7 +18,7 @@ target_link_libraries(tests PRIVATE core net cyclone cyclone2d ai engine doctest
 template_set_warnings(tests)
 
 if(TARGET game_core)
-    target_sources(tests PRIVATE InputTests.cpp MotionTests.cpp CombatTests.cpp SpecialTests.cpp MenuTests.cpp)
+    target_sources(tests PRIVATE InputTests.cpp MotionTests.cpp CombatTests.cpp SpecialTests.cpp MenuTests.cpp EncounterTests.cpp)
     target_link_libraries(tests PRIVATE game_core)
 endif()
 

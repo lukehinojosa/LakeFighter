@@ -6,6 +6,7 @@ endif()
 add_library(game_core STATIC
     src/combat/Arena.cpp
     src/combat/MoveData.cpp
+    src/fighters/EnemyAI.cpp
     src/fighters/Fighter.cpp
     src/input/Bindings.cpp
     src/input/Direction.cpp
@@ -14,6 +15,7 @@ add_library(game_core STATIC
     src/input/InputTypes.cpp
     src/input/MotionParser.cpp
     src/input/PlayerInput.cpp
+    src/stage/Encounter.cpp
     src/ui/Menu.cpp
 )
 target_include_directories(game_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -25,8 +27,10 @@ add_executable(app
     src/Game.cpp
     src/scenes/ControllerTestScene.cpp
     src/scenes/MenuScenes.cpp
+    src/scenes/SkirmishScene.cpp
     src/scenes/TrainingScene.cpp
     src/ui/FighterView.cpp
+    src/ui/Hud.cpp
     src/ui/InputDisplay.cpp
     src/ui/LakeBackdrop.cpp
     src/ui/MenuView.cpp

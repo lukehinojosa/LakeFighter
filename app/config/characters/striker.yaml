@@ -1,0 +1,72 @@
+# Zebra mussel Striker, the basic enemy: walks in and pokes with a jab, a low sweep and a jump-in kick.
+# Same format as lampsilis.yaml, which documents every field. It only has the normals its AI uses.
+
+character:
+  name: "Striker"
+  health: 260
+  on_defeat: daze # lies dazed at zero health until collected or it reattaches
+  walk_forward: 1.1
+  walk_back: 0.9
+  dash_forward_frames: 18
+  dash_forward_distance: 50
+  dash_back_frames: 22
+  dash_back_distance: 44
+  prejump: 5
+  jump_velocity: 6.4
+  jump_forward_speed: 1.9
+  gravity: 0.36
+  landing: 4
+  knockdown_frames: 40
+  getup_frames: 24
+  air_hit_launch: 3.2
+  knockdown_launch: 2.4
+  knockback: 1.4
+  pushbox_width: 26
+  throw_tech_window: 10
+  hurtbox_standing: [-16, 0, 32, 54]
+  hurtbox_crouching: [-18, 0, 36, 34]
+  hurtbox_airborne: [-15, 4, 30, 48]
+
+moves:
+  # Jab: quick, short, and safe on block
+  stand_ls:
+    startup: 5
+    active: 2
+    recovery: 10
+    damage: 40
+    hitstun: 14 # +3
+    blockstun: 11 # 0
+    hitstop: 8
+    pushback_hit: 5
+    pushback_block: 6
+    hitboxes:
+      - box: [10, 34, 22, 9]
+
+  # Low sweep: slower, knocks down, and easy to punish when blocked
+  crouch_mf:
+    startup: 9
+    active: 3
+    recovery: 20
+    damage: 60
+    hitstun: 20
+    blockstun: 12 # -10
+    hitstop: 10
+    pushback_hit: 6
+    pushback_block: 5
+    guard: low
+    knockdown: true
+    hitboxes:
+      - box: [12, 2, 34, 9]
+
+  # Jump-in kick: must be blocked standing
+  jump_hf:
+    startup: 7
+    active: 6
+    recovery: 8
+    damage: 70
+    hitstun: 18
+    blockstun: 14
+    hitstop: 11
+    guard: high
+    hitboxes:
+      - box: [8, -8, 28, 16]
