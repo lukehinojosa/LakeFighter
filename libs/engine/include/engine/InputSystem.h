@@ -56,6 +56,9 @@ namespace engine
         bool isDirectSwitchPro(int gamepad) const;
         const SwitchProController& getSwitchPro() const { return mSwitchPro; }
 
+        // How long the Switch Pro connection took during the last update, for profiling
+        double getSwitchProSeconds() const { return mSwitchProSeconds; }
+
     private:
         void updateGamepads();
 
@@ -64,6 +67,7 @@ namespace engine
         SwitchProController mSwitchPro;
         SwitchProState mSwitchProBefore; // Last frame's state, for presses
         double mNow = 0.0;
+        double mSwitchProSeconds = 0.0;
         bool mRespectImGui = true;
     };
 }

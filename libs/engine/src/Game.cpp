@@ -97,10 +97,14 @@ namespace engine
 
         rlImGuiSetup(true);
         onInit();
+#ifndef __EMSCRIPTEN__
+        mProfiler.start(std::string(GetApplicationDirectory()) + "frame_log.txt", mConfig.fixedHz);
+#endif
     }
 
     void Game::frame()
     {
+        mProfiler.beginFrame();
         // Clamped so a breakpoint or a dragged window doesn't trigger hundreds of catch-up steps
         double frameDt = std::min((double)GetFrameTime(), 0.25);
         const double fixedDt = getFixedDt();
@@ -119,23 +123,31 @@ namespace engine
 #endif
 
         mInput.update();
+        mProfiler.lap("input");
+        mProfiler.note("switchpro", mInput.getSwitchProSeconds());
         onBeginFrame(frameDt);
         mAudio.update();
         mCallbacks.update(frameDt);
-
         mScenes.beginFrame(frameDt);
+        mProfiler.lap("begin");
+
         mAccumulator += frameDt;
+        int steps = 0;
         while (mAccumulator >= fixedDt)
         {
             mScenes.fixedUpdate(fixedDt);
             onFixedUpdate(fixedDt);
             mAccumulator -= fixedDt;
             mTime += fixedDt;
+            ++steps;
         }
+        mProfiler.lap("steps");
         mScenes.update(frameDt, mAccumulator / fixedDt);
         onUpdate(frameDt, mAccumulator / fixedDt);
+        mProfiler.lap("update");
         mScenes.renderOffscreen();
         onRenderOffscreen();
+        mProfiler.lap("offscreen");
 
         BeginDrawing();
         ClearBackground(mConfig.clearColor);
@@ -147,6 +159,7 @@ namespace engine
 
         mScenes.draw2D();
         onDraw2D();
+        mProfiler.lap("draw");
 
         rlImGuiBegin();
         mScenes.gui();
@@ -155,12 +168,17 @@ namespace engine
 
         // Over everything, GUI included, so a fade covers the whole screen
         mScenes.drawTransition();
+        mProfiler.lap("gui");
 
         EndDrawing();
+        mProfiler.lap("present");
+        Scene* pScene = mScenes.getCurrent();
+        mProfiler.endFrame(steps, pScene != nullptr ? pScene->getName() : std::string());
     }
 
     void Game::shutdown()
     {
+        mProfiler.stop();
         onShutdown();
         mScenes.unloadAll();
         mCallbacks.clear();

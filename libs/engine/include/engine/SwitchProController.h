@@ -1,5 +1,6 @@
 #pragma once
 
+#include <future>
 #include <memory>
 
 namespace engine
@@ -39,8 +40,9 @@ namespace engine
         SwitchProController();
         ~SwitchProController();
 
-        // Looks for a controller now and then while none is open, and reads every report waiting from an open one
-        void update(double now);
+        // Reads every report waiting from an open controller. While none is open and a Nintendo controller is connected,
+        // looks for one now and then on another thread, since searching takes long enough to drop frames.
+        void update(double now, bool nintendoConnected);
 
         bool isOpen() const;
 
@@ -59,11 +61,12 @@ namespace engine
     private:
         struct Device;
 
-        void open(double now);
+        static std::unique_ptr<Device> search(double now);
         void close();
         void parse(const unsigned char* pData, unsigned long length, double now);
 
         std::unique_ptr<Device> mpDevice;
+        std::future<std::unique_ptr<Device>> mSearch;
         SwitchProState mState;
         double mNextSearch = 0.0;
         double mLastReport = -1.0;

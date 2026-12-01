@@ -2,6 +2,7 @@ add_library(engine STATIC
     src/Audio.cpp
     src/DrawUtils.cpp
     src/Game.cpp
+    src/FrameProfiler.cpp
     src/Scene.cpp
     src/SceneManager.cpp
     src/InputSystem.cpp

@@ -1,6 +1,7 @@
 #include "engine/SwitchProController.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <vector>
 
@@ -130,15 +131,16 @@ namespace engine
         return mpDevice != nullptr && mLastReport >= 0.0 && now - mLastReport <= kLiveWindow;
     }
 
-    void SwitchProController::open(double now)
+    std::unique_ptr<SwitchProController::Device> SwitchProController::search(double now)
     {
         GUID hidGuid;
         HidD_GetHidGuid(&hidGuid);
         HDEVINFO info = SetupDiGetClassDevsW(&hidGuid, nullptr, nullptr, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
         if (info == INVALID_HANDLE_VALUE)
         {
-            return;
+            return nullptr;
         }
+        std::unique_ptr<Device> pFound;
 
         SP_DEVICE_INTERFACE_DATA interfaceData{};
         interfaceData.cbSize = sizeof(interfaceData);
@@ -186,12 +188,11 @@ namespace engine
             pDevice->readEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
             pDevice->readOverlap.hEvent = pDevice->readEvent;
             pDevice->requestFullReports(now);
-            mpDevice = std::move(pDevice);
-            mReports = 0;
-            mLastReport = -1.0;
+            pFound = std::move(pDevice);
             break;
         }
         SetupDiDestroyDeviceInfoList(info);
+        return pFound;
     }
 
     void SwitchProController::close()
@@ -201,14 +202,24 @@ namespace engine
         mLastReport = -1.0;
     }
 
-    void SwitchProController::update(double now)
+    void SwitchProController::update(double now, bool nintendoConnected)
     {
+        if (mpDevice == nullptr && mSearch.valid())
+        {
+            if (mSearch.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+            {
+                return;
+            }
+            mpDevice = mSearch.get();
+            mReports = 0;
+            mLastReport = -1.0;
+        }
         if (mpDevice == nullptr)
         {
-            if (now >= mNextSearch)
+            if (nintendoConnected && now >= mNextSearch)
             {
                 mNextSearch = now + kSearchInterval;
-                open(now);
+                mSearch = std::async(std::launch::async, &SwitchProController::search, now);
             }
             return;
         }
@@ -272,15 +283,11 @@ namespace engine
         return false;
     }
 
-    void SwitchProController::open(double)
-    {
-    }
-
     void SwitchProController::close()
     {
     }
 
-    void SwitchProController::update(double now)
+    void SwitchProController::update(double now, bool)
     {
         mNextSearch = now; // Nothing to search for without Windows' HID access
     }

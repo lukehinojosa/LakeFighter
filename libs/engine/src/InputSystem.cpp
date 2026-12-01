@@ -74,7 +74,13 @@ namespace engine
 
         mNow = GetTime();
         mSwitchProBefore = mSwitchPro.getState();
-        mSwitchPro.update(mNow);
+        bool nintendoConnected = false;
+        for (int pad = 0; pad < MAX_PADS; ++pad)
+        {
+            nintendoConnected = nintendoConnected || (mPadConnected[pad] && getGamepadVendor(pad) == 0x057E);
+        }
+        mSwitchPro.update(mNow, nintendoConnected);
+        mSwitchProSeconds = GetTime() - mNow;
         updateGamepads();
 
         bool imguiOwnsKeyboard = false;

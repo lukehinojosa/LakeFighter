@@ -8,6 +8,7 @@
 #include <core/EventListener.h>
 
 #include "Audio.h"
+#include "FrameProfiler.h"
 #include "InputSystem.h"
 #include "SceneManager.h"
 
@@ -84,6 +85,7 @@ namespace engine
         AudioManager mAudio;
         core::CallbackManager mCallbacks;
         SceneManager mScenes{ *this };
+        FrameProfiler mProfiler;
         double mAccumulator = 0.0;
         double mTime = 0.0;
         bool mShouldQuit = false;
