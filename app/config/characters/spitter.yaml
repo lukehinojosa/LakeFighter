@@ -1,0 +1,71 @@
+# Spitter: keeps its distance and spits veligers across the beach after a long windup. Only one spit is out at
+# a time, so jump it or block it and close in. Same format as lampsilis.yaml; the ai section is described in
+# striker.yaml.
+
+character:
+  name: "Spitter"
+  health: 200
+  on_defeat: daze
+  walk_forward: 0.9
+  walk_back: 1.2
+  dash_forward_frames: 18
+  dash_forward_distance: 46
+  dash_back_frames: 20
+  dash_back_distance: 50
+  prejump: 5
+  jump_velocity: 6.2
+  jump_forward_speed: 1.6
+  gravity: 0.36
+  landing: 4
+  knockdown_frames: 40
+  getup_frames: 24
+  air_hit_launch: 3.2
+  knockdown_launch: 2.4
+  knockback: 1.4
+  pushbox_width: 26
+  throw_tech_window: 10
+  hurtbox_standing: [-16, 0, 32, 50]
+  hurtbox_crouching: [-18, 0, 36, 32]
+  hurtbox_airborne: [-15, 4, 30, 44]
+
+moves:
+  # Jab: a shove for anyone who gets close
+  stand_ls:
+    startup: 5
+    active: 2
+    recovery: 11
+    damage: 35
+    hitstun: 14
+    blockstun: 11
+    hitstop: 8
+    pushback_hit: 7
+    pushback_block: 8
+    hitboxes:
+      - box: [10, 30, 22, 9]
+
+  # Veliger spit: a slow projectile after a long windup
+  veliger_spit:
+    kind: special
+    input: 236HS
+    startup: 20
+    active: 2
+    recovery: 28
+    damage: 50
+    hitstun: 18
+    blockstun: 14
+    hitstop: 8
+    pushback_hit: 6
+    pushback_block: 8
+    projectile:
+      spawn_frame: 21
+      speed: 2.2
+      lifetime: 200
+      origin: [22, 30]
+      box: [-6, -5, 12, 10]
+
+ai:
+  spacing: [150, 230]
+  wait: [170, 230]
+  attacks:
+    - { move: veliger_spit, range: [110, 380], weight: 1 }
+    - { move: stand_ls, range: [0, 45], weight: 1 }

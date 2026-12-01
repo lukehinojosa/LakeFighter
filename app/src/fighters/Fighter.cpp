@@ -102,11 +102,11 @@ void Fighter::reset(float x, int facing)
     for (const auto& entry : mData.moves)
     {
         const MoveData& move = entry.second;
-        if (move.hasCommand() && (move.kind == MoveKind::Special || move.kind == MoveKind::Super))
+        if (move.hasCommand() && move.kind != MoveKind::Normal)
         {
-            mCommands.push_back(&move);
+            mCommands.push_back(&move); // Specials, supers, and command grabs
         }
-        if (move.kind == MoveKind::Throw && mThrowMove == nullptr)
+        if (move.kind == MoveKind::Throw && !move.hasCommand() && mThrowMove == nullptr)
         {
             mThrowMove = &move;
         }
@@ -131,6 +131,9 @@ void Fighter::reset(float x, int facing)
     mBackThrow = false;
     mMeter = 0;
     mProjectileActive = false;
+    mArmorUsed = false;
+    mArmorFlash = 0;
+    mGrabMove = nullptr;
     mRequests = FighterRequests{};
     returnToNeutral();
 }
@@ -139,6 +142,10 @@ void Fighter::update(const InputFrame& input, const OpponentView& opponent)
 {
     ++mTick;
     ++mStateFrame;
+    if (mArmorFlash > 0)
+    {
+        --mArmorFlash;
+    }
     mActionableThisStep = false;
     mGuardPose = false;
     mLastSlide = 0.0f;
@@ -286,6 +293,17 @@ void Fighter::onProjectileConnected(const HitData& hit, bool blocked)
 void Fighter::receiveHit(const HitData& hit, MoveKind kind, int attackerFacing, bool blocked)
 {
     bool wasAirborne = isAirborne();
+    bool armored = !blocked && kind != MoveKind::Throw && mState == FighterState::Attack && mMove != nullptr && !mArmorUsed &&
+                   mMove->armor.covers(mStateFrame);
+    if (armored && mHealth > hit.damage)
+    {
+        // Soaks the hit and carries on with its move
+        mArmorUsed = true;
+        mArmorFlash = ARMOR_FLASH_FRAMES;
+        mHealth -= hit.damage;
+        addMeter(hit.damage / 5);
+        return;
+    }
     mMove = nullptr;
     mLaunched = false;
     mGuardPose = false;
@@ -355,6 +373,7 @@ bool Fighter::isThrowable() const
 
 void Fighter::startGrabbing()
 {
+    mGrabMove = mMove != nullptr ? mMove : mThrowMove;
     enter(FighterState::Grabbing);
 }
 
@@ -391,11 +410,11 @@ void Fighter::breakThrow(int pushDirection)
 
 void Fighter::finishThrow()
 {
-    mMove = mThrowMove;
+    mMove = mGrabMove != nullptr ? mGrabMove : mThrowMove;
     mMoveConnected = true;
     mGroupsDone = ~0u;
     enter(FighterState::Attack);
-    mStateFrame = mThrowMove->lastActive() + 1;
+    mStateFrame = mMove->lastActive() + 1;
 }
 
 FighterRequests Fighter::takeRequests()
@@ -916,6 +935,7 @@ void Fighter::startMove(const MoveData* pMove, Stance stance)
     }
     mMove = pMove;
     mMoveConnected = false;
+    mArmorUsed = false;
     mGroupsDone = 0;
     mLaunched = false;
     mAttackInAir = stance == Stance::Airborne;

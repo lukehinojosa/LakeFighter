@@ -44,7 +44,7 @@ public:
     static constexpr int STAGE_CLEAR_FRAMES = 420; // Moves on by itself after this
     static constexpr int CLEAN_BONUS = 500;
 
-    // enemies maps each name a screen lists to its data; the player, stages and enemies must outlive the director
+    // enemies maps each name a screen or juvenile lists to its data; the player, stages and enemies must outlive the director
     StageDirector(const CharacterData& player, const std::vector<StageData>& stages, const std::map<std::string, const CharacterData*>& enemies,
                   unsigned seed = 1);
 

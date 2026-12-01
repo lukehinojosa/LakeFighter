@@ -121,6 +121,7 @@ struct MoveData
     int superFreeze = 0; // Frames everything stops while the super flashes
     FrameRange invincible; // Can't be hit at all
     FrameRange lowInvincible; // Passes over low attacks
+    FrameRange armor; // Takes the first hit in these frames without flinching, though it still does damage
     std::vector<MoveMotion> motion;
     bool stopOnContact = false; // Motion ends once the move hits or is blocked
     MoveLaunch launch;
@@ -135,6 +136,28 @@ struct MoveData
 
     // The move's own hit, which its hitboxes start from and its projectile uses
     HitData baseHit() const;
+};
+
+// One attack an enemy's AI may choose when its target is between these centre-to-centre distances. A higher
+// weight makes it likelier; below 1 it also makes the AI hold back from it more often.
+struct AiAttack
+{
+    std::string move;
+    float minRange = 0.0f;
+    float maxRange = 50.0f;
+    float weight = 1.0f;
+};
+
+// How an enemy fights, for EnemyAI. The player's file has none.
+struct AiProfile
+{
+    std::vector<AiAttack> attacks;
+    std::string antiAir; // Swats jump-ins, or empty for none
+    float spacingNear = 0.0f; // With the turn to attack, it keeps between these distances while not attacking
+    float spacingFar = 45.0f;
+    float waitNear = 95.0f; // Without the turn, it hangs back between these
+    float waitFar = 125.0f;
+    float hopChance = 0.0f; // Chance at each decision to hop toward or away instead
 };
 
 // A fighter's movement numbers, body boxes and moves. Distances are in game pixels, speeds in pixels per frame.
@@ -165,6 +188,7 @@ struct CharacterData
     Box hurtCrouching{ -20.0f, 0.0f, 40.0f, 38.0f };
     Box hurtAirborne{ -16.0f, 4.0f, 32.0f, 52.0f };
     std::map<std::string, MoveData> moves;
+    AiProfile ai;
 
     // Null when the character has no move by that name
     const MoveData* findMove(const std::string& moveName) const;

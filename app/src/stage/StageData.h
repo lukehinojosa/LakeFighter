@@ -23,6 +23,8 @@ struct StageData
     int spawnDelay = 90;
     int reattachFrames = 600;
     float reattachHealth = 0.5f; // Share of full health a reattached enemy stands up with
+    std::string juvenile; // Character file of the juvenile that drops off reattaching enemies, or empty for none
+    int juvenileEvery = 2; // Every this many reattachments on a screen
     AiTier tier;
     std::vector<ScreenData> screens;
 };

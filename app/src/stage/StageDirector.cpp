@@ -57,6 +57,12 @@ EncounterSettings StageDirector::screenSettings(int screen) const
     settings.reattachFrames = stage.reattachFrames;
     settings.reattachHealth = stage.reattachHealth;
     settings.tier = stage.tier;
+    auto juvenile = mEnemies.find(stage.juvenile);
+    if (!stage.juvenile.empty() && juvenile != mEnemies.end())
+    {
+        settings.juvenile = juvenile->second;
+        settings.juvenileEvery = stage.juvenileEvery;
+    }
     return settings;
 }
 
@@ -91,7 +97,7 @@ void StageDirector::beginScreen(int screen)
 
 void StageDirector::bankScreen()
 {
-    mTally.collected += mEncounter->getCollected();
+    mTally.collected += mEncounter->getCollected() + mEncounter->getJuvenilesCollected();
     mTally.reattached += mEncounter->getReattaches();
     mTally.stageScore += mEncounter->getScore();
     mScreenBanked = true;
@@ -249,7 +255,7 @@ int StageDirector::getTotalCollected() const
     }
     if (!mScreenBanked)
     {
-        collected += mEncounter->getCollected();
+        collected += mEncounter->getCollected() + mEncounter->getJuvenilesCollected();
     }
     return collected;
 }

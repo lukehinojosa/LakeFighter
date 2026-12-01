@@ -8,6 +8,8 @@ stage:
   spawn_delay: 70
   reattach_frames: 420
   reattach_health: 0.5
+  juvenile: veliger
+  juvenile_every: 2
   ai:
     reaction: 15
     block_chance: 0.4
@@ -16,11 +18,14 @@ stage:
     decision_frames: 20
 
 screens:
-  - enemies: [striker, striker, striker, striker, striker]
+  - enemies: [colony, striker, veliger, spitter, striker]
     max_on_screen: 3
-  - enemies: [striker, striker, striker, striker, striker, striker]
+    hints:
+      - "Colonies soak one hit: hit twice, or block and punish"
+      - "Block the slam standing; jump the crush"
+  - enemies: [lasher, colony, spitter, veliger, striker, lasher]
     max_on_screen: 3
     attackers: 2
-  - enemies: [striker, striker, striker, striker, striker, striker]
+  - enemies: [colony, lasher, spitter, striker, veliger, colony]
     max_on_screen: 4
     attackers: 2

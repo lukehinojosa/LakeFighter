@@ -61,6 +61,7 @@ public:
     static constexpr int METER_MAX = 1000;
     static constexpr int EARLY_PRESS_FRAMES = 6; // A motion may finish this long after its button
     static constexpr int THROW_PRESS_FRAMES = 2; // LS and LF count as a throw when pressed this close together
+    static constexpr int ARMOR_FLASH_FRAMES = 12;
 
     Fighter(const CharacterData& data, float x, int facing);
 
@@ -91,6 +92,9 @@ public:
     // Collected and cleared by the arena after each step
     FighterRequests takeRequests();
     void setProjectileActive(bool active) { mProjectileActive = active; }
+
+    // Counts down after armor soaks a hit, for drawing the flash
+    int getArmorFlash() const { return mArmorFlash; }
 
     // How hard the current move pulls the opponent in, with the range it reaches
     const MovePull* getActivePull() const;
@@ -186,6 +190,7 @@ private:
     std::array<std::array<const MoveData*, 6>, 3> mNormals{}; // [stance][button]
     std::vector<const MoveData*> mCommands;
     const MoveData* mThrowMove = nullptr;
+    const MoveData* mGrabMove = nullptr; // The throw or command grab holding someone now
 
     float mX = 0.0f;
     float mY = 0.0f;
@@ -232,5 +237,7 @@ private:
 
     int mMeter = 0;
     bool mProjectileActive = false;
+    bool mArmorUsed = false; // This move's armor has taken its hit
+    int mArmorFlash = 0;
     FighterRequests mRequests;
 };

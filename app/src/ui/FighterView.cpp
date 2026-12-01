@@ -32,7 +32,9 @@ namespace
         const CharacterData& data = fighter.getData();
         if (isLying(fighter.getState()))
         {
-            return Box{ -30.0f, 0.0f, 60.0f, 20.0f };
+            // The standing body tipped over on its side
+            float length = data.hurtStanding.h;
+            return Box{ -length / 2, 0.0f, length, std::max(8.0f, data.hurtStanding.w * 0.6f) };
         }
         switch (fighter.getStance())
         {
@@ -159,7 +161,8 @@ void drawFighter(const Fighter& fighter, const StageView& view, const FighterLoo
 
     Vector2 shadow = view.toScreen(fighter.getX(), 0.0f);
     float shadowSize = std::max(0.5f, 1.0f - fighter.getY() / 120.0f);
-    DrawEllipse((int)shadow.x, (int)shadow.y, 20.0f * shadowSize, 3.0f * shadowSize, Fade(BLACK, 0.3f));
+    float shadowWidth = std::max(10.0f, fighter.getData().pushboxWidth * 0.7f);
+    DrawEllipse((int)shadow.x, (int)shadow.y, shadowWidth * shadowSize, 3.0f * shadowSize, Fade(BLACK, 0.3f));
 
     drawLimb(fighter, view, look, shake);
 
@@ -172,6 +175,10 @@ void drawFighter(const Fighter& fighter, const StageView& view, const FighterLoo
     if (state == FighterState::Hitstun || state == FighterState::AirHit)
     {
         shell = mix(shell, Color{ 255, 90, 80, 255 }, 0.45f);
+    }
+    if (fighter.getArmorFlash() > 0)
+    {
+        shell = mix(shell, Color{ 255, 255, 255, 255 }, 0.6f); // Armor soaking a hit
     }
     DrawEllipse((int)center.x, (int)center.y, rx, ry, shell);
     drawPattern(center, rx, ry, facing, look);
@@ -221,6 +228,20 @@ void drawFighterBoxes(const Fighter& fighter, const StageView& view)
 void drawProjectile(const Arena::Projectile& projectile, const StageView& view, int tick)
 {
     Vector2 center = view.toScreen(projectile.x, projectile.y);
+    if (projectile.team != 0)
+    {
+        // An enemy's spit: a striped juvenile shell tumbling through the air
+        float spin = (float)tick * 0.3f * (float)projectile.facing;
+        DrawEllipse((int)center.x, (int)center.y, 6.0f, 5.0f, Color{ 214, 196, 150, 255 });
+        for (int band = -1; band <= 1; ++band)
+        {
+            float offset = std::sin(spin + (float)band) * 2.0f;
+            DrawLineV({ center.x - 4.0f, center.y + (float)band * 2.0f + offset * 0.3f }, { center.x + 4.0f, center.y + (float)band * 2.0f - offset * 0.3f },
+                      Color{ 80, 60, 40, 255 });
+        }
+        DrawEllipseLines((int)center.x, (int)center.y, 6.0f, 5.0f, Color{ 60, 44, 30, 255 });
+        return;
+    }
     DrawEllipse((int)center.x, (int)center.y, 9.0f, 7.0f, Fade(Color{ 70, 150, 200, 255 }, 0.55f));
     DrawEllipseLines((int)center.x, (int)center.y, 9.0f, 7.0f, Fade(Color{ 230, 250, 255, 255 }, 0.9f));
     for (int larva = 0; larva < 9; ++larva)

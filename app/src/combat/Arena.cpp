@@ -7,6 +7,7 @@ namespace
 {
     const float kProjectileThreatRange = 160.0f; // How close a projectile gets before holding back guards against it
     const float kStrikeThreatRange = 150.0f; // An attack further off than this isn't worth guarding against yet
+    const float kTeammateDrift = 0.5f; // How fast overlapping teammates ease apart, slow enough to walk through
 }
 
 Rect Arena::Projectile::bounds() const
@@ -267,9 +268,23 @@ void Arena::separatePushboxes()
     {
         for (int b = a + 1; b < (int)mSlots.size(); ++b)
         {
-            if (isSolid(a) && isSolid(b))
+            if (!isSolid(a) || !isSolid(b))
+            {
+                continue;
+            }
+            if (opposed(a, b))
             {
                 separatePair(getFighter(a), getFighter(b));
+                continue;
+            }
+            // Teammates walk through each other, only drifting apart so they don't stack into one
+            Fighter& first = getFighter(a);
+            Fighter& second = getFighter(b);
+            if (overlaps(first.getPushbox(), second.getPushbox()))
+            {
+                float side = first.getX() < second.getX() || (first.getX() == second.getX() && a < b) ? -1.0f : 1.0f;
+                first.setX(std::clamp(first.getX() + side * kTeammateDrift, mLeft, mRight));
+                second.setX(std::clamp(second.getX() - side * kTeammateDrift, mLeft, mRight));
             }
         }
     }

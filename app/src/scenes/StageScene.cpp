@@ -46,16 +46,20 @@ void StageScene::loadData()
         error = loadStageFile(core::Config::findFile(file), stage);
         stages.push_back(std::move(stage));
     }
+    auto loadEnemy = [&](const std::string& name) {
+        if (error.empty() && !name.empty() && enemies.find(name) == enemies.end())
+        {
+            error = loadCharacterFile(core::Config::findFile("characters/" + name + ".yaml"), enemies[name]);
+        }
+    };
     for (const StageData& stage : stages)
     {
+        loadEnemy(stage.juvenile);
         for (const ScreenData& screen : stage.screens)
         {
             for (const std::string& name : screen.enemies)
             {
-                if (error.empty() && enemies.find(name) == enemies.end())
-                {
-                    error = loadCharacterFile(core::Config::findFile("characters/" + name + ".yaml"), enemies[name]);
-                }
+                loadEnemy(name);
             }
         }
     }

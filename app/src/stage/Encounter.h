@@ -18,6 +18,8 @@ struct EncounterSettings
     int spawnDelay = 90;
     int reattachFrames = 600; // How long a dazed enemy lies before getting back up
     float reattachHealth = 0.5f; // Of full health, on getting back up
+    const CharacterData* juvenile = nullptr; // Drops off a reattaching enemy now and then; none when null
+    int juvenileEvery = 0; // Every this many reattachments on the screen, a juvenile appears; 0 for never
     int collectMeter = 100;
     int collectScore = 100;
     int quickBonus = 100; // Extra score for collecting at once, shrinking to nothing as the reattach time runs out
@@ -56,7 +58,9 @@ public:
     int getCollected() const { return mCollected; }
     int getScore() const { return mScore; }
     int getReattaches() const { return mReattaches; }
-    bool isCleared() const { return mCollected >= mSettings.quota && countEnemies() == 0; }
+    int getJuvenilesCollected() const { return mJuvenilesCollected; } // Extra to the quota
+    bool isCleared() const { return mSpawned >= mSettings.quota && countEnemies() == 0; }
+    bool isJuvenile(int slot) const { return slot >= 0 && slot < (int)mJuvenile.size() && mJuvenile[slot]; }
     bool isPlayerDefeated() const;
 
     // Frames until the dazed enemy in this slot gets back up, or 0 when it isn't dazed
@@ -72,6 +76,7 @@ public:
 
 private:
     void spawn();
+    int addEnemy(const CharacterData& data, float x, int facing, bool juvenile);
     void removeEnemies();
     int countEnemies() const;
     std::vector<bool> chooseAttackers() const;
@@ -81,7 +86,10 @@ private:
     Arena mArena;
     std::vector<std::unique_ptr<EnemyAI>> mBrains; // By slot; empty for the player
     std::vector<int> mDazedFrames; // By slot
+    std::vector<bool> mJuvenile; // By slot
+    int mJuvenilesCollected = 0;
     int mSpawned = 0;
+    int mBrainsMade = 0; // Seeds each new brain differently
     int mSpawnTimer = 0;
     int mCollected = 0;
     int mScore = 0;

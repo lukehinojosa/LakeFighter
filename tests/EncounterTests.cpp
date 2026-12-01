@@ -36,6 +36,17 @@ character:
   on_defeat: daze
 )";
 
+    // The same, but it always walks in, so it never backs into a block and a single jab always lands
+    const char* const kTarget = R"(
+character:
+  name: "Target"
+  health: 100
+  on_defeat: daze
+ai:
+  spacing: [0, 0]
+  wait: [0, 0]
+)";
+
     CharacterData load(const char* text)
     {
         CharacterData data;
@@ -197,7 +208,7 @@ TEST_CASE("Enemies arrive one at a time up to the limit on screen")
 TEST_CASE("Pressing an attack over a dazed enemy collects it instead of attacking")
 {
     CharacterData hitter = load(kHitter);
-    CharacterData mussel = load(kMussel);
+    CharacterData mussel = load(kTarget);
     EncounterSettings settings = quickSettings();
     settings.spawnDelay = 500; // So the freed slot isn't refilled straight away
     Encounter encounter(hitter, mussel, settings);
@@ -219,7 +230,7 @@ TEST_CASE("Pressing an attack over a dazed enemy collects it instead of attackin
 TEST_CASE("Bodies out of reach can't be collected")
 {
     CharacterData hitter = load(kHitter);
-    CharacterData mussel = load(kMussel);
+    CharacterData mussel = load(kTarget);
     Encounter encounter(hitter, mussel, quickSettings());
     run(encounter, 2);
     int slot = dazeEnemy(encounter);
@@ -231,7 +242,7 @@ TEST_CASE("Bodies out of reach can't be collected")
 TEST_CASE("A dazed enemy left lying reattaches with part of its health")
 {
     CharacterData hitter = load(kHitter);
-    CharacterData mussel = load(kMussel);
+    CharacterData mussel = load(kTarget);
     Encounter encounter(hitter, mussel, quickSettings());
     run(encounter, 2);
     int slot = dazeEnemy(encounter);
@@ -246,7 +257,7 @@ TEST_CASE("A dazed enemy left lying reattaches with part of its health")
 TEST_CASE("Collecting the quota clears the encounter")
 {
     CharacterData hitter = load(kHitter);
-    CharacterData mussel = load(kMussel);
+    CharacterData mussel = load(kTarget);
     Encounter encounter(hitter, mussel, quickSettings());
     for (int round = 0; round < 2; ++round)
     {

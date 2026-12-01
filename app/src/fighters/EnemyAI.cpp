@@ -1,34 +1,65 @@
 #include "EnemyAI.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "../combat/Arena.h"
 
 namespace
 {
-    const float kJabRange = 50.0f; // Centre to centre, where the jab still reaches
-    const float kSweepRange = 62.0f;
     const float kAntiAirRange = 56.0f;
-    const float kJumpInMin = 80.0f;
-    const float kJumpInMax = 140.0f;
-    const float kWaitNear = 95.0f; // Enemies without the turn keep between these distances
-    const float kWaitFar = 125.0f;
-    const int kKickAfter = 12; // Frames into a jump-in before kicking
-
-    InputFrame press(int direction, Button button)
-    {
-        InputFrame input;
-        input.direction = direction;
-        input.held = maskOf(button);
-        input.pressed = maskOf(button);
-        return input;
-    }
+    const int kAttackAfterTakeoff = 9; // Frames into a jump before a jump attack comes out
+    const int kChargeFrames = 44; // Long enough for any charge input
 
     InputFrame hold(int direction)
     {
         InputFrame input;
         input.direction = direction;
         return input;
+    }
+
+    InputFrame press(int direction, ButtonMask buttons)
+    {
+        InputFrame input;
+        input.direction = direction;
+        input.held = buttons;
+        input.pressed = buttons;
+        return input;
+    }
+
+    // A forward-relative direction turned into the one to hold for a fighter facing this way
+    int absolute(int relative, int facing)
+    {
+        if (facing >= 0)
+        {
+            return relative;
+        }
+        int column = (relative - 1) % 3;
+        return relative - column + (2 - column);
+    }
+
+    bool endsWith(const std::string& text, const std::string& suffix)
+    {
+        return text.size() >= suffix.size() && text.compare(text.size() - suffix.size(), suffix.size(), suffix) == 0;
+    }
+
+    bool startsWith(const std::string& text, const char* prefix)
+    {
+        return text.rfind(prefix, 0) == 0;
+    }
+
+    ButtonMask buttonFromName(const std::string& name)
+    {
+        const char* const suffixes[6] = { "_ls", "_ms", "_hs", "_lf", "_mf", "_hf" };
+        const Button buttons[6] = { Button::LS, Button::MS, Button::HS, Button::LF, Button::MF, Button::HF };
+        for (int index = 0; index < 6; ++index)
+        {
+            if (endsWith(name, suffixes[index]))
+            {
+                return maskOf(buttons[index]);
+            }
+        }
+        return 0;
     }
 }
 
@@ -49,10 +80,12 @@ InputFrame EnemyAI::think(const Arena& arena, int self, bool mayAttack)
     int targetSlot = arena.findTarget(self);
     if (targetSlot < 0)
     {
+        mScript.clear();
         return InputFrame{};
     }
     const Fighter& me = arena.getFighter(self);
     const Fighter& target = arena.getFighter(targetSlot);
+    const AiProfile& profile = me.getData().ai;
 
     // It acts on what its target was doing a reaction time ago
     mSeen.push_back(Seen{ target.getX(), target.isAirborne(), target.isThreatening(), target.getStance() == Stance::Crouching });
@@ -65,7 +98,6 @@ InputFrame EnemyAI::think(const Arena& arena, int self, bool mayAttack)
     bool targetRight = seen.x >= me.getX();
     int forward = targetRight ? 6 : 4;
     int back = targetRight ? 4 : 6;
-    int upForward = targetRight ? 9 : 7;
     int downBack = targetRight ? 1 : 3;
     float distance = std::fabs(seen.x - me.getX());
     ++mPlanFrames;
@@ -81,30 +113,41 @@ InputFrame EnemyAI::think(const Arena& arena, int self, bool mayAttack)
     }
     if (mGuarding)
     {
+        mScript.clear();
         return hold(seen.crouching ? downBack : back);
     }
 
     if (seen.airborne && !mSawJump)
     {
-        mAntiAir = roll() < mTier.antiAirChance;
+        mAntiAir = !profile.antiAir.empty() && roll() < mTier.antiAirChance;
     }
     mSawJump = seen.airborne;
     if (!seen.airborne)
     {
         mAntiAir = false;
     }
-    if (mAntiAir && std::fabs(target.getX() - me.getX()) < kAntiAirRange)
+    if (mAntiAir && mScript.empty() && std::fabs(target.getX() - me.getX()) < kAntiAirRange)
     {
         mAntiAir = false;
-        return press(5, Button::LS);
+        queueMove(me, profile.antiAir);
     }
 
     bool turnChanged = mayAttack != mHadTurn;
     mHadTurn = mayAttack;
-    if (mFirstThought || turnChanged || mPlanFrames >= mTier.decisionFrames || (mPlan == Plan::Approach && distance <= kJabRange && mayAttack))
+    if (mScript.empty())
     {
-        mFirstThought = false;
-        choosePlan(distance, mayAttack);
+        bool arrived = mPlan == Plan::Approach && mayAttack && distance <= profile.spacingFar;
+        if (mFirstThought || turnChanged || mPlanFrames >= mTier.decisionFrames || arrived)
+        {
+            mFirstThought = false;
+            choosePlan(me, distance, mayAttack);
+        }
+    }
+    if (!mScript.empty())
+    {
+        InputFrame input = mScript.front();
+        mScript.pop_front();
+        return input;
     }
 
     switch (mPlan)
@@ -115,38 +158,21 @@ InputFrame EnemyAI::think(const Arena& arena, int self, bool mayAttack)
         return hold(back);
     case Plan::Hold:
         return hold(5);
-    case Plan::Jab:
-        mPlan = Plan::Hold;
-        return press(5, Button::LS);
-    case Plan::Sweep:
-        mPlan = Plan::Hold;
-        return press(2, Button::MF);
-    case Plan::JumpIn:
-        if (mPlanFrames <= 1)
-        {
-            return hold(upForward);
-        }
-        if (!mKicked && me.isAirborne() && mPlanFrames >= kKickAfter)
-        {
-            mKicked = true;
-            return press(5, Button::HF);
-        }
-        return hold(5);
     }
     return InputFrame{};
 }
 
-void EnemyAI::choosePlan(float distance, bool mayAttack)
+void EnemyAI::choosePlan(const Fighter& me, float distance, bool mayAttack)
 {
+    const AiProfile& profile = me.getData().ai;
     mPlanFrames = 0;
-    mKicked = false;
     if (!mayAttack)
     {
-        if (distance < kWaitNear)
+        if (distance < profile.waitNear)
         {
             mPlan = Plan::Retreat;
         }
-        else if (distance > kWaitFar)
+        else if (distance > profile.waitFar)
         {
             mPlan = Plan::Approach;
         }
@@ -157,20 +183,117 @@ void EnemyAI::choosePlan(float distance, bool mayAttack)
         return;
     }
 
-    if (distance > kJumpInMin && distance < kJumpInMax && roll() < mTier.aggression * 0.3f)
+    if (profile.hopChance > 0.0f && roll() < profile.hopChance)
     {
-        mPlan = Plan::JumpIn;
+        mPlan = Plan::Hold;
+        queueHop(me, distance > profile.spacingFar || roll() < 0.5f);
         return;
     }
-    if (distance <= kSweepRange && roll() < mTier.aggression)
+
+    // Picks among the attacks that reach, by weight, as often as the tier's aggression allows
+    float total = 0.0f;
+    float strongest = 0.0f;
+    for (const AiAttack& attack : profile.attacks)
     {
-        mPlan = distance <= kJabRange && roll() < 0.7f ? Plan::Jab : Plan::Sweep;
+        if (distance >= attack.minRange && distance <= attack.maxRange)
+        {
+            total += attack.weight;
+            strongest = std::max(strongest, attack.weight);
+        }
+    }
+    if (total > 0.0f && roll() < mTier.aggression * std::min(1.0f, strongest))
+    {
+        float pick = roll() * total;
+        for (const AiAttack& attack : profile.attacks)
+        {
+            if (distance < attack.minRange || distance > attack.maxRange)
+            {
+                continue;
+            }
+            pick -= attack.weight;
+            if (pick <= 0.0f)
+            {
+                mPlan = Plan::Hold;
+                queueMove(me, attack.move);
+                return;
+            }
+        }
+    }
+
+    if (distance < profile.spacingNear)
+    {
+        mPlan = Plan::Retreat;
+    }
+    else if (distance > profile.spacingFar)
+    {
+        mPlan = Plan::Approach;
+    }
+    else
+    {
+        mPlan = roll() < 0.25f ? Plan::Retreat : Plan::Hold;
+    }
+}
+
+void EnemyAI::queueMove(const Fighter& me, const std::string& moveName)
+{
+    const MoveData* pMove = me.getData().findMove(moveName);
+    if (pMove == nullptr)
+    {
         return;
     }
-    if (distance <= kJabRange)
+    int facing = me.getFacing();
+    if (pMove->hasCommand())
     {
-        mPlan = roll() < 0.5f ? Plan::Hold : Plan::Retreat;
+        // Each step of the motion held for two frames, with the button on the last
+        const Command& command = pMove->command;
+        if (command.isCharge())
+        {
+            for (int frame = 0; frame < kChargeFrames; ++frame)
+            {
+                mScript.push_back(hold(absolute(command.chargeDirection, facing)));
+            }
+        }
+        ButtonMask button = command.buttons & (ButtonMask)(~command.buttons + 1); // The first button it accepts
+        for (size_t step = 0; step < command.motion.size(); ++step)
+        {
+            int direction = absolute(command.motion[step], facing);
+            bool last = step + 1 == command.motion.size();
+            mScript.push_back(hold(direction));
+            mScript.push_back(last ? press(direction, button) : hold(direction));
+        }
         return;
     }
-    mPlan = Plan::Approach;
+    if (pMove->kind == MoveKind::Throw)
+    {
+        mScript.push_back(press(5, maskOf(Button::LS) | maskOf(Button::LF)));
+        return;
+    }
+    ButtonMask button = buttonFromName(moveName);
+    if (button == 0)
+    {
+        return;
+    }
+    if (startsWith(moveName, "jump_"))
+    {
+        for (int frame = 0; frame <= me.getData().prejump; ++frame)
+        {
+            mScript.push_back(hold(absolute(9, facing)));
+        }
+        for (int frame = 0; frame < kAttackAfterTakeoff; ++frame)
+        {
+            mScript.push_back(hold(5));
+        }
+        mScript.push_back(press(5, button));
+        return;
+    }
+    mScript.push_back(press(startsWith(moveName, "crouch_") ? 2 : 5, button));
+}
+
+void EnemyAI::queueHop(const Fighter& me, bool forward)
+{
+    int direction = absolute(forward ? 9 : 7, me.getFacing());
+    for (int frame = 0; frame <= me.getData().prejump; ++frame)
+    {
+        mScript.push_back(hold(direction));
+    }
 }

@@ -22,11 +22,12 @@
 #                   first half of recovery
 #
 # Specials, the super and the throw add:
-#   kind            normal, special, super or throw
+#   kind            normal, special, super or throw; a throw with an input is a command grab
 #   input           the command, facing right: 236LS, 623HS, 214F (any foot), [4]6S (hold back, then forward)
 #   meter_cost      meter spent on starting (a full bar is 1000)
 #   super_freeze    frames everything stops while the super flashes
 #   invincible      [first, last] frames that can't be hit; low_invincible passes over lows only
+#   armor           [first, last] frames that soak the first hit without flinching (it still does damage)
 #   motion          forward movement: a list of {frames: [first, last], speed}
 #   stop_on_contact true to stop moving once the move hits or is blocked
 #   launch          leaves the ground on `frame` with `up` and `forward` speeds; landing_recovery frames on landing

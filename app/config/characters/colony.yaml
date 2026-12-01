@@ -1,0 +1,85 @@
+# Colony, a brute made of many zebra mussels crusted together: heavy, slow and armored. Each of its attacks
+# soaks one hit during its windup and keeps going, so hit it twice, or block and punish. Its slam comes down
+# overhead (block standing) and its crush is a command grab (jump or back off). Same format as lampsilis.yaml,
+# plus armor: [first, last] frames of a move that take one hit without flinching. The ai section is described
+# in striker.yaml.
+
+character:
+  name: "Colony"
+  health: 520
+  on_defeat: daze
+  walk_forward: 0.6
+  walk_back: 0.5
+  dash_forward_frames: 24
+  dash_forward_distance: 40
+  dash_back_frames: 26
+  dash_back_distance: 36
+  prejump: 8
+  jump_velocity: 5.4
+  jump_forward_speed: 1.2
+  gravity: 0.36
+  landing: 8
+  knockdown_frames: 50
+  getup_frames: 30
+  air_hit_launch: 2.6
+  knockdown_launch: 2.0
+  knockback: 0.8
+  pushbox_width: 40
+  throw_tech_window: 10
+  hurtbox_standing: [-24, 0, 48, 66]
+  hurtbox_crouching: [-26, 0, 52, 46]
+  hurtbox_airborne: [-22, 4, 44, 58]
+
+moves:
+  # Shove: its quickest move, armored as it winds up
+  stand_ls:
+    startup: 7
+    active: 3
+    recovery: 14
+    damage: 60
+    hitstun: 16
+    blockstun: 12
+    hitstop: 9
+    pushback_hit: 8
+    pushback_block: 9
+    armor: [1, 7]
+    hitboxes:
+      - box: [18, 30, 26, 14]
+
+  # Overhead slam: comes down from above, blocked standing; very punishable when blocked
+  stand_hs:
+    startup: 24
+    active: 4
+    recovery: 26
+    damage: 130
+    hitstun: 24
+    blockstun: 16 # -13
+    hitstop: 12
+    pushback_hit: 8
+    pushback_block: 8
+    guard: high
+    knockdown: true
+    armor: [1, 22]
+    hitboxes:
+      - box: [14, 0, 40, 44]
+
+  # Crush: a command grab with more reach than a throw
+  colony_crush:
+    kind: throw
+    input: 214HF
+    startup: 10
+    active: 3
+    recovery: 34
+    damage: 160
+    hitstop: 0
+    knockdown: true
+    hitboxes:
+      - box: [12, 10, 30, 46]
+
+ai:
+  spacing: [0, 40]
+  wait: [100, 140]
+  attacks:
+    - { move: stand_hs, range: [0, 62], weight: 1 }
+    - { move: colony_crush, range: [0, 50], weight: 0.6 }
+    - { move: stand_ls, range: [0, 50], weight: 0.7 }

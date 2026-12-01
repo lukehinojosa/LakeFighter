@@ -7,6 +7,7 @@ namespace
 {
     const float kSpawnInset = 24.0f; // How far inside the screen edge enemies appear
     const float kScreenMargin = 8.0f; // Keeps whole bodies on screen, since they're drawn wider than their pushboxes
+    const float kJuvenileOffset = 20.0f; // How far from a reattaching enemy its juvenile appears
     const float kCollectReach = 26.0f; // How far past the player's own width a body can lie and still be scooped up
     const ButtonMask kAttackButtons = maskOf(Button::LS) | maskOf(Button::MS) | maskOf(Button::HS) | maskOf(Button::LF) | maskOf(Button::MF) |
                                       maskOf(Button::HF);
@@ -59,6 +60,8 @@ void Encounter::startScreen(EncounterSettings settings)
     player.setX(std::clamp(player.getX(), mArena.getBoundsLeft(), mArena.getBoundsRight()));
     mBrains.clear();
     mDazedFrames.clear();
+    mJuvenile.clear();
+    mJuvenilesCollected = 0;
     mSpawned = 0;
     mSpawnTimer = mSettings.firstSpawnDelay;
     mCollected = 0;
@@ -159,15 +162,24 @@ void Encounter::spawn()
     bool fromLeft = playerX - mSettings.left > mSettings.right - playerX;
     float x = fromLeft ? mSettings.left + kSpawnInset : mSettings.right - kSpawnInset;
     const CharacterData& data = *mSettings.enemies[mSpawned % mSettings.enemies.size()];
-    int slot = mArena.addFighter(data, x, fromLeft ? 1 : -1, 1);
+    addEnemy(data, x, fromLeft ? 1 : -1, false);
+    ++mSpawned;
+}
+
+int Encounter::addEnemy(const CharacterData& data, float x, int facing, bool juvenile)
+{
+    int slot = mArena.addFighter(data, x, facing, 1);
     if ((int)mBrains.size() <= slot)
     {
         mBrains.resize(slot + 1);
         mDazedFrames.resize(slot + 1, 0);
+        mJuvenile.resize(slot + 1, false);
     }
-    mBrains[slot] = std::make_unique<EnemyAI>(mSettings.tier, mSeed + 7919u * (unsigned)(mSpawned + 1));
+    ++mBrainsMade;
+    mBrains[slot] = std::make_unique<EnemyAI>(mSettings.tier, mSeed + 7919u * (unsigned)mBrainsMade);
     mDazedFrames[slot] = 0;
-    ++mSpawned;
+    mJuvenile[slot] = juvenile;
+    return slot;
 }
 
 void Encounter::tick(const InputFrame& playerInput)
@@ -183,7 +195,14 @@ void Encounter::tick(const InputFrame& playerInput)
         mLastCollectX = mArena.getFighter(collectable).getX();
         mArena.removeFighter(collectable);
         mBrains[collectable].reset();
-        ++mCollected;
+        if (isJuvenile(collectable))
+        {
+            ++mJuvenilesCollected;
+        }
+        else
+        {
+            ++mCollected;
+        }
         ++mCollectEvents;
         mLastCollectScore = mSettings.collectScore + mSettings.quickBonus * left / std::max(1, mSettings.reattachFrames);
         mScore += mLastCollectScore;
@@ -225,6 +244,13 @@ void Encounter::tick(const InputFrame& playerInput)
             enemy.reattach((int)std::lround(enemy.getMaxHealth() * mSettings.reattachHealth));
             mDazedFrames[slot] = 0;
             ++mReattaches;
+            if (mSettings.juvenile != nullptr && mSettings.juvenileEvery > 0 && mReattaches % mSettings.juvenileEvery == 0)
+            {
+                // It drops off on the side toward the player
+                float side = mArena.getFighter(PLAYER).getX() >= enemy.getX() ? 1.0f : -1.0f;
+                float x = std::clamp(enemy.getX() + side * kJuvenileOffset, mArena.getBoundsLeft(), mArena.getBoundsRight());
+                addEnemy(*mSettings.juvenile, x, side > 0.0f ? 1 : -1, true);
+            }
         }
     }
 

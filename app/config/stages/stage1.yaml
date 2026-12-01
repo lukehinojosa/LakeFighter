@@ -8,6 +8,8 @@
 #   spawn_delay      frames between one enemy arriving and the next
 #   reattach_frames  how long a dazed enemy lies before standing up again
 #   reattach_health  share of full health it stands up with
+#   juvenile         character file of a juvenile that drops off reattaching enemies (none if left out)
+#   juvenile_every   one drops off every this many reattachments on a screen
 #   ai               reaction (frames), block_chance, anti_air_chance, aggression, decision_frames
 # screens: in order, each with
 #   enemies          character files (config/characters) in spawn order; collect them all to clear the screen

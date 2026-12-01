@@ -1,0 +1,66 @@
+# Veliger, a juvenile zebra mussel: small, fast and fragile. It hops about and nibbles at the ankles. Its body
+# sits so low that only low attacks and moves that sweep the ground reach it, unless it's caught mid-hop.
+# Same format as lampsilis.yaml; the ai section is described in striker.yaml.
+
+character:
+  name: "Veliger"
+  health: 80
+  on_defeat: daze
+  walk_forward: 1.9
+  walk_back: 1.6
+  dash_forward_frames: 14
+  dash_forward_distance: 40
+  dash_back_frames: 16
+  dash_back_distance: 36
+  prejump: 3
+  jump_velocity: 5.0
+  jump_forward_speed: 2.4
+  gravity: 0.4
+  landing: 3
+  knockdown_frames: 30
+  getup_frames: 16
+  air_hit_launch: 3.6
+  knockdown_launch: 2.8
+  knockback: 1.8
+  pushbox_width: 16
+  throw_tech_window: 10
+  hurtbox_standing: [-10, 0, 20, 13]
+  hurtbox_crouching: [-10, 0, 20, 12]
+  hurtbox_airborne: [-9, 2, 18, 12]
+
+moves:
+  # Nibble: a quick bite at the feet, blocked crouching
+  crouch_ls:
+    startup: 4
+    active: 2
+    recovery: 10
+    damage: 25
+    hitstun: 12 # 0
+    blockstun: 9 # -2
+    hitstop: 6
+    pushback_hit: 4
+    pushback_block: 5
+    guard: low
+    hitboxes:
+      - box: [6, 0, 16, 7]
+
+  # Hop bite: a little jump-in, blocked standing
+  jump_lf:
+    startup: 5
+    active: 5
+    recovery: 6
+    damage: 35
+    hitstun: 14
+    blockstun: 10
+    hitstop: 7
+    guard: high
+    hitboxes:
+      - box: [4, -4, 16, 10]
+
+ai:
+  spacing: [0, 26]
+  wait: [70, 110]
+  hop_chance: 0.3
+  attacks:
+    - { move: crouch_ls, range: [0, 30], weight: 1 }
+    - { move: jump_lf, range: [40, 90], weight: 0.4 }

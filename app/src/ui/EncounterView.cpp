@@ -13,11 +13,36 @@ namespace
 {
     const FighterLook kPlayerLook{ Color{ 178, 150, 72, 255 }, Color{ 70, 105, 45, 255 }, false };
     const FighterLook kStrikerLook{ Color{ 214, 196, 150, 255 }, Color{ 80, 60, 40, 255 }, true };
+    const FighterLook kVeligerLook{ Color{ 238, 228, 200, 255 }, Color{ 150, 124, 90, 255 }, true };
+    const FighterLook kLasherLook{ Color{ 176, 156, 104, 255 }, Color{ 56, 44, 28, 255 }, true };
+    const FighterLook kSpitterLook{ Color{ 196, 190, 172, 255 }, Color{ 70, 72, 84, 255 }, true };
+    const FighterLook kColonyLook{ Color{ 142, 122, 92, 255 }, Color{ 44, 34, 24, 255 }, true };
     const int kPopupFrames = 50;
 
-    const FighterLook& lookFor(int slot)
+    const FighterLook& lookFor(const Encounter& encounter, int slot)
     {
-        return slot == Encounter::PLAYER ? kPlayerLook : kStrikerLook;
+        if (slot == Encounter::PLAYER)
+        {
+            return kPlayerLook;
+        }
+        const std::string& name = encounter.getArena().getFighter(slot).getData().name;
+        if (name == "Veliger")
+        {
+            return kVeligerLook;
+        }
+        if (name == "Byssal Lasher")
+        {
+            return kLasherLook;
+        }
+        if (name == "Spitter")
+        {
+            return kSpitterLook;
+        }
+        if (name == "Colony")
+        {
+            return kColonyLook;
+        }
+        return kStrikerLook;
     }
 
     void drawDazedMarker(const Encounter& encounter, int slot, const StageView& view, int uiTick, bool collectable)
@@ -34,7 +59,8 @@ namespace
         bool blink = left < 0.25f && (uiTick / 8) % 2 == 0;
         DrawRectangle(x, y, (int)std::round(width * left), 2, blink ? RAYWHITE : color);
 
-        Vector2 top = view.toScreen(enemy.getX(), 26.0f);
+        float lyingHeight = std::max(8.0f, enemy.getData().hurtStanding.w * 0.6f);
+        Vector2 top = view.toScreen(enemy.getX(), lyingHeight + 6.0f);
         if (collectable)
         {
             const char* prompt = "COLLECT";
@@ -55,7 +81,7 @@ namespace
     void drawEnemyHealth(const Fighter& enemy, const StageView& view)
     {
         float ratio = (float)enemy.getHealth() / (float)enemy.getMaxHealth();
-        Vector2 top = view.toScreen(enemy.getX(), enemy.getY() + 62.0f);
+        Vector2 top = view.toScreen(enemy.getX(), enemy.getY() + enemy.getData().hurtStanding.h + 6.0f);
         int width = 24;
         int x = (int)top.x - width / 2;
         DrawRectangle(x - 1, (int)top.y - 1, width + 2, 4, kHudShadow);
@@ -81,7 +107,7 @@ void drawEncounter(const Encounter& encounter, float cameraX, int tick, int uiTi
         FighterState state = fighter.getState();
         bool reacting = state == FighterState::Hitstun || state == FighterState::Blockstun || state == FighterState::AirHit;
         float shake = (hitstop > 0 && reacting) ? ((hitstop % 2 == 0) ? 1.0f : -1.0f) : 0.0f;
-        drawFighter(fighter, view, lookFor(slot), shake);
+        drawFighter(fighter, view, lookFor(encounter, slot), shake);
         if (showBoxes)
         {
             drawFighterBoxes(fighter, view);

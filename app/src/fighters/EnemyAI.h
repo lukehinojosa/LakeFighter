@@ -1,24 +1,26 @@
 #pragma once
 
 #include <deque>
+#include <string>
 
 #include "../input/InputTypes.h"
 
 class Arena;
+class Fighter;
 
 // How sharp an enemy is; stages pick a tier, and harder tiers react faster and guard more
 struct AiTier
 {
     int reaction = 20; // Frames before it notices what its target is doing
     float blockChance = 0.25f; // Chance to guard each attack it sees coming
-    float antiAirChance = 0.15f; // Chance to jab a jump-in out of the air
+    float antiAirChance = 0.15f; // Chance to swat a jump-in out of the air
     float aggression = 0.4f; // Chance to attack each time it decides, when in range and allowed to
     int decisionFrames = 24; // How long it sticks with a plan before rethinking
 };
 
-// Drives an enemy fighter by producing its input each step, the same way a controller drives the player. It
-// approaches, pokes with a jab or a sweep, sometimes jumps in, guards some attacks and hangs back when another
-// enemy has the turn to attack.
+// Drives an enemy fighter by producing its input each step, the same way a controller drives the player. What it
+// attacks with and where it stands come from the ai section of its character file; how sharp it is comes from
+// the tier. It guards some attacks, swats some jump-ins, and hangs back when another enemy has the turn.
 class EnemyAI
 {
 public:
@@ -34,10 +36,7 @@ private:
     {
         Approach,
         Hold,
-        Retreat,
-        Jab,
-        Sweep,
-        JumpIn
+        Retreat
     };
 
     struct Seen
@@ -48,19 +47,21 @@ private:
         bool crouching = false;
     };
 
-    void choosePlan(float distance, bool mayAttack);
+    void choosePlan(const Fighter& me, float distance, bool mayAttack);
+    void queueMove(const Fighter& me, const std::string& moveName); // Queues the inputs that start the move
+    void queueHop(const Fighter& me, bool forward);
     float roll(); // From 0 to 1
 
     AiTier mTier;
     unsigned mRng;
     std::deque<Seen> mSeen;
+    std::deque<InputFrame> mScript; // Inputs still to send for a move or hop under way
     Plan mPlan = Plan::Approach;
     int mPlanFrames = 0;
     bool mSawAttack = false;
     bool mGuarding = false;
     bool mSawJump = false;
     bool mAntiAir = false;
-    bool mKicked = false;
     bool mHadTurn = false;
     bool mFirstThought = true;
 };

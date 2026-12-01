@@ -57,10 +57,10 @@ Zebra mussels (*Dreissena polymorpha*) anchor themselves with byssal threads, sp
 | Type | First stage | Moveset |
 | --- | --- | --- |
 | **Striker** (basic) | 1 | Jab, low sweep, jump-in kick. Walks in and pokes. |
-| **Veliger** (juvenile) | 2 | Small, fast, low health. Hops and nibbles. Can only be hit low or with crouching attacks. |
+| **Veliger** (juvenile) | 2 | Small, fast, low health. Hops and nibbles. Sits so low that only low attacks reach it, unless it's caught mid-hop. |
 | **Byssal Lasher** | 2 | Long-range thread whip (standing and low versions), and a thread pull that drags the player in for a throw. |
 | **Spitter** | 2 | Fires veliger-spit projectiles on a 236-style windup. Retreats to keep distance. |
-| **Colony** (brute) | 3 | Heavy, slow, armored through one hit. Overhead slam, command grab. |
+| **Colony** (brute) | 3 | Heavy, slow. Each of its attacks is armored through one hit during the windup. Overhead slam, command grab. |
 | **Dreissena** (rival) | 3 (end) | A full rival fighter mirroring the player's tools: projectile, anti-air, dash, super. The stage 3 finale is a straight 1v1 round. |
 
 ### AI tiers

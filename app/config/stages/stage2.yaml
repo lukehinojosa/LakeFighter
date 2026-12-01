@@ -7,6 +7,8 @@ stage:
   spawn_delay: 80
   reattach_frames: 540
   reattach_health: 0.5
+  juvenile: veliger
+  juvenile_every: 2
   ai:
     reaction: 20
     block_chance: 0.25
@@ -15,10 +17,15 @@ stage:
     decision_frames: 24
 
 screens:
-  - enemies: [striker, striker, striker, striker]
+  - enemies: [striker, veliger, striker, lasher]
     max_on_screen: 2
-  - enemies: [striker, striker, striker, striker, striker]
+    hints:
+      - "Veligers sit low: only low attacks reach them"
+      - "Lashers whip from afar; throw to break their pull"
+  - enemies: [striker, spitter, veliger, striker, lasher]
     max_on_screen: 3
-  - enemies: [striker, striker, striker, striker, striker]
+    hints:
+      - "Spitters keep away: jump the spit and close in"
+  - enemies: [lasher, spitter, striker, veliger, striker, spitter]
     max_on_screen: 3
     attackers: 2

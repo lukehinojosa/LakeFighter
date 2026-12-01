@@ -70,3 +70,20 @@ moves:
     guard: high
     hitboxes:
       - box: [8, -8, 28, 16]
+
+# How the AI fights with these moves. Every enemy file has this section:
+#   spacing    [near, far] distance kept while it has the turn to attack and isn't attacking
+#   wait       [near, far] distance kept while another enemy has the turn
+#   anti_air   move used to swat jump-ins, when the tier's anti-air chance comes up
+#   hop_chance chance at each decision to hop toward or away instead
+#   attacks    moves it picks from when the target is within range [near, far], by weight. A weight under 1
+#              also makes it hold back from that move more often. The AI enters each move's real input: a jump
+#              for jump_ moves, down for crouch_ moves, the motion for specials, LS + LF for the throw.
+ai:
+  spacing: [0, 45]
+  wait: [95, 125]
+  anti_air: stand_ls
+  attacks:
+    - { move: stand_ls, range: [0, 50], weight: 1 }
+    - { move: crouch_mf, range: [0, 62], weight: 0.6 }
+    - { move: jump_hf, range: [80, 140], weight: 0.3 }

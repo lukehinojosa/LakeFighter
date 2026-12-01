@@ -169,6 +169,7 @@ namespace
         readValue(node, "super_freeze", move.superFreeze);
         move.invincible = readRange(node["invincible"], where);
         move.lowInvincible = readRange(node["low_invincible"], where);
+        move.armor = readRange(node["armor"], where);
         readValue(node, "stop_on_contact", move.stopOnContact);
         readValue(node, "landing_recovery", move.landingRecovery);
         if (const YAML::Node motion = node["motion"])
@@ -233,6 +234,56 @@ namespace
         return move;
     }
 
+    void readSpan(const YAML::Node& node, const std::string& where, float& near, float& far)
+    {
+        if (!node)
+        {
+            return;
+        }
+        if (!node.IsSequence() || node.size() != 2)
+        {
+            throw std::runtime_error(where + " must be [near, far]");
+        }
+        near = node[0].as<float>();
+        far = node[1].as<float>();
+        if (near < 0.0f || far < near)
+        {
+            throw std::runtime_error(where + " must have 0 <= near <= far");
+        }
+    }
+
+    AiProfile readAi(const YAML::Node& node, const CharacterData& data)
+    {
+        AiProfile ai;
+        auto requireMove = [&data](const std::string& name, const std::string& where) {
+            if (data.findMove(name) == nullptr)
+            {
+                throw std::runtime_error(where + ": there's no move called '" + name + "'");
+            }
+        };
+        readSpan(node["spacing"], "ai.spacing", ai.spacingNear, ai.spacingFar);
+        readSpan(node["wait"], "ai.wait", ai.waitNear, ai.waitFar);
+        readValue(node, "hop_chance", ai.hopChance);
+        readValue(node, "anti_air", ai.antiAir);
+        if (!ai.antiAir.empty())
+        {
+            requireMove(ai.antiAir, "ai.anti_air");
+        }
+        if (const YAML::Node attacks = node["attacks"])
+        {
+            for (const YAML::Node& entry : attacks)
+            {
+                AiAttack attack;
+                readValue(entry, "move", attack.move);
+                requireMove(attack.move, "ai.attacks");
+                readSpan(entry["range"], "ai.attacks." + attack.move + ".range", attack.minRange, attack.maxRange);
+                readValue(entry, "weight", attack.weight);
+                ai.attacks.push_back(attack);
+            }
+        }
+        return ai;
+    }
+
     CharacterData readCharacter(const YAML::Node& root)
     {
         CharacterData data;
@@ -290,6 +341,10 @@ namespace
                 std::string name = entry.first.as<std::string>();
                 data.moves[name] = readMove(name, entry.second);
             }
+        }
+        if (const YAML::Node ai = root["ai"])
+        {
+            data.ai = readAi(ai, data);
         }
         return data;
     }

@@ -84,6 +84,12 @@ namespace
         readOptional(stage, "spawn_delay", data.spawnDelay);
         readOptional(stage, "reattach_frames", data.reattachFrames);
         readOptional(stage, "reattach_health", data.reattachHealth);
+        readOptional(stage, "juvenile", data.juvenile);
+        readOptional(stage, "juvenile_every", data.juvenileEvery);
+        if (data.juvenileEvery < 1)
+        {
+            throw std::runtime_error("juvenile_every must be at least 1");
+        }
         requireShare(data.heal, "heal");
         requireShare(data.reattachHealth, "reattach_health");
         if (data.reattachFrames < 1)
