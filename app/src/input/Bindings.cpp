@@ -170,6 +170,174 @@ int padButtonFromName(const std::string& name)
     return it == named.end() ? GAMEPAD_BUTTON_UNKNOWN : it->second;
 }
 
+std::string keyLabel(int key)
+{
+    if (key >= KEY_A && key <= KEY_Z)
+    {
+        return std::string(1, (char)('A' + (key - KEY_A)));
+    }
+    if (key >= KEY_ZERO && key <= KEY_NINE)
+    {
+        return std::string(1, (char)('0' + (key - KEY_ZERO)));
+    }
+    switch (key)
+    {
+    case KEY_SPACE:
+        return "Space";
+    case KEY_ENTER:
+        return "Enter";
+    case KEY_ESCAPE:
+        return "Esc";
+    case KEY_TAB:
+        return "Tab";
+    case KEY_BACKSPACE:
+        return "Backspace";
+    case KEY_LEFT_SHIFT:
+    case KEY_RIGHT_SHIFT:
+        return "Shift";
+    case KEY_LEFT_CONTROL:
+    case KEY_RIGHT_CONTROL:
+        return "Ctrl";
+    case KEY_LEFT_ALT:
+    case KEY_RIGHT_ALT:
+        return "Alt";
+    case KEY_SEMICOLON:
+        return ";";
+    case KEY_COMMA:
+        return ",";
+    case KEY_PERIOD:
+        return ".";
+    case KEY_SLASH:
+        return "/";
+    default:
+        return "?";
+    }
+}
+
+PadStyle padStyleFromName(const std::string& name)
+{
+    std::string lower = toLower(name);
+    auto has = [&lower](const char* part) { return lower.find(part) != std::string::npos; };
+    // Browsers often put the vendor ID in the name. A DualShock 4 calls itself plain "Wireless Controller".
+    bool playStation = has("playstation") || has("ps3") || has("ps4") || has("ps5") || has("dualshock") || has("dualsense") ||
+                       has("sony") || has("054c") || (has("wireless controller") && !has("xbox"));
+    if (playStation)
+    {
+        return PadStyle::PlayStation;
+    }
+    if (has("nintendo") || has("switch") || has("pro controller") || has("joy-con") || has("joycon") || has("057e"))
+    {
+        return PadStyle::Nintendo;
+    }
+    return PadStyle::Xbox;
+}
+
+PadStyle padStyleFromVendor(int vendor, const std::string& name)
+{
+    switch (vendor)
+    {
+    case 0x054C:
+        return PadStyle::PlayStation;
+    case 0x057E:
+        return PadStyle::Nintendo;
+    case 0x045E:
+        return PadStyle::Xbox;
+    default:
+        return padStyleFromName(name);
+    }
+}
+
+std::string padButtonLabel(int button, PadStyle style)
+{
+    // Buttons are read by position, so the same position carries each maker's own name for it
+    if (style == PadStyle::PlayStation)
+    {
+        switch (button)
+        {
+        case GAMEPAD_BUTTON_RIGHT_FACE_DOWN:
+            return std::string(1, PS_CROSS);
+        case GAMEPAD_BUTTON_RIGHT_FACE_RIGHT:
+            return std::string(1, PS_CIRCLE);
+        case GAMEPAD_BUTTON_RIGHT_FACE_LEFT:
+            return std::string(1, PS_SQUARE);
+        case GAMEPAD_BUTTON_RIGHT_FACE_UP:
+            return std::string(1, PS_TRIANGLE);
+        case GAMEPAD_BUTTON_LEFT_TRIGGER_1:
+            return "L1";
+        case GAMEPAD_BUTTON_RIGHT_TRIGGER_1:
+            return "R1";
+        case GAMEPAD_BUTTON_LEFT_TRIGGER_2:
+            return "L2";
+        case GAMEPAD_BUTTON_RIGHT_TRIGGER_2:
+            return "R2";
+        case GAMEPAD_BUTTON_MIDDLE_LEFT:
+            return "Share";
+        case GAMEPAD_BUTTON_MIDDLE_RIGHT:
+            return "Options";
+        default:
+            break;
+        }
+    }
+    else if (style == PadStyle::Nintendo)
+    {
+        switch (button)
+        {
+        case GAMEPAD_BUTTON_RIGHT_FACE_DOWN:
+            return "B";
+        case GAMEPAD_BUTTON_RIGHT_FACE_RIGHT:
+            return "A";
+        case GAMEPAD_BUTTON_RIGHT_FACE_LEFT:
+            return "Y";
+        case GAMEPAD_BUTTON_RIGHT_FACE_UP:
+            return "X";
+        case GAMEPAD_BUTTON_LEFT_TRIGGER_1:
+            return "L";
+        case GAMEPAD_BUTTON_RIGHT_TRIGGER_1:
+            return "R";
+        case GAMEPAD_BUTTON_LEFT_TRIGGER_2:
+            return "ZL";
+        case GAMEPAD_BUTTON_RIGHT_TRIGGER_2:
+            return "ZR";
+        case GAMEPAD_BUTTON_MIDDLE_LEFT:
+            return "Minus";
+        case GAMEPAD_BUTTON_MIDDLE_RIGHT:
+            return "Plus";
+        default:
+            break;
+        }
+    }
+
+    switch (button)
+    {
+    case GAMEPAD_BUTTON_RIGHT_FACE_DOWN:
+        return "A";
+    case GAMEPAD_BUTTON_RIGHT_FACE_RIGHT:
+        return "B";
+    case GAMEPAD_BUTTON_RIGHT_FACE_LEFT:
+        return "X";
+    case GAMEPAD_BUTTON_RIGHT_FACE_UP:
+        return "Y";
+    case GAMEPAD_BUTTON_LEFT_TRIGGER_1:
+        return "LB";
+    case GAMEPAD_BUTTON_RIGHT_TRIGGER_1:
+        return "RB";
+    case GAMEPAD_BUTTON_LEFT_TRIGGER_2:
+        return "LT";
+    case GAMEPAD_BUTTON_RIGHT_TRIGGER_2:
+        return "RT";
+    case GAMEPAD_BUTTON_MIDDLE_LEFT:
+        return "Back";
+    case GAMEPAD_BUTTON_MIDDLE_RIGHT:
+        return "Start";
+    case GAMEPAD_BUTTON_LEFT_THUMB:
+        return "L3";
+    case GAMEPAD_BUTTON_RIGHT_THUMB:
+        return "R3";
+    default:
+        return "?";
+    }
+}
+
 std::vector<int> parseKeyList(const std::string& text)
 {
     return parseList(text, keyFromName);

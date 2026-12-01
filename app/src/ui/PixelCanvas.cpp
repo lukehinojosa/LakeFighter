@@ -43,6 +43,12 @@ Rectangle PixelCanvas::getScreenRect() const
     return Rectangle{ std::floor((GetScreenWidth() - width) / 2), std::floor((GetScreenHeight() - height) / 2), width, height };
 }
 
+Vector2 PixelCanvas::toCanvas(Vector2 windowPoint) const
+{
+    Rectangle rect = getScreenRect();
+    return Vector2{ (windowPoint.x - rect.x) * WIDTH / rect.width, (windowPoint.y - rect.y) * HEIGHT / rect.height };
+}
+
 void PixelCanvas::present() const
 {
     if (!mLoaded)

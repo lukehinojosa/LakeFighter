@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 static_assert(StageView::FLOOR_Y == (float)LakeBackdrop::FEET_Y, "Fighters must stand on the beach row that keeps pace with the camera");
 
@@ -53,6 +54,13 @@ namespace
         return 1.0f - (float)(frame - move.lastActive()) / (float)(move.recovery + 1);
     }
 
+    std::uint32_t hashInts(int a, int b)
+    {
+        std::uint32_t h = (std::uint32_t)a * 374761393u + (std::uint32_t)b * 668265263u;
+        h = (h ^ (h >> 13)) * 1274126177u;
+        return h ^ (h >> 16);
+    }
+
     void drawLimb(const Fighter& fighter, const StageView& view, const FighterLook& look, float shake)
     {
         const MoveData* pMove = fighter.getCurrentMove();
@@ -60,10 +68,22 @@ namespace
         {
             return;
         }
-        const Box& target = pMove->hitboxes.front().box;
+        // The hit that is out now, or the first one before any are
+        const Box* pTarget = &pMove->hitboxes.front().box;
+        for (const TimedBox& timed : pMove->hitboxes)
+        {
+            if (timed.covers(fighter.getMoveFrame()))
+            {
+                pTarget = &timed.box;
+                break;
+            }
+        }
+        const Box& target = *pTarget;
         float reach = limbReach(*pMove, fighter.getMoveFrame());
+        // An arm's thickness through the middle of the hitbox, so big hitboxes don't hide the opponent
         float end = 4.0f + (target.x + target.w - 4.0f) * reach;
-        Box limb{ 0.0f, target.y, end, target.h };
+        float thickness = std::min(target.h, 12.0f);
+        Box limb{ 0.0f, target.y + (target.h - thickness) / 2, end, thickness };
         Rect world = toWorld(limb, fighter.getX() + shake, fighter.getY(), fighter.getFacing());
         Color color = pMove->foot ? Color{ 236, 150, 130, 255 } : darken(look.shell, 0.25f);
         DrawRectangleRounded(view.toScreen(world), 0.7f, 4, color);
@@ -191,4 +211,37 @@ void drawFighterBoxes(const Fighter& fighter, const StageView& view)
     Vector2 feet = view.toScreen(fighter.getX(), fighter.getY());
     DrawLineV({ feet.x - 3.0f, feet.y }, { feet.x + 4.0f, feet.y }, YELLOW);
     DrawLineV({ feet.x, feet.y - 3.0f }, { feet.x, feet.y + 4.0f }, YELLOW);
+}
+
+void drawProjectile(const Arena::Projectile& projectile, const StageView& view, int tick)
+{
+    Vector2 center = view.toScreen(projectile.x, projectile.y);
+    DrawEllipse((int)center.x, (int)center.y, 9.0f, 7.0f, Fade(Color{ 70, 150, 200, 255 }, 0.55f));
+    DrawEllipseLines((int)center.x, (int)center.y, 9.0f, 7.0f, Fade(Color{ 230, 250, 255, 255 }, 0.9f));
+    for (int larva = 0; larva < 9; ++larva)
+    {
+        float angle = (float)(hashInts(larva, 7) % 628) / 100.0f + (float)tick * 0.08f * (larva % 2 == 0 ? 1.0f : -1.0f);
+        float radius = 2.0f + (float)(hashInts(larva, 3) % 5);
+        int x = (int)std::lround(center.x + std::cos(angle) * radius * 1.3f);
+        int y = (int)std::lround(center.y + std::sin(angle) * radius * 0.9f);
+        DrawRectangle(x, y, 2, 2, Color{ 244, 236, 210, 255 });
+        DrawPixel(x + (projectile.facing > 0 ? 0 : 1), y + 1, Color{ 150, 118, 86, 255 });
+    }
+}
+
+void drawLureFlash(const Fighter& fighter, const StageView& view, int frame)
+{
+    int facing = fighter.getFacing();
+    Vector2 lure = view.toScreen(fighter.getX() + (float)facing * 22.0f, fighter.getY() + 34.0f);
+    float ring = 6.0f + (float)(frame % 16);
+    DrawCircleLinesV(lure, ring, Fade(Color{ 255, 240, 200, 255 }, 1.0f - (float)(frame % 16) / 16.0f));
+
+    // A little fish-shaped flap of mantle, flickering as it waves
+    Color body = (frame / 3) % 2 == 0 ? Color{ 255, 170, 80, 255 } : Color{ 255, 236, 200, 255 };
+    DrawEllipse((int)lure.x, (int)lure.y, 6.0f, 3.0f, body);
+    float tailX = lure.x - (float)facing * 6.0f;
+    float wave = (frame / 4) % 2 == 0 ? 2.0f : -2.0f;
+    DrawTriangle({ tailX, lure.y }, { tailX - (float)facing * 4.0f, lure.y - 3.0f + wave }, { tailX - (float)facing * 4.0f, lure.y + 3.0f + wave }, body);
+    DrawTriangle({ tailX, lure.y }, { tailX - (float)facing * 4.0f, lure.y + 3.0f + wave }, { tailX - (float)facing * 4.0f, lure.y - 3.0f + wave }, body);
+    DrawPixel((int)(lure.x + (float)facing * 3.0f), (int)lure.y - 1, BLACK);
 }

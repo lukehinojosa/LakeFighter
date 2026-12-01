@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "../input/MotionParser.h"
 #include "Box.h"
 
 // How a move must be blocked: mid either way, low only crouching, high only standing
@@ -14,14 +15,80 @@ enum class Guard
     High
 };
 
+enum class MoveKind
+{
+    Normal,
+    Special,
+    Super,
+    Throw
+};
+
+// Frames `first` to `last` of a move, counting the move's first frame as 1; an empty range has last < first
+struct FrameRange
+{
+    int first = 1;
+    int last = 0;
+
+    bool covers(int frame) const { return frame >= first && frame <= last; }
+};
+
+// What one hit does to the opponent. Each hitbox carries its own copy so multi-hit moves can vary their hits.
+struct HitData
+{
+    int damage = 0;
+    int hitstun = 0;
+    int blockstun = 0;
+    int hitstop = 8;
+    float pushbackHit = 4.0f;
+    float pushbackBlock = 5.0f;
+    Guard guard = Guard::Mid;
+    bool knockdown = false;
+};
+
 // A box that exists from frame `first` to frame `last` of a move, counting the move's first frame as 1
 struct TimedBox
 {
     int first = 1;
     int last = 1;
     Box box;
+    int group = 0; // Hitboxes in the same group are one hit; a multi-hit move gives each hit its own group
+    HitData hit;
 
     bool covers(int frame) const { return frame >= first && frame <= last; }
+};
+
+// Steady forward movement over some frames of a move, in pixels per frame
+struct MoveMotion
+{
+    FrameRange frames;
+    float speed = 0.0f;
+};
+
+// A move that leaves the ground: on `frame` the fighter takes off and falls back under gravity
+struct MoveLaunch
+{
+    int frame = 0; // 0 for a move that stays on the ground
+    float up = 0.0f;
+    float forward = 0.0f;
+};
+
+// A projectile thrown on `spawnFrame`, starting at `origin` from the thrower's feet and flying forward
+struct ProjectileData
+{
+    int spawnFrame = 0; // 0 for a move without one
+    float speed = 3.0f;
+    int lifetime = 180;
+    float originX = 24.0f;
+    float originY = 24.0f;
+    Box box{ -8.0f, -7.0f, 16.0f, 14.0f }; // Relative to the projectile's centre
+};
+
+// Drags the opponent closer while it covers the move's frame and they are within range
+struct MovePull
+{
+    FrameRange frames;
+    float range = 0.0f;
+    float speed = 0.0f;
 };
 
 // One attack's frame data. A move lasts startup + active + recovery frames; startup counts only the frames
@@ -41,14 +108,33 @@ struct MoveData
     Guard guard = Guard::Mid;
     bool knockdown = false;
     bool chain = false; // Can be cancelled into a light normal once it connects
-    bool specialCancel = false; // Can be cancelled into a special once it connects (specials arrive in M2)
+    bool specialCancel = false; // Can be cancelled into a special or the super once it connects
+    bool superCancel = false; // A special that can be cancelled into the super once it connects
     bool foot = false; // Drawn as a foot attack rather than a shell attack
     std::vector<TimedBox> hitboxes;
     std::vector<TimedBox> hurtboxes;
 
+    MoveKind kind = MoveKind::Normal;
+    std::string input; // Command text for specials and supers, such as "236LS"
+    Command command;
+    int meterCost = 0;
+    int superFreeze = 0; // Frames everything stops while the super flashes
+    FrameRange invincible; // Can't be hit at all
+    FrameRange lowInvincible; // Passes over low attacks
+    std::vector<MoveMotion> motion;
+    bool stopOnContact = false; // Motion ends once the move hits or is blocked
+    MoveLaunch launch;
+    int landingRecovery = 0; // Frames stuck on landing after a move that left the ground
+    ProjectileData projectile;
+    MovePull pull;
+
     int firstActive() const { return startup + 1; }
     int lastActive() const { return startup + active; }
     int totalFrames() const { return startup + active + recovery; }
+    bool hasCommand() const { return !command.motion.empty(); }
+
+    // The move's own hit, which its hitboxes start from and its projectile uses
+    HitData baseHit() const;
 };
 
 // A fighter's movement numbers, body boxes and moves. Distances are in game pixels, speeds in pixels per frame.
@@ -73,6 +159,7 @@ struct CharacterData
     float knockdownLaunch = 2.4f; // Upward speed when swept off the ground
     float knockback = 1.2f; // Backward speed while flying from either
     float pushboxWidth = 28.0f;
+    int throwTechWindow = 10; // Frames after being grabbed in which pressing throw breaks free
     Box hurtStanding{ -18.0f, 0.0f, 36.0f, 60.0f };
     Box hurtCrouching{ -20.0f, 0.0f, 40.0f, 38.0f };
     Box hurtAirborne{ -16.0f, 4.0f, 32.0f, 52.0f };

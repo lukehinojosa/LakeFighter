@@ -96,7 +96,6 @@ namespace engine
         }
 
         rlImGuiSetup(true);
-        ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad; // Menus can be driven with a controller
         onInit();
     }
 

@@ -24,6 +24,9 @@ public:
     // Where the canvas sits in the window, for drawing overlays that line up with it
     Rectangle getScreenRect() const;
 
+    // A window position, such as the mouse, in canvas pixels
+    Vector2 toCanvas(Vector2 windowPoint) const;
+
 private:
     RenderTexture2D mTarget{};
     bool mLoaded = false;

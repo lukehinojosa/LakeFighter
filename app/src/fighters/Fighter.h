@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "../combat/MoveData.h"
+#include "../input/InputBuffer.h"
 #include "../input/InputTypes.h"
 
 enum class FighterState
@@ -20,7 +21,9 @@ enum class FighterState
     Blockstun,
     AirHit,
     Knockdown,
-    GetUp
+    GetUp,
+    Grabbing, // Holding the opponent at the start of a throw
+    Grabbed // Held by a throw, with a moment to break free
 };
 
 const char* stateName(FighterState state);
@@ -36,7 +39,14 @@ enum class Stance
 struct OpponentView
 {
     float x = 0.0f;
-    bool threatening = false; // An attack is coming, so holding back guards instead of walking away
+    bool threatening = false; // An attack or projectile is coming, so holding back guards instead of walking away
+};
+
+// What the arena should do on behalf of a fighter after its step
+struct FighterRequests
+{
+    const MoveData* pProjectile = nullptr; // Throw this move's projectile
+    int superFreeze = 0; // Stop everything for this many frames
 };
 
 // One fighter's movement, attacks and reactions, advanced one 60 Hz step at a time. Positions are in world units
@@ -46,6 +56,9 @@ class Fighter
 public:
     static constexpr int ATTACK_BUFFER_FRAMES = 4;
     static constexpr int DASH_WINDOW_FRAMES = 12;
+    static constexpr int METER_MAX = 1000;
+    static constexpr int EARLY_PRESS_FRAMES = 6; // A motion may finish this long after its button
+    static constexpr int THROW_PRESS_FRAMES = 2; // LS and LF count as a throw when pressed this close together
 
     Fighter(const CharacterData& data, float x, int facing);
 
@@ -58,8 +71,27 @@ public:
     void bufferDuringHitstop(const InputFrame& input);
 
     // Called by the arena when this fighter's attack touches the opponent
-    void onAttackConnected();
-    void receiveHit(const MoveData& move, int attackerFacing, bool blocked);
+    void onAttackConnected(const HitData& hit, bool blocked);
+    void receiveHit(const HitData& hit, MoveKind kind, int attackerFacing, bool blocked);
+
+    // Meter for the thrower when their projectile hits
+    void onProjectileConnected(const HitData& hit, bool blocked);
+
+    // Throws: the arena grabs, then either finishes the throw or breaks it when the defender presses throw in time
+    bool isThrowable() const;
+    void startGrabbing();
+    void becomeGrabbed();
+    bool takeThrowTech(); // True once if the throw was pressed recently enough to break a grab
+    bool isBackThrow() const { return mBackThrow; }
+    void breakThrow(int pushDirection);
+    void finishThrow();
+
+    // Collected and cleared by the arena after each step
+    FighterRequests takeRequests();
+    void setProjectileActive(bool active) { mProjectileActive = active; }
+
+    // How hard the current move pulls the opponent in, with the range it reaches
+    const MovePull* getActivePull() const;
 
     // Whether this fighter, as it stands after this step's input, would block a move with this guard
     bool canBlock(Guard guard) const;
@@ -77,6 +109,7 @@ public:
     Stance getStance() const;
     bool isAirborne() const { return getStance() == Stance::Airborne; }
     bool isInvulnerable() const;
+    bool isLowInvulnerable() const;
 
     // True when this step reached a point where the fighter was free to act, even if it then started something
     bool wasActionableThisStep() const { return mActionableThisStep; }
@@ -91,6 +124,16 @@ public:
     const MoveData* getCurrentMove() const { return mState == FighterState::Attack ? mMove : nullptr; }
     int getMoveFrame() const { return mStateFrame; }
 
+    // The hitboxes active right now with the group each belongs to
+    std::vector<const TimedBox*> getActiveHitboxes() const;
+
+    int getMeter() const { return mMeter; }
+    void setMeter(int meter);
+    void addMeter(int amount) { setMeter(mMeter + amount); }
+
+    // Moves with an input, super first, for the training command list
+    const std::vector<const MoveData*>& getCommandMoves() const { return mCommands; }
+
     int getHealth() const { return mHealth; }
     void setHealth(int health) { mHealth = health; }
     int getMaxHealth() const { return mData.health; }
@@ -104,12 +147,27 @@ private:
     void faceToward(float x);
     int relativeDirection() const;
 
+    // Which kinds of command move can start from where the fighter is
+    enum class CancelLevel
+    {
+        Neutral,
+        FromNormal,
+        FromSpecial
+    };
+
     void readInput(const InputFrame& input);
+    void recordInput(const InputFrame& input); // Into the facing-relative history, reading commands and throws
     void storeAttackPress(ButtonMask pressed);
+    bool findCommands(ButtonMask buttons, int latestAgo); // Fills the pending commands; false when none match
     bool takeBufferedAttack(Button& button);
+    const MoveData* takeCommand(CancelLevel level);
+    bool takeThrow();
 
     void actOnGround(const OpponentView& opponent);
     void startNormal(Stance stance, Button button);
+    void startMove(const MoveData* pMove, Stance stance);
+    void startThrow();
+    void applyMoveFrame();
     void updateAttack(const OpponentView& opponent);
     void updateDash();
     int dashFrames() const;
@@ -118,6 +176,8 @@ private:
 
     const CharacterData& mData;
     std::array<std::array<const MoveData*, 6>, 3> mNormals{}; // [stance][button]
+    std::vector<const MoveData*> mCommands;
+    const MoveData* mThrowMove = nullptr;
 
     float mX = 0.0f;
     float mY = 0.0f;
@@ -137,10 +197,19 @@ private:
     int mDashRequestFrames = 0;
     Button mBufferedAttack = Button::LS;
     int mBufferFrames = 0;
+    InputBuffer mHistory; // Directions relative to facing, for reading motions
+    std::vector<const MoveData*> mPendingCommands; // Commands found on the last press, best first
+    int mCommandFrames = 0;
+    ButtonMask mEarlyButtons = 0; // Pressed without a command yet, in case the motion finishes just after
+    int mEarlyAgo = 0;
+    int mThrowFrames = 0;
+    bool mBackThrow = false;
 
     const MoveData* mMove = nullptr;
     bool mMoveConnected = false;
-    bool mMoveHitDone = false;
+    unsigned int mGroupsDone = 0; // Hit groups of the current move that have already connected
+    bool mLaunched = false; // The current move has left the ground
+    int mLandingFrames = 3;
     bool mCrouching = false;
     bool mAirAttackUsed = false;
     bool mAttackInAir = false;
@@ -152,4 +221,8 @@ private:
     bool mActionableThisStep = false;
     int mComboHits = 0;
     int mComboDamage = 0;
+
+    int mMeter = 0;
+    bool mProjectileActive = false;
+    FighterRequests mRequests;
 };

@@ -1,11 +1,15 @@
 #include "Game.h"
 
+#include <string>
 #include <utility>
+
+#include <raylib.h>
 
 #ifdef TEMPLATE_HAS_CONFIG
 #include <core/Config.h>
 #endif
 
+#include "scenes/ControllerTestScene.h"
 #include "scenes/MenuScenes.h"
 #include "scenes/TrainingScene.h"
 
@@ -19,12 +23,24 @@ void Game::onInit()
     Bindings bindings = Bindings::defaults();
     bindings.load(core::Config::findFile("controls.yaml", "CONTROLS_CONFIG"));
     mPlayerInput.setBindings(std::move(bindings));
+
+    // Extra controller layouts in SDL's format, for pads GLFW doesn't already know
+    std::string mappings = core::Config::findFile("gamecontrollerdb.txt");
+    if (FileExists(mappings.c_str()))
+    {
+        char* pText = LoadFileText(mappings.c_str());
+        if (pText != nullptr)
+        {
+            SetGamepadMappings(pText);
+            UnloadFileText(pText);
+        }
+    }
 #endif
 
     mCanvas.load();
     getScenes().add<TitleScene>("title", mPlayerInput, mCanvas);
+    getScenes().add<ControllerTestScene>("controllertest", mPlayerInput, mCanvas);
     getScenes().add<TrainingScene>("training", mSession, mPlayerInput, mCanvas);
-    getScenes().add<PauseScene>("pause", mPlayerInput);
     getScenes().switchTo("title", engine::SceneTransition{ 0.0f, 0.5f });
 }
 

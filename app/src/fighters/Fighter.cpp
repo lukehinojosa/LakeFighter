@@ -11,9 +11,24 @@ namespace
     // Strongest first, so pressing two attacks together picks the heavier one
     const Button kAttackPriority[6] = { Button::HS, Button::HF, Button::MS, Button::MF, Button::LS, Button::LF };
 
+    const ButtonMask kAttackMask = maskOf(Button::LS) | maskOf(Button::MS) | maskOf(Button::HS) | maskOf(Button::LF) |
+                                   maskOf(Button::MF) | maskOf(Button::HF);
+
     bool isLight(Button button)
     {
         return button == Button::LS || button == Button::LF;
+    }
+
+    bool isLightNormal(const MoveData* pMove)
+    {
+        const std::string& name = pMove->name;
+        bool light = name.size() > 3 && (name.compare(name.size() - 3, 3, "_ls") == 0 || name.compare(name.size() - 3, 3, "_lf") == 0);
+        return pMove->kind == MoveKind::Normal && light;
+    }
+
+    int commandRank(const MoveData* pMove)
+    {
+        return pMove->kind == MoveKind::Super ? 0 : 1;
     }
 
     float easeOut(float progress)
@@ -53,6 +68,10 @@ const char* stateName(FighterState state)
         return "Knockdown";
     case FighterState::GetUp:
         return "GetUp";
+    case FighterState::Grabbing:
+        return "Grabbing";
+    case FighterState::Grabbed:
+        return "Grabbed";
     default:
         return "?";
     }
@@ -74,6 +93,21 @@ void Fighter::reset(float x, int facing)
             mNormals[stance][button] = mData.findMove(std::string(stances[stance]) + buttons[button]);
         }
     }
+    mCommands.clear();
+    mThrowMove = nullptr;
+    for (const auto& entry : mData.moves)
+    {
+        const MoveData& move = entry.second;
+        if (move.hasCommand() && (move.kind == MoveKind::Special || move.kind == MoveKind::Super))
+        {
+            mCommands.push_back(&move);
+        }
+        if (move.kind == MoveKind::Throw && mThrowMove == nullptr)
+        {
+            mThrowMove = &move;
+        }
+    }
+    std::stable_sort(mCommands.begin(), mCommands.end(), [](const MoveData* a, const MoveData* b) { return commandRank(a) < commandRank(b); });
 
     mX = x;
     mY = 0.0f;
@@ -85,6 +119,15 @@ void Fighter::reset(float x, int facing)
     mDashRequest = 0;
     mDashRequestFrames = 0;
     mPrevRelative = 5;
+    mHistory.clear();
+    mPendingCommands.clear();
+    mCommandFrames = 0;
+    mEarlyButtons = 0;
+    mThrowFrames = 0;
+    mBackThrow = false;
+    mMeter = 0;
+    mProjectileActive = false;
+    mRequests = FighterRequests{};
     returnToNeutral();
 }
 
@@ -120,6 +163,7 @@ void Fighter::update(const InputFrame& input, const OpponentView& opponent)
     {
         if (stepAirborne())
         {
+            mLandingFrames = mData.landing;
             enter(FighterState::Landing);
             break;
         }
@@ -133,7 +177,7 @@ void Fighter::update(const InputFrame& input, const OpponentView& opponent)
     }
 
     case FighterState::Landing:
-        if (mStateFrame > mData.landing)
+        if (mStateFrame > mLandingFrames)
         {
             returnToNeutral();
             actOnGround(opponent);
@@ -195,6 +239,10 @@ void Fighter::update(const InputFrame& input, const OpponentView& opponent)
             actOnGround(opponent);
         }
         break;
+
+    case FighterState::Grabbing:
+    case FighterState::Grabbed:
+        break; // The arena decides how a throw ends
     }
 
     mPrevRelative = relativeDirection();
@@ -202,45 +250,57 @@ void Fighter::update(const InputFrame& input, const OpponentView& opponent)
 
 void Fighter::bufferDuringHitstop(const InputFrame& input)
 {
-    for (Button button : kAttackPriority)
+    recordInput(input);
+}
+
+void Fighter::onAttackConnected(const HitData& hit, bool blocked)
+{
+    mMoveConnected = true;
+    for (const TimedBox* pBox : getActiveHitboxes())
     {
-        if ((input.pressed & maskOf(button)) != 0)
-        {
-            mBufferedAttack = button;
-            mBufferFrames = ATTACK_BUFFER_FRAMES;
-            return;
-        }
+        mGroupsDone |= 1u << pBox->group;
+    }
+    if (mMove != nullptr && mMove->kind != MoveKind::Super)
+    {
+        addMeter(blocked ? hit.damage / 4 : hit.damage / 2);
     }
 }
 
-void Fighter::onAttackConnected()
+void Fighter::onProjectileConnected(const HitData& hit, bool blocked)
 {
-    mMoveConnected = true;
-    mMoveHitDone = true;
+    addMeter(blocked ? hit.damage / 4 : hit.damage / 2);
 }
 
-void Fighter::receiveHit(const MoveData& move, int attackerFacing, bool blocked)
+void Fighter::receiveHit(const HitData& hit, MoveKind kind, int attackerFacing, bool blocked)
 {
     bool wasAirborne = isAirborne();
     mMove = nullptr;
+    mLaunched = false;
     mGuardPose = false;
-    mPushRemaining = attackerFacing * (blocked ? move.pushbackBlock : move.pushbackHit);
+    mPushRemaining = attackerFacing * (blocked ? hit.pushbackBlock : hit.pushbackHit);
 
     if (blocked)
     {
+        // Specials and supers chip away a little health even when blocked
+        if (kind == MoveKind::Special || kind == MoveKind::Super)
+        {
+            mHealth = std::max(0, mHealth - std::max(1, hit.damage / 6));
+        }
+        addMeter(hit.damage / 3);
         mCrouching = directionY(relativeDirection()) == -1;
         enter(FighterState::Blockstun);
-        mStun = move.blockstun;
+        mStun = hit.blockstun;
         return;
     }
 
     ++mComboHits;
     float scale = mComboHits <= 2 ? 1.0f : std::max(0.3f, 1.0f - 0.1f * (float)(mComboHits - 2));
-    int damage = std::max(1, (int)std::lround(move.damage * scale));
+    int damage = std::max(1, (int)std::lround(hit.damage * scale));
     mHealth = std::max(0, mHealth - damage);
     mComboDamage += damage;
+    addMeter(damage / 5);
 
-    if (wasAirborne || move.knockdown)
+    if (wasAirborne || hit.knockdown)
     {
         mVelX = attackerFacing * mData.knockback;
         mVelY = wasAirborne ? mData.airHitLaunch : mData.knockdownLaunch;
@@ -250,7 +310,110 @@ void Fighter::receiveHit(const MoveData& move, int attackerFacing, bool blocked)
     }
 
     enter(FighterState::Hitstun);
-    mStun = move.hitstun;
+    mStun = hit.hitstun;
+}
+
+bool Fighter::isThrowable() const
+{
+    switch (mState)
+    {
+    case FighterState::Idle:
+    case FighterState::Walk:
+    case FighterState::Crouch:
+    case FighterState::PreJump:
+    case FighterState::Landing:
+    case FighterState::Dash:
+        return true;
+    case FighterState::Attack:
+        return !mAttackInAir && !mLaunched && !isInvulnerable();
+    default:
+        return false;
+    }
+}
+
+void Fighter::startGrabbing()
+{
+    enter(FighterState::Grabbing);
+}
+
+void Fighter::becomeGrabbed()
+{
+    mMove = nullptr;
+    mLaunched = false;
+    mAttackInAir = false;
+    mCrouching = false;
+    mGuardPose = false;
+    mPushRemaining = 0.0f;
+    enter(FighterState::Grabbed);
+}
+
+bool Fighter::takeThrowTech()
+{
+    if (mThrowFrames <= 0)
+    {
+        return false;
+    }
+    mThrowFrames = 0;
+    return true;
+}
+
+void Fighter::breakThrow(int pushDirection)
+{
+    mMove = nullptr;
+    mLaunched = false;
+    mCrouching = false;
+    enter(FighterState::Blockstun);
+    mStun = 12;
+    mPushRemaining = (float)pushDirection * 20.0f;
+}
+
+void Fighter::finishThrow()
+{
+    mMove = mThrowMove;
+    mMoveConnected = true;
+    mGroupsDone = ~0u;
+    enter(FighterState::Attack);
+    mStateFrame = mThrowMove->lastActive() + 1;
+}
+
+FighterRequests Fighter::takeRequests()
+{
+    FighterRequests requests = mRequests;
+    mRequests = FighterRequests{};
+    return requests;
+}
+
+const MovePull* Fighter::getActivePull() const
+{
+    const MoveData* pMove = getCurrentMove();
+    if (pMove == nullptr || pMove->pull.speed <= 0.0f || !pMove->pull.frames.covers(mStateFrame))
+    {
+        return nullptr;
+    }
+    return &pMove->pull;
+}
+
+void Fighter::setMeter(int meter)
+{
+    mMeter = std::clamp(meter, 0, METER_MAX);
+}
+
+std::vector<const TimedBox*> Fighter::getActiveHitboxes() const
+{
+    std::vector<const TimedBox*> boxes;
+    const MoveData* pMove = getCurrentMove();
+    if (pMove == nullptr)
+    {
+        return boxes;
+    }
+    for (const TimedBox& timed : pMove->hitboxes)
+    {
+        if (timed.covers(mStateFrame) && (mGroupsDone & (1u << timed.group)) == 0)
+        {
+            boxes.push_back(&timed);
+        }
+    }
+    return boxes;
 }
 
 bool Fighter::canBlock(Guard guard) const
@@ -286,17 +449,9 @@ bool Fighter::canBlock(Guard guard) const
 std::vector<Rect> Fighter::getHitboxes() const
 {
     std::vector<Rect> boxes;
-    const MoveData* pMove = getCurrentMove();
-    if (pMove == nullptr || mMoveHitDone)
+    for (const TimedBox* pBox : getActiveHitboxes())
     {
-        return boxes;
-    }
-    for (const TimedBox& timed : pMove->hitboxes)
-    {
-        if (timed.covers(mStateFrame))
-        {
-            boxes.push_back(toWorld(timed.box, mX, mY, mFacing));
-        }
+        boxes.push_back(toWorld(pBox->box, mX, mY, mFacing));
     }
     return boxes;
 }
@@ -363,7 +518,7 @@ Stance Fighter::getStance() const
     case FighterState::AirHit:
         return Stance::Airborne;
     case FighterState::Attack:
-        if (mAttackInAir)
+        if (mAttackInAir || (mLaunched && mY > 0.0f))
         {
             return Stance::Airborne;
         }
@@ -382,7 +537,25 @@ Stance Fighter::getStance() const
 
 bool Fighter::isInvulnerable() const
 {
-    return mState == FighterState::AirHit || mState == FighterState::Knockdown || mState == FighterState::GetUp;
+    switch (mState)
+    {
+    case FighterState::AirHit:
+    case FighterState::Knockdown:
+    case FighterState::GetUp:
+    case FighterState::Grabbing:
+    case FighterState::Grabbed:
+        return true;
+    case FighterState::Attack:
+        return mMove != nullptr && mMove->invincible.covers(mStateFrame);
+    default:
+        return false;
+    }
+}
+
+bool Fighter::isLowInvulnerable() const
+{
+    const MoveData* pMove = getCurrentMove();
+    return pMove != nullptr && pMove->lowInvincible.covers(mStateFrame);
 }
 
 bool Fighter::isThreatening() const
@@ -403,6 +576,8 @@ void Fighter::returnToNeutral()
     mMove = nullptr;
     mCrouching = false;
     mAttackInAir = false;
+    mLaunched = false;
+    mLandingFrames = mData.landing;
     mStun = 0;
     mPushRemaining = 0.0f;
     mVelX = 0.0f;
@@ -436,7 +611,15 @@ void Fighter::readInput(const InputFrame& input)
     {
         --mBufferFrames;
     }
-    storeAttackPress(input.pressed);
+    if (mCommandFrames > 0)
+    {
+        --mCommandFrames;
+    }
+    if (mThrowFrames > 0)
+    {
+        --mThrowFrames;
+    }
+    recordInput(input);
 
     if (mDashRequestFrames > 0)
     {
@@ -447,10 +630,11 @@ void Fighter::readInput(const InputFrame& input)
         mDashRequest = 0;
     }
 
+    // The second tap of a dash must come back from neutral, so motions like 236236 never dash
     int relative = relativeDirection();
     if (relative == 6 && mPrevRelative != 6)
     {
-        if (mTick - mLastForwardTap <= DASH_WINDOW_FRAMES)
+        if (mPrevRelative == 5 && mTick - mLastForwardTap <= DASH_WINDOW_FRAMES)
         {
             mDashRequest = 1;
             mDashRequestFrames = 3;
@@ -459,13 +643,101 @@ void Fighter::readInput(const InputFrame& input)
     }
     if (relative == 4 && mPrevRelative != 4)
     {
-        if (mTick - mLastBackTap <= DASH_WINDOW_FRAMES)
+        if (mPrevRelative == 5 && mTick - mLastBackTap <= DASH_WINDOW_FRAMES)
         {
             mDashRequest = -1;
             mDashRequestFrames = 3;
         }
         mLastBackTap = mTick;
     }
+}
+
+void Fighter::recordInput(const InputFrame& input)
+{
+    InputFrame relative = input;
+    relative.direction = mFacing > 0 ? input.direction : mirrorDirection(input.direction);
+    mHistory.push(relative);
+    storeAttackPress(input.pressed);
+
+    ButtonMask attacks = input.pressed & kAttackMask;
+    if (attacks != 0)
+    {
+        mEarlyButtons = findCommands(attacks, InputBuffer::CAPACITY) ? 0 : attacks;
+        mEarlyAgo = 0;
+    }
+    else if (mEarlyButtons != 0)
+    {
+        // A motion finished just after its button still counts, so pressing a little early isn't punished
+        ++mEarlyAgo;
+        if (mEarlyAgo > EARLY_PRESS_FRAMES || findCommands(mEarlyButtons, mEarlyAgo))
+        {
+            mEarlyButtons = 0;
+        }
+    }
+
+    // Throw is its own button, or LS and LF pressed together
+    auto pressedRecently = [this](Button button) {
+        for (int ago = 0; ago <= THROW_PRESS_FRAMES; ++ago)
+        {
+            if (mHistory.get(ago).wasPressed(button))
+            {
+                return true;
+            }
+        }
+        return false;
+    };
+    bool pair = (input.wasPressed(Button::LS) && pressedRecently(Button::LF)) || (input.wasPressed(Button::LF) && pressedRecently(Button::LS));
+    if (input.wasPressed(Button::Throw) || pair)
+    {
+        mThrowFrames = ATTACK_BUFFER_FRAMES;
+        mBackThrow = directionX(relative.direction) == -1;
+    }
+}
+
+bool Fighter::findCommands(ButtonMask buttons, int latestAgo)
+{
+    struct Match
+    {
+        const MoveData* pMove;
+        int ago;
+    };
+    std::vector<Match> matches;
+    for (const MoveData* pMove : mCommands)
+    {
+        if ((pMove->command.buttons & buttons) == 0)
+        {
+            continue;
+        }
+        int ago = findMotion(mHistory, pMove->command);
+        if (ago >= 0 && ago <= latestAgo)
+        {
+            matches.push_back({ pMove, ago });
+        }
+    }
+    if (matches.empty())
+    {
+        return false;
+    }
+
+    // The super first, then the motion finished most recently, then the longer motion
+    std::stable_sort(matches.begin(), matches.end(), [](const Match& a, const Match& b) {
+        if (commandRank(a.pMove) != commandRank(b.pMove))
+        {
+            return commandRank(a.pMove) < commandRank(b.pMove);
+        }
+        if (a.ago != b.ago)
+        {
+            return a.ago < b.ago;
+        }
+        return a.pMove->command.motion.size() > b.pMove->command.motion.size();
+    });
+    mPendingCommands.clear();
+    for (const Match& match : matches)
+    {
+        mPendingCommands.push_back(match.pMove);
+    }
+    mCommandFrames = ATTACK_BUFFER_FRAMES;
+    return true;
 }
 
 void Fighter::storeAttackPress(ButtonMask pressed)
@@ -492,6 +764,42 @@ bool Fighter::takeBufferedAttack(Button& button)
     return true;
 }
 
+const MoveData* Fighter::takeCommand(CancelLevel level)
+{
+    if (mCommandFrames <= 0)
+    {
+        return nullptr;
+    }
+    for (const MoveData* pMove : mPendingCommands)
+    {
+        if (level == CancelLevel::FromSpecial && pMove->kind != MoveKind::Super)
+        {
+            continue;
+        }
+        if (pMove->meterCost > mMeter || (pMove->projectile.spawnFrame > 0 && mProjectileActive))
+        {
+            continue;
+        }
+        mCommandFrames = 0;
+        mPendingCommands.clear();
+        mBufferFrames = 0;
+        mThrowFrames = 0;
+        return pMove;
+    }
+    return nullptr;
+}
+
+bool Fighter::takeThrow()
+{
+    if (mThrowFrames <= 0 || mThrowMove == nullptr)
+    {
+        return false;
+    }
+    mThrowFrames = 0;
+    mBufferFrames = 0;
+    return true;
+}
+
 void Fighter::actOnGround(const OpponentView& opponent)
 {
     mActionableThisStep = true;
@@ -500,6 +808,16 @@ void Fighter::actOnGround(const OpponentView& opponent)
     int dx = directionX(relative);
     int dy = directionY(relative);
 
+    if (const MoveData* pCommand = takeCommand(CancelLevel::Neutral))
+    {
+        startMove(pCommand, Stance::Standing);
+        return;
+    }
+    if (takeThrow())
+    {
+        startThrow();
+        return;
+    }
     Button button = Button::LS;
     if (takeBufferedAttack(button))
     {
@@ -561,17 +879,62 @@ void Fighter::actOnGround(const OpponentView& opponent)
 
 void Fighter::startNormal(Stance stance, Button button)
 {
-    const MoveData* pMove = mNormals[(int)stance][(int)button];
+    startMove(mNormals[(int)stance][(int)button], stance);
+}
+
+void Fighter::startMove(const MoveData* pMove, Stance stance)
+{
     if (pMove == nullptr)
     {
         return;
     }
     mMove = pMove;
     mMoveConnected = false;
-    mMoveHitDone = false;
+    mGroupsDone = 0;
+    mLaunched = false;
     mAttackInAir = stance == Stance::Airborne;
     mCrouching = stance == Stance::Crouching;
+    if (pMove->meterCost > 0)
+    {
+        addMeter(-pMove->meterCost);
+    }
+    else if (pMove->kind == MoveKind::Special)
+    {
+        addMeter(20);
+    }
     enter(FighterState::Attack);
+    applyMoveFrame();
+}
+
+void Fighter::startThrow()
+{
+    startMove(mThrowMove, Stance::Standing);
+}
+
+void Fighter::applyMoveFrame()
+{
+    const MoveData& move = *mMove;
+    for (const MoveMotion& step : move.motion)
+    {
+        if (step.frames.covers(mStateFrame) && !(move.stopOnContact && mMoveConnected))
+        {
+            mX += (float)mFacing * step.speed;
+        }
+    }
+    if (move.launch.frame > 0 && mStateFrame == move.launch.frame)
+    {
+        mLaunched = true;
+        mVelX = (float)mFacing * move.launch.forward;
+        mVelY = move.launch.up;
+    }
+    if (move.projectile.spawnFrame == mStateFrame)
+    {
+        mRequests.pProjectile = mMove;
+    }
+    if (move.superFreeze > 0 && mStateFrame == 1)
+    {
+        mRequests.superFreeze = move.superFreeze;
+    }
 }
 
 void Fighter::updateAttack(const OpponentView& opponent)
@@ -580,7 +943,52 @@ void Fighter::updateAttack(const OpponentView& opponent)
     {
         mMove = nullptr;
         mAttackInAir = false;
+        mLandingFrames = mData.landing;
         enter(FighterState::Landing);
+        return;
+    }
+    if (mLaunched && stepAirborne())
+    {
+        mLandingFrames = std::max(1, mMove->landingRecovery);
+        mMove = nullptr;
+        mLaunched = false;
+        enter(FighterState::Landing);
+        return;
+    }
+    applyMoveFrame();
+
+    if (mMoveConnected && !mAttackInAir && !mLaunched)
+    {
+        const MoveData* pCommand = nullptr;
+        if (mMove->kind == MoveKind::Normal && mMove->specialCancel)
+        {
+            pCommand = takeCommand(CancelLevel::FromNormal);
+        }
+        else if (mMove->kind == MoveKind::Special && mMove->superCancel)
+        {
+            pCommand = takeCommand(CancelLevel::FromSpecial);
+        }
+        if (pCommand != nullptr)
+        {
+            startMove(pCommand, Stance::Standing);
+            return;
+        }
+    }
+
+    // A special finished just after its button replaces the normal that button started, if it hasn't hit yet
+    if (mMove->kind == MoveKind::Normal && !mMoveConnected && !mAttackInAir && mStateFrame <= EARLY_PRESS_FRAMES + 1)
+    {
+        if (const MoveData* pCommand = takeCommand(CancelLevel::Neutral))
+        {
+            startMove(pCommand, Stance::Standing);
+            return;
+        }
+    }
+
+    // A throw pressed a frame or two after a light attack started replaces it
+    if (isLightNormal(mMove) && !mAttackInAir && mStateFrame <= THROW_PRESS_FRAMES + 1 && takeThrow())
+    {
+        startThrow();
         return;
     }
 
@@ -600,6 +1008,10 @@ void Fighter::updateAttack(const OpponentView& opponent)
             mMove = nullptr;
             mAttackInAir = false;
             enter(FighterState::Air);
+        }
+        else if (mLaunched)
+        {
+            // Still falling: the move ends when it lands
         }
         else
         {

@@ -12,7 +12,9 @@ add_library(game_core STATIC
     src/input/InputBuffer.cpp
     src/input/InputHistory.cpp
     src/input/InputTypes.cpp
+    src/input/MotionParser.cpp
     src/input/PlayerInput.cpp
+    src/ui/Menu.cpp
 )
 target_include_directories(game_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(game_core PUBLIC engine)
@@ -21,11 +23,13 @@ template_set_warnings(game_core)
 add_executable(app
     src/main.cpp
     src/Game.cpp
+    src/scenes/ControllerTestScene.cpp
     src/scenes/MenuScenes.cpp
     src/scenes/TrainingScene.cpp
     src/ui/FighterView.cpp
     src/ui/InputDisplay.cpp
     src/ui/LakeBackdrop.cpp
+    src/ui/MenuView.cpp
     src/ui/PixelCanvas.cpp
 )
 target_link_libraries(app PRIVATE engine game_core)

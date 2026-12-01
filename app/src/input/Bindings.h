@@ -35,6 +35,33 @@ struct Bindings
 int keyFromName(const std::string& name);
 int padButtonFromName(const std::string& name);
 
+// Which device's labels to show: Keyboard when no controller is in use
+enum class PadStyle
+{
+    Keyboard,
+    Xbox,
+    PlayStation,
+    Nintendo
+};
+
+// Guessed from the name a controller reports, such as "PS5 Controller"; anything unrecognised gets Xbox labels
+PadStyle padStyleFromName(const std::string& name);
+
+// From the controller's USB vendor ID, which is more reliable than its name; falls back to the name's guess for
+// vendors it doesn't know
+PadStyle padStyleFromVendor(int vendor, const std::string& name);
+
+// PlayStation face buttons are labelled with these codes, which the menus draw as the button's symbol
+constexpr char PS_CROSS = '\x01';
+constexpr char PS_CIRCLE = '\x02';
+constexpr char PS_SQUARE = '\x03';
+constexpr char PS_TRIANGLE = '\x04';
+
+// Short labels for showing bindings on screen: "U", "Space" for keys; for buttons, the name printed on that
+// position of the given controller, such as "X" on Xbox, Y on a Switch, or the square on PlayStation
+std::string keyLabel(int key);
+std::string padButtonLabel(int button, PadStyle style = PadStyle::Xbox);
+
 // "A, Left" becomes { KEY_A, KEY_LEFT }, skipping names that aren't recognised
 std::vector<int> parseKeyList(const std::string& text);
 std::vector<int> parsePadButtonList(const std::string& text);

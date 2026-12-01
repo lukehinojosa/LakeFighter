@@ -42,6 +42,61 @@ namespace
         throw std::runtime_error(where + ": guard must be mid, low or high");
     }
 
+    FrameRange readRange(const YAML::Node& node, const std::string& where)
+    {
+        FrameRange range;
+        if (!node)
+        {
+            return range;
+        }
+        if (!node.IsSequence() || node.size() != 2)
+        {
+            throw std::runtime_error(where + ": frames are written [first, last]");
+        }
+        range.first = node[0].as<int>();
+        range.last = node[1].as<int>();
+        return range;
+    }
+
+    MoveKind readKind(const YAML::Node& node, const std::string& where)
+    {
+        std::string text = node ? node.as<std::string>() : "normal";
+        if (text == "normal")
+        {
+            return MoveKind::Normal;
+        }
+        if (text == "special")
+        {
+            return MoveKind::Special;
+        }
+        if (text == "super")
+        {
+            return MoveKind::Super;
+        }
+        if (text == "throw")
+        {
+            return MoveKind::Throw;
+        }
+        throw std::runtime_error(where + ": kind must be normal, special, super or throw");
+    }
+
+    // A hitbox entry can change any part of the move's hit, for moves whose hits differ
+    HitData readHit(const YAML::Node& node, HitData hit, const std::string& where)
+    {
+        readValue(node, "damage", hit.damage);
+        readValue(node, "hitstun", hit.hitstun);
+        readValue(node, "blockstun", hit.blockstun);
+        readValue(node, "hitstop", hit.hitstop);
+        readValue(node, "pushback_hit", hit.pushbackHit);
+        readValue(node, "pushback_block", hit.pushbackBlock);
+        readValue(node, "knockdown", hit.knockdown);
+        if (node["guard"])
+        {
+            hit.guard = readGuard(node["guard"], where);
+        }
+        return hit;
+    }
+
     std::vector<TimedBox> readTimedBoxes(const YAML::Node& node, const MoveData& move, const std::string& where)
     {
         std::vector<TimedBox> boxes;
@@ -64,6 +119,12 @@ namespace
                 timed.first = frames[0].as<int>();
                 timed.last = frames[1].as<int>();
             }
+            readValue(entry, "group", timed.group);
+            if (timed.group < 0 || timed.group > 31)
+            {
+                throw std::runtime_error(where + ": group must be 0 to 31");
+            }
+            timed.hit = readHit(entry, move.baseHit(), where);
             boxes.push_back(timed);
         }
         return boxes;
@@ -86,8 +147,71 @@ namespace
         readValue(node, "knockdown", move.knockdown);
         readValue(node, "chain", move.chain);
         readValue(node, "special_cancel", move.specialCancel);
+        readValue(node, "super_cancel", move.superCancel);
         move.guard = readGuard(node["guard"], where);
         move.foot = !name.empty() && name.back() == 'f';
+
+        move.kind = readKind(node["kind"], where);
+        readValue(node, "input", move.input);
+        if (!move.input.empty())
+        {
+            std::string error = parseCommand(move.input, move.command);
+            if (!error.empty())
+            {
+                throw std::runtime_error(where + ": " + error);
+            }
+        }
+        if ((move.kind == MoveKind::Special || move.kind == MoveKind::Super) && !move.hasCommand())
+        {
+            throw std::runtime_error(where + ": specials and supers need an input, such as input: 236S");
+        }
+        readValue(node, "meter_cost", move.meterCost);
+        readValue(node, "super_freeze", move.superFreeze);
+        move.invincible = readRange(node["invincible"], where);
+        move.lowInvincible = readRange(node["low_invincible"], where);
+        readValue(node, "stop_on_contact", move.stopOnContact);
+        readValue(node, "landing_recovery", move.landingRecovery);
+        if (const YAML::Node motion = node["motion"])
+        {
+            for (const YAML::Node& entry : motion)
+            {
+                MoveMotion step;
+                step.frames = readRange(entry["frames"], where);
+                readValue(entry, "speed", step.speed);
+                move.motion.push_back(step);
+            }
+        }
+        if (const YAML::Node launch = node["launch"])
+        {
+            readValue(launch, "frame", move.launch.frame);
+            readValue(launch, "up", move.launch.up);
+            readValue(launch, "forward", move.launch.forward);
+        }
+        if (const YAML::Node projectile = node["projectile"])
+        {
+            readValue(projectile, "spawn_frame", move.projectile.spawnFrame);
+            readValue(projectile, "speed", move.projectile.speed);
+            readValue(projectile, "lifetime", move.projectile.lifetime);
+            if (const YAML::Node origin = projectile["origin"])
+            {
+                move.projectile.originX = origin[0].as<float>();
+                move.projectile.originY = origin[1].as<float>();
+            }
+            if (projectile["box"])
+            {
+                move.projectile.box = readBox(projectile["box"], where);
+            }
+            if (move.projectile.spawnFrame < 1)
+            {
+                throw std::runtime_error(where + ": a projectile needs spawn_frame of 1 or more");
+            }
+        }
+        if (const YAML::Node pull = node["pull"])
+        {
+            move.pull.frames = readRange(pull["frames"], where);
+            readValue(pull, "range", move.pull.range);
+            readValue(pull, "speed", move.pull.speed);
+        }
 
         if (move.startup < 0 || move.active < 1 || move.recovery < 0)
         {
@@ -101,7 +225,9 @@ namespace
             // Without explicit hurtboxes the attacking limb stays hittable into the first half of recovery
             for (const TimedBox& hit : move.hitboxes)
             {
-                move.hurtboxes.push_back(TimedBox{ hit.first, move.lastActive() + move.recovery / 2, hit.box });
+                TimedBox hurt = hit;
+                hurt.last = move.lastActive() + move.recovery / 2;
+                move.hurtboxes.push_back(hurt);
             }
         }
         return move;
@@ -134,6 +260,7 @@ namespace
         readValue(character, "knockdown_launch", data.knockdownLaunch);
         readValue(character, "knockback", data.knockback);
         readValue(character, "pushbox_width", data.pushboxWidth);
+        readValue(character, "throw_tech_window", data.throwTechWindow);
         if (character["hurtbox_standing"])
         {
             data.hurtStanding = readBox(character["hurtbox_standing"], "hurtbox_standing");
@@ -170,6 +297,20 @@ namespace
             return e.what();
         }
     }
+}
+
+HitData MoveData::baseHit() const
+{
+    HitData hit;
+    hit.damage = damage;
+    hit.hitstun = hitstun;
+    hit.blockstun = blockstun;
+    hit.hitstop = hitstop;
+    hit.pushbackHit = pushbackHit;
+    hit.pushbackBlock = pushbackBlock;
+    hit.guard = guard;
+    hit.knockdown = knockdown;
+    return hit;
 }
 
 const MoveData* CharacterData::findMove(const std::string& moveName) const

@@ -3,6 +3,16 @@
 #include <algorithm>
 #include <cmath>
 
+namespace
+{
+    const float kProjectileThreatRange = 160.0f; // How close a projectile gets before holding back guards against it
+}
+
+Rect Arena::Projectile::bounds() const
+{
+    return toWorld(pMove->projectile.box, x, y, facing);
+}
+
 // Separate from the defaulted form because GCC can't use Settings' defaults inside Arena's own declaration
 Arena::Arena(const CharacterData& first, const CharacterData& second) : Arena(first, second, Settings{})
 {
@@ -20,6 +30,9 @@ void Arena::reset()
     mFighters[0].reset(center - mSettings.startGap / 2, 1);
     mFighters[1].reset(center + mSettings.startGap / 2, -1);
     mHitstop = 0;
+    mFreeze = 0;
+    mProjectiles.clear();
+    mGrab = Grab{};
     mAdvantage = Advantage{};
     mTracking = false;
 }
@@ -27,9 +40,16 @@ void Arena::reset()
 void Arena::tick(const InputFrame& firstInput, const InputFrame& secondInput)
 {
     const InputFrame* inputs[2] = { &firstInput, &secondInput };
-    if (mHitstop > 0)
+    if (mFreeze > 0 || mHitstop > 0)
     {
-        --mHitstop;
+        if (mFreeze > 0)
+        {
+            --mFreeze;
+        }
+        else
+        {
+            --mHitstop;
+        }
         for (int i = 0; i < 2; ++i)
         {
             mFighters[i].bufferDuringHitstop(*inputs[i]);
@@ -41,19 +61,46 @@ void Arena::tick(const InputFrame& firstInput, const InputFrame& secondInput)
     OpponentView views[2];
     for (int i = 0; i < 2; ++i)
     {
-        const Fighter& other = mFighters[1 - i];
-        views[i] = OpponentView{ other.getX(), other.isThreatening() };
+        views[i] = OpponentView{ mFighters[1 - i].getX(), isThreatened(i) };
     }
     for (int i = 0; i < 2; ++i)
     {
         mFighters[i].update(*inputs[i], views[i]);
     }
 
+    applyPulls();
     clampToStage();
     separatePushboxes();
     limitSeparation(before);
+    updateGrab();
+    handleRequests();
+    moveProjectiles();
     trackAdvantage();
     resolveHits();
+
+    for (int i = 0; i < 2; ++i)
+    {
+        bool active = std::any_of(mProjectiles.begin(), mProjectiles.end(), [i](const Projectile& p) { return p.owner == i; });
+        mFighters[i].setProjectileActive(active);
+    }
+}
+
+bool Arena::isThreatened(int defender) const
+{
+    const Fighter& target = mFighters[defender];
+    if (mFighters[1 - defender].isThreatening())
+    {
+        return true;
+    }
+    for (const Projectile& projectile : mProjectiles)
+    {
+        float ahead = (target.getX() - projectile.x) * (float)projectile.facing;
+        if (projectile.owner != defender && ahead > 0.0f && ahead < kProjectileThreatRange)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 void Arena::clampToStage()
@@ -131,6 +178,130 @@ void Arena::limitSeparation(const std::array<float, 2>& before)
     }
 }
 
+void Arena::applyPulls()
+{
+    for (int i = 0; i < 2; ++i)
+    {
+        const MovePull* pPull = mFighters[i].getActivePull();
+        Fighter& other = mFighters[1 - i];
+        if (pPull == nullptr)
+        {
+            continue;
+        }
+        float offset = other.getX() - mFighters[i].getX();
+        if (std::fabs(offset) <= pPull->range)
+        {
+            float step = std::min(pPull->speed, std::fabs(offset));
+            other.setX(other.getX() - (offset > 0.0f ? step : -step));
+        }
+    }
+}
+
+void Arena::handleRequests()
+{
+    for (int i = 0; i < 2; ++i)
+    {
+        Fighter& fighter = mFighters[i];
+        FighterRequests requests = fighter.takeRequests();
+        if (requests.pProjectile != nullptr)
+        {
+            const ProjectileData& data = requests.pProjectile->projectile;
+            Projectile projectile;
+            projectile.owner = i;
+            projectile.facing = fighter.getFacing();
+            projectile.x = fighter.getX() + (float)projectile.facing * data.originX;
+            projectile.y = fighter.getY() + data.originY;
+            projectile.pMove = requests.pProjectile;
+            projectile.hit = requests.pProjectile->baseHit();
+            mProjectiles.push_back(projectile);
+        }
+        if (requests.superFreeze > 0)
+        {
+            mFreeze = std::max(mFreeze, requests.superFreeze);
+            mFreezeOwner = i;
+        }
+    }
+}
+
+void Arena::moveProjectiles()
+{
+    for (Projectile& projectile : mProjectiles)
+    {
+        projectile.x += (float)projectile.facing * projectile.pMove->projectile.speed;
+        ++projectile.age;
+    }
+
+    // Projectiles from opposite sides cancel each other out
+    std::vector<bool> gone(mProjectiles.size(), false);
+    for (size_t a = 0; a < mProjectiles.size(); ++a)
+    {
+        for (size_t b = a + 1; b < mProjectiles.size(); ++b)
+        {
+            if (mProjectiles[a].owner != mProjectiles[b].owner && overlaps(mProjectiles[a].bounds(), mProjectiles[b].bounds()))
+            {
+                gone[a] = true;
+                gone[b] = true;
+            }
+        }
+    }
+    std::vector<Projectile> kept;
+    for (size_t i = 0; i < mProjectiles.size(); ++i)
+    {
+        const Projectile& projectile = mProjectiles[i];
+        bool onStage = projectile.x > -40.0f && projectile.x < mSettings.stageWidth + 40.0f;
+        if (!gone[i] && onStage && projectile.age <= projectile.pMove->projectile.lifetime)
+        {
+            kept.push_back(projectile);
+        }
+    }
+    mProjectiles = std::move(kept);
+}
+
+void Arena::updateGrab()
+{
+    if (!mGrab.active)
+    {
+        return;
+    }
+    ++mGrab.frames;
+    Fighter& attacker = mFighters[mGrab.attacker];
+    Fighter& defender = mFighters[1 - mGrab.attacker];
+    if (defender.takeThrowTech())
+    {
+        breakThrow();
+        return;
+    }
+    if (mGrab.frames < defender.getData().throwTechWindow)
+    {
+        return;
+    }
+
+    // A back throw lands the opponent behind the thrower, flying the other way
+    int direction = attacker.getFacing();
+    if (attacker.isBackThrow())
+    {
+        defender.setX(attacker.getX() - (float)direction * attacker.getData().pushboxWidth);
+        direction = -direction;
+    }
+    defender.receiveHit(mGrab.hit, MoveKind::Throw, direction, false);
+    attacker.finishThrow();
+    mHitstop = mGrab.hit.hitstop;
+    startTracking(mGrab.attacker, false);
+    mGrab.active = false;
+}
+
+void Arena::breakThrow()
+{
+    Fighter& a = mFighters[0];
+    Fighter& b = mFighters[1];
+    int aSide = a.getX() <= b.getX() ? -1 : 1;
+    a.breakThrow(aSide);
+    b.breakThrow(-aSide);
+    mGrab.active = false;
+    mTracking = false;
+    ++mThrowTechs;
+}
+
 Arena::HitEvent Arena::findHit(int attacker) const
 {
     const Fighter& striker = mFighters[attacker];
@@ -141,14 +312,38 @@ Arena::HitEvent Arena::findHit(int attacker) const
         return {};
     }
 
-    std::vector<Rect> hurtboxes = target.getHurtboxes();
-    for (const Rect& hit : striker.getHitboxes())
+    std::vector<const TimedBox*> boxes = striker.getActiveHitboxes();
+    if (pMove->kind == MoveKind::Throw)
     {
+        // Throws reach for the body itself, so they ignore hurtboxes but not throw invincibility
+        if (!target.isThrowable())
+        {
+            return {};
+        }
+        Rect body = target.getPushbox();
+        for (const TimedBox* pBox : boxes)
+        {
+            if (overlaps(toWorld(pBox->box, striker.getX(), striker.getY(), striker.getFacing()), body))
+            {
+                return HitEvent{ &pBox->hit, MoveKind::Throw, false, true };
+            }
+        }
+        return {};
+    }
+
+    std::vector<Rect> hurtboxes = target.getHurtboxes();
+    for (const TimedBox* pBox : boxes)
+    {
+        if (pBox->hit.guard == Guard::Low && target.isLowInvulnerable())
+        {
+            continue;
+        }
+        Rect hit = toWorld(pBox->box, striker.getX(), striker.getY(), striker.getFacing());
         for (const Rect& hurt : hurtboxes)
         {
             if (overlaps(hit, hurt))
             {
-                return HitEvent{ pMove, target.canBlock(pMove->guard) };
+                return HitEvent{ &pBox->hit, pMove->kind, target.canBlock(pBox->hit.guard), false };
             }
         }
     }
@@ -157,28 +352,93 @@ Arena::HitEvent Arena::findHit(int attacker) const
 
 void Arena::resolveHits()
 {
-    // Both checks happen before either is applied, so two attacks landing on the same step trade
+    // Everything is checked before anything is applied, so two attacks landing on the same step trade
     HitEvent hits[2] = { findHit(0), findHit(1) };
+    if (hits[0].isThrow && hits[1].isThrow)
+    {
+        breakThrow();
+        return;
+    }
+    for (int i = 0; i < 2; ++i)
+    {
+        if (hits[i].isThrow && hits[1 - i].pHit != nullptr)
+        {
+            hits[i] = HitEvent{}; // A strike beats a throw on the same step
+        }
+    }
+
+    std::vector<std::pair<size_t, bool>> projectileHits;
+    for (size_t index = 0; index < mProjectiles.size(); ++index)
+    {
+        const Projectile& projectile = mProjectiles[index];
+        const Fighter& target = mFighters[1 - projectile.owner];
+        Rect bounds = projectile.bounds();
+        for (const Rect& hurt : target.getHurtboxes())
+        {
+            if (overlaps(bounds, hurt))
+            {
+                projectileHits.push_back({ index, target.canBlock(projectile.hit.guard) });
+                break;
+            }
+        }
+    }
+
     int hitstop = 0;
     for (int attacker = 0; attacker < 2; ++attacker)
     {
         const HitEvent& hit = hits[attacker];
-        if (hit.pMove == nullptr)
+        if (hit.pHit == nullptr)
         {
             continue;
         }
-        mFighters[attacker].onAttackConnected();
-        mFighters[1 - attacker].receiveHit(*hit.pMove, mFighters[attacker].getFacing(), hit.blocked);
-        hitstop = std::max(hitstop, hit.pMove->hitstop);
-
-        mTracking = true;
-        mTrackAttacker = attacker;
-        mTrackBlocked = hit.blocked;
-        mTrackFrames = 0;
-        mAttackerReady = -1;
-        mDefenderReady = -1;
+        if (hit.isThrow)
+        {
+            mGrab = Grab{ true, attacker, 0, *hit.pHit };
+            mFighters[attacker].startGrabbing();
+            mFighters[1 - attacker].becomeGrabbed();
+            continue;
+        }
+        mFighters[attacker].onAttackConnected(*hit.pHit, hit.blocked);
+        mFighters[1 - attacker].receiveHit(*hit.pHit, hit.kind, mFighters[attacker].getFacing(), hit.blocked);
+        hitstop = std::max(hitstop, hit.pHit->hitstop);
+        startTracking(attacker, hit.blocked);
     }
-    mHitstop = hitstop;
+
+    std::vector<bool> spent(mProjectiles.size(), false);
+    for (const auto& entry : projectileHits)
+    {
+        const Projectile& projectile = mProjectiles[entry.first];
+        Fighter& target = mFighters[1 - projectile.owner];
+        if (target.getState() == FighterState::Grabbed)
+        {
+            continue;
+        }
+        mFighters[projectile.owner].onProjectileConnected(projectile.hit, entry.second);
+        target.receiveHit(projectile.hit, MoveKind::Special, projectile.facing, entry.second);
+        hitstop = std::max(hitstop, projectile.hit.hitstop);
+        startTracking(projectile.owner, entry.second);
+        spent[entry.first] = true;
+    }
+    std::vector<Projectile> kept;
+    for (size_t i = 0; i < mProjectiles.size(); ++i)
+    {
+        if (!spent[i])
+        {
+            kept.push_back(mProjectiles[i]);
+        }
+    }
+    mProjectiles = std::move(kept);
+    mHitstop = std::max(mHitstop, hitstop);
+}
+
+void Arena::startTracking(int attacker, bool blocked)
+{
+    mTracking = true;
+    mTrackAttacker = attacker;
+    mTrackBlocked = blocked;
+    mTrackFrames = 0;
+    mAttackerReady = -1;
+    mDefenderReady = -1;
 }
 
 void Arena::trackAdvantage()

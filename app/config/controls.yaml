@@ -6,6 +6,11 @@
 #   LeftCtrl, RightCtrl, LeftAlt, RightAlt, Semicolon, Comma, Period, Slash, Apostrophe, LeftBracket, RightBracket
 # Controller names (by position, Xbox or PlayStation labels): A/Cross, B/Circle, X/Square, Y/Triangle, LB/L1, RB/R1,
 #   LT/L2, RT/R2, Back/Select, Start, L3, R3, DpadUp, DpadDown, DpadLeft, DpadRight
+#   Names mean positions, so on a Switch Pro Controller "A" is the bottom button (labelled B on the controller).
+#   The menus and command list show each controller's own labels.
+#
+# Xbox, PlayStation 4 and 5, and Switch Pro controllers work out of the box. For other controllers, put SDL's
+# gamecontrollerdb.txt (from the SDL_GameControllerDB project) next to this file and it is loaded at startup.
 
 keyboard:
   left: "A, Left"

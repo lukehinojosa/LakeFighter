@@ -147,3 +147,36 @@ TEST_CASE("Default bindings cover every button on both keyboard and controller")
         CHECK_FALSE(bindings.directionKeys[dir].empty());
     }
 }
+
+TEST_CASE("Controller names pick the matching button labels")
+{
+    CHECK(padStyleFromName("Xbox Controller") == PadStyle::Xbox);
+    CHECK(padStyleFromName("Wireless Xbox Controller") == PadStyle::Xbox);
+    CHECK(padStyleFromName("PS4 Controller") == PadStyle::PlayStation);
+    CHECK(padStyleFromName("PS5 Controller") == PadStyle::PlayStation);
+    CHECK(padStyleFromName("Sony DualSense") == PadStyle::PlayStation);
+    CHECK(padStyleFromName("Nintendo Switch Pro Controller") == PadStyle::Nintendo);
+    CHECK(padStyleFromName("Some Generic USB Pad") == PadStyle::Xbox);
+    CHECK(padStyleFromName("Wireless Controller") == PadStyle::PlayStation); // What a DualShock 4 calls itself
+    CHECK(padStyleFromName("Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)") == PadStyle::PlayStation);
+}
+
+TEST_CASE("A known USB vendor decides the labels whatever the name says")
+{
+    CHECK(padStyleFromVendor(0x054C, "Wireless Controller") == PadStyle::PlayStation);
+    CHECK(padStyleFromVendor(0x054C, "Some Emulated Pad") == PadStyle::PlayStation);
+    CHECK(padStyleFromVendor(0x057E, "Pro Controller") == PadStyle::Nintendo);
+    CHECK(padStyleFromVendor(0x045E, "Controller") == PadStyle::Xbox);
+    CHECK(padStyleFromVendor(0, "PS5 Controller") == PadStyle::PlayStation); // Unknown vendor: the name decides
+}
+
+TEST_CASE("The same button position is named for each maker")
+{
+    CHECK(padButtonLabel(GAMEPAD_BUTTON_RIGHT_FACE_DOWN, PadStyle::Xbox) == "A");
+    CHECK(padButtonLabel(GAMEPAD_BUTTON_RIGHT_FACE_DOWN, PadStyle::Nintendo) == "B");
+    CHECK(padButtonLabel(GAMEPAD_BUTTON_RIGHT_FACE_DOWN, PadStyle::PlayStation) == std::string(1, PS_CROSS));
+    CHECK(padButtonLabel(GAMEPAD_BUTTON_RIGHT_FACE_LEFT, PadStyle::Nintendo) == "Y");
+    CHECK(padButtonLabel(GAMEPAD_BUTTON_RIGHT_TRIGGER_1, PadStyle::PlayStation) == "R1");
+    CHECK(padButtonLabel(GAMEPAD_BUTTON_RIGHT_TRIGGER_2, PadStyle::Nintendo) == "ZR");
+    CHECK(padButtonLabel(GAMEPAD_BUTTON_MIDDLE_RIGHT, PadStyle::PlayStation) == "Options");
+}

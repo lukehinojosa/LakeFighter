@@ -2,6 +2,7 @@
 
 #include <raylib.h>
 
+#include "../combat/Arena.h"
 #include "../combat/Box.h"
 #include "../fighters/Fighter.h"
 
@@ -33,3 +34,9 @@ void drawFighter(const Fighter& fighter, const StageView& view, const FighterLoo
 
 // Hurtboxes in blue, hitboxes in red, the pushbox in grey
 void drawFighterBoxes(const Fighter& fighter, const StageView& view);
+
+// A drifting cloud of glochidia larvae; tick animates the swirl
+void drawProjectile(const Arena::Projectile& projectile, const StageView& view, int tick);
+
+// The mantle lure flashing in front of a fighter while their super freezes the action
+void drawLureFlash(const Fighter& fighter, const StageView& view, int frame);
