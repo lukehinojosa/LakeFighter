@@ -1,0 +1,24 @@
+# Stage 2, The Cobbles: longer rocky stretches and up to three enemies at once. The field guide is in stage1.yaml.
+
+stage:
+  name: "The Cobbles"
+  start: 1536
+  heal: 0.5
+  spawn_delay: 80
+  reattach_frames: 540
+  reattach_health: 0.5
+  ai:
+    reaction: 20
+    block_chance: 0.25
+    anti_air_chance: 0.2
+    aggression: 0.4
+    decision_frames: 24
+
+screens:
+  - enemies: [striker, striker, striker, striker]
+    max_on_screen: 2
+  - enemies: [striker, striker, striker, striker, striker]
+    max_on_screen: 3
+  - enemies: [striker, striker, striker, striker, striker]
+    max_on_screen: 3
+    attackers: 2

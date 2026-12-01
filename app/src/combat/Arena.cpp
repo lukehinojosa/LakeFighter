@@ -90,6 +90,11 @@ void Arena::reset()
     {
         getFighter(1).reset(center + mSettings.startGap / 2, -1);
     }
+    clearEffects();
+}
+
+void Arena::clearEffects()
+{
     mHitstop = 0;
     mFreeze = 0;
     mProjectiles.clear();

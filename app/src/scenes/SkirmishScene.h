@@ -7,6 +7,7 @@
 
 #include "../input/PlayerInput.h"
 #include "../stage/Encounter.h"
+#include "../ui/EncounterView.h"
 #include "../ui/Menu.h"
 #include "../ui/MenuView.h"
 #include "../ui/PixelCanvas.h"
@@ -40,7 +41,6 @@ private:
     void closePause();
     void showResults();
     void drawWorld() const;
-    void drawEnemyMarkers() const;
     void drawHud() const;
     void drawOverlay() const;
 
@@ -64,9 +64,5 @@ private:
     Vector2 mLastMouse{};
     bool mShowBoxes = false;
 
-    int mCollectsSeen = 0;
-    int mPopupFrames = 0;
-    int mPopupScore = 0;
-    float mPopupX = 0.0f;
-    int mLastScore = 0;
+    CollectPopup mPopup;
 };

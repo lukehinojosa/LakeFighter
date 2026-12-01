@@ -16,6 +16,8 @@ add_library(game_core STATIC
     src/input/MotionParser.cpp
     src/input/PlayerInput.cpp
     src/stage/Encounter.cpp
+    src/stage/StageData.cpp
+    src/stage/StageDirector.cpp
     src/ui/Menu.cpp
 )
 target_include_directories(game_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -28,7 +30,9 @@ add_executable(app
     src/scenes/ControllerTestScene.cpp
     src/scenes/MenuScenes.cpp
     src/scenes/SkirmishScene.cpp
+    src/scenes/StageScene.cpp
     src/scenes/TrainingScene.cpp
+    src/ui/EncounterView.cpp
     src/ui/FighterView.cpp
     src/ui/Hud.cpp
     src/ui/InputDisplay.cpp

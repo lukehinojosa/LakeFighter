@@ -18,7 +18,14 @@ void TitleScene::onEnter()
     mLayout.top = 70.0f;
     mLayout.width = 112.0f;
     mMenu.clear();
-    mMenu.addAction("Beach skirmish", [this]() {
+    mMenu.addAction("Arcade", [this]() {
+        if (!mLeaving)
+        {
+            mLeaving = true;
+            switchTo("arcade", kFade);
+        }
+    });
+    mMenu.addAction("Skirmish", [this]() {
         if (!mLeaving)
         {
             mLeaving = true;

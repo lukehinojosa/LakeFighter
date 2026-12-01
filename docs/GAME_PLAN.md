@@ -199,4 +199,4 @@ M0 through M2 matter most: if moving and attacking feel good against a dummy, ev
 
 - **Two-player:** single-player only, or local 2P co-op (second mussel) or versus (player vs player using the rival)? The fighter code supports either if planned for early.
 - **Button count:** six buttons is the genre standard. A four-button simplified mode (light and heavy only) could be added for casual players.
-- **Lives and continues:** arcade style (limited continues, score) or checkpoint per stage?
+- **Lives and continues:** decided: arcade style. A run gets 3 continues; a knockout offers one with a 10 second countdown, and continuing restarts the current screen at full health (that screen's score is lost). Out of continues, the run ends on a game over screen with the final score.

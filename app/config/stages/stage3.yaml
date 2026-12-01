@@ -1,0 +1,26 @@
+# Stage 3, The Ledges: rock and shale crusted with zebra mussels, sharp enemies and quick reattaching. The field
+# guide is in stage1.yaml.
+
+stage:
+  name: "The Ledges"
+  start: 3072
+  heal: 0.5
+  spawn_delay: 70
+  reattach_frames: 420
+  reattach_health: 0.5
+  ai:
+    reaction: 15
+    block_chance: 0.4
+    anti_air_chance: 0.35
+    aggression: 0.5
+    decision_frames: 20
+
+screens:
+  - enemies: [striker, striker, striker, striker, striker]
+    max_on_screen: 3
+  - enemies: [striker, striker, striker, striker, striker, striker]
+    max_on_screen: 3
+    attackers: 2
+  - enemies: [striker, striker, striker, striker, striker, striker]
+    max_on_screen: 4
+    attackers: 2

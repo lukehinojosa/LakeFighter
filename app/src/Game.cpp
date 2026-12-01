@@ -12,6 +12,7 @@
 #include "scenes/ControllerTestScene.h"
 #include "scenes/MenuScenes.h"
 #include "scenes/SkirmishScene.h"
+#include "scenes/StageScene.h"
 #include "scenes/TrainingScene.h"
 
 Game::Game(engine::GameConfig config) : engine::Game(std::move(config)), mPlayerInput(getInput())
@@ -42,6 +43,7 @@ void Game::onInit()
     getScenes().add<TitleScene>("title", mPlayerInput, mCanvas);
     getScenes().add<ControllerTestScene>("controllertest", mPlayerInput, mCanvas);
     getScenes().add<TrainingScene>("training", mSession, mPlayerInput, mCanvas);
+    getScenes().add<StageScene>("arcade", mPlayerInput, mCanvas);
     getScenes().add<SkirmishScene>("skirmish", mPlayerInput, mCanvas);
     getScenes().switchTo("title", engine::SceneTransition{ 0.0f, 0.5f });
 }

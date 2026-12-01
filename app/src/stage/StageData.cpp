@@ -1,0 +1,132 @@
+#include "StageData.h"
+
+#include <stdexcept>
+
+#include <yaml-cpp/yaml.h>
+
+namespace
+{
+    template <typename T>
+    void readOptional(const YAML::Node& node, const char* key, T& value)
+    {
+        if (const YAML::Node child = node[key])
+        {
+            value = child.as<T>();
+        }
+    }
+
+    void requireShare(float value, const char* what)
+    {
+        if (value < 0.0f || value > 1.0f)
+        {
+            throw std::runtime_error(std::string(what) + " must be between 0 and 1");
+        }
+    }
+
+    AiTier readTier(const YAML::Node& node)
+    {
+        AiTier tier;
+        if (!node)
+        {
+            return tier;
+        }
+        readOptional(node, "reaction", tier.reaction);
+        readOptional(node, "block_chance", tier.blockChance);
+        readOptional(node, "anti_air_chance", tier.antiAirChance);
+        readOptional(node, "aggression", tier.aggression);
+        readOptional(node, "decision_frames", tier.decisionFrames);
+        requireShare(tier.blockChance, "ai.block_chance");
+        requireShare(tier.antiAirChance, "ai.anti_air_chance");
+        requireShare(tier.aggression, "ai.aggression");
+        return tier;
+    }
+
+    ScreenData readScreen(const YAML::Node& node, int index)
+    {
+        ScreenData screen;
+        std::string where = "screen " + std::to_string(index + 1);
+        const YAML::Node enemies = node["enemies"];
+        if (!enemies || !enemies.IsSequence() || enemies.size() == 0)
+        {
+            throw std::runtime_error(where + " needs a list of enemies");
+        }
+        for (const YAML::Node& enemy : enemies)
+        {
+            screen.enemies.push_back(enemy.as<std::string>());
+        }
+        readOptional(node, "max_on_screen", screen.maxOnScreen);
+        readOptional(node, "attackers", screen.attackers);
+        if (screen.maxOnScreen < 1 || screen.attackers < 1)
+        {
+            throw std::runtime_error(where + ": max_on_screen and attackers must be at least 1");
+        }
+        if (const YAML::Node hints = node["hints"])
+        {
+            for (const YAML::Node& hint : hints)
+            {
+                screen.hints.push_back(hint.as<std::string>());
+            }
+        }
+        return screen;
+    }
+
+    StageData readStage(const YAML::Node& root)
+    {
+        const YAML::Node stage = root["stage"];
+        if (!stage)
+        {
+            throw std::runtime_error("missing the stage section");
+        }
+        StageData data;
+        readOptional(stage, "name", data.name);
+        readOptional(stage, "start", data.start);
+        readOptional(stage, "heal", data.heal);
+        readOptional(stage, "spawn_delay", data.spawnDelay);
+        readOptional(stage, "reattach_frames", data.reattachFrames);
+        readOptional(stage, "reattach_health", data.reattachHealth);
+        requireShare(data.heal, "heal");
+        requireShare(data.reattachHealth, "reattach_health");
+        if (data.reattachFrames < 1)
+        {
+            throw std::runtime_error("reattach_frames must be at least 1");
+        }
+        data.tier = readTier(stage["ai"]);
+
+        const YAML::Node screens = root["screens"];
+        if (!screens || !screens.IsSequence() || screens.size() == 0)
+        {
+            throw std::runtime_error("needs at least one screen");
+        }
+        for (int index = 0; index < (int)screens.size(); ++index)
+        {
+            data.screens.push_back(readScreen(screens[index], index));
+        }
+        return data;
+    }
+}
+
+std::string loadStageFile(const std::string& path, StageData& out)
+{
+    try
+    {
+        out = readStage(YAML::LoadFile(path));
+        return "";
+    }
+    catch (const std::exception& e)
+    {
+        return path + ": " + e.what();
+    }
+}
+
+std::string loadStageText(const std::string& yamlText, StageData& out)
+{
+    try
+    {
+        out = readStage(YAML::Load(yamlText));
+        return "";
+    }
+    catch (const std::exception& e)
+    {
+        return e.what();
+    }
+}

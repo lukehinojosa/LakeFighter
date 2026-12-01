@@ -1,0 +1,47 @@
+# Stage 1, The Beach: mostly sand, with Strikers one or two at a time. It doubles as the tutorial, so each
+# screen's hints walk through the specials.
+#
+# stage:
+#   name             shown on the title card
+#   start            world x of the first screen's left edge; each screen is 384 wide, played left to right
+#   heal             share of full health given back when this stage follows another
+#   spawn_delay      frames between one enemy arriving and the next
+#   reattach_frames  how long a dazed enemy lies before standing up again
+#   reattach_health  share of full health it stands up with
+#   ai               reaction (frames), block_chance, anti_air_chance, aggression, decision_frames
+# screens: in order, each with
+#   enemies          character files (config/characters) in spawn order; collect them all to clear the screen
+#   max_on_screen    enemies on screen at once, counting dazed ones
+#   attackers        how many press in at once while the rest hang back
+#   hints            lines shown one after another as the screen starts
+
+stage:
+  name: "The Beach"
+  start: 0
+  heal: 0.5
+  spawn_delay: 100
+  reattach_frames: 720
+  reattach_health: 0.4
+  ai:
+    reaction: 28
+    block_chance: 0.1
+    anti_air_chance: 0.1
+    aggression: 0.3
+    decision_frames: 28
+
+screens:
+  - enemies: [striker, striker, striker]
+    max_on_screen: 1
+    hints:
+      - "Beat the zebra mussels, then attack over them to collect"
+      - "Glochidia Burst: down, forward + Shell"
+  - enemies: [striker, striker, striker, striker]
+    max_on_screen: 2
+    hints:
+      - "Undertow Rise: forward, down, forward + Shell"
+      - "Siphon Spiral: down, back + Foot"
+  - enemies: [striker, striker, striker, striker]
+    max_on_screen: 2
+    hints:
+      - "Shell Roll: hold back, then forward + Shell"
+      - "Lure Frenzy, with a full meter: down, forward twice + Shell"

@@ -15,19 +15,63 @@ namespace
     {
         Arena::Settings settings;
         settings.maxSeparation = 0.0f; // The locked screen keeps everyone in view instead
+        settings.stageWidth = 1.0e6f; // The whole shoreline
+        return settings;
+    }
+
+    EncounterSettings withEnemy(EncounterSettings settings, const CharacterData& enemy)
+    {
+        settings.enemies = { &enemy };
         return settings;
     }
 }
 
-Encounter::Encounter(const CharacterData& player, const CharacterData& enemy, EncounterSettings settings, unsigned seed)
-    : mEnemyData(enemy), mSettings(settings), mSeed(seed), mArena(arenaSettings())
+Encounter::Encounter(const CharacterData& player, EncounterSettings settings, unsigned seed)
+    : mSettings(settings), mSeed(seed), mArena(arenaSettings())
 {
     mArena.addFighter(player, 0.0f, 1, 0);
-    mArena.setBounds(mSettings.left + kScreenMargin, mSettings.right - kScreenMargin);
     reset();
 }
 
+Encounter::Encounter(const CharacterData& player, const CharacterData& enemy, EncounterSettings settings, unsigned seed)
+    : Encounter(player, withEnemy(settings, enemy), seed)
+{
+}
+
 void Encounter::reset()
+{
+    mArena.getFighter(PLAYER).reset((mSettings.left + mSettings.right) / 2, 1);
+    startScreen(mSettings);
+    mCollectEvents = 0;
+}
+
+void Encounter::startScreen(EncounterSettings settings)
+{
+    if (settings.enemies.empty())
+    {
+        settings.enemies = mSettings.enemies;
+    }
+    mSettings = std::move(settings);
+    removeEnemies();
+    mArena.clearEffects();
+    setBounds(mSettings.left, mSettings.right);
+    Fighter& player = mArena.getFighter(PLAYER);
+    player.setX(std::clamp(player.getX(), mArena.getBoundsLeft(), mArena.getBoundsRight()));
+    mBrains.clear();
+    mDazedFrames.clear();
+    mSpawned = 0;
+    mSpawnTimer = mSettings.firstSpawnDelay;
+    mCollected = 0;
+    mScore = 0;
+    mReattaches = 0;
+}
+
+void Encounter::setBounds(float left, float right)
+{
+    mArena.setBounds(left + kScreenMargin, right - kScreenMargin);
+}
+
+void Encounter::removeEnemies()
 {
     for (int slot = 0; slot < mArena.getSlotCount(); ++slot)
     {
@@ -36,16 +80,6 @@ void Encounter::reset()
             mArena.removeFighter(slot);
         }
     }
-    mArena.reset();
-    mArena.getFighter(PLAYER).reset((mSettings.left + mSettings.right) / 2, 1);
-    mBrains.clear();
-    mDazedFrames.clear();
-    mSpawned = 0;
-    mSpawnTimer = mSettings.firstSpawnDelay;
-    mCollected = 0;
-    mScore = 0;
-    mReattaches = 0;
-    mCollectEvents = 0;
 }
 
 bool Encounter::isPlayerDefeated() const
@@ -124,7 +158,8 @@ void Encounter::spawn()
     float playerX = mArena.getFighter(PLAYER).getX();
     bool fromLeft = playerX - mSettings.left > mSettings.right - playerX;
     float x = fromLeft ? mSettings.left + kSpawnInset : mSettings.right - kSpawnInset;
-    int slot = mArena.addFighter(mEnemyData, x, fromLeft ? 1 : -1, 1);
+    const CharacterData& data = *mSettings.enemies[mSpawned % mSettings.enemies.size()];
+    int slot = mArena.addFighter(data, x, fromLeft ? 1 : -1, 1);
     if ((int)mBrains.size() <= slot)
     {
         mBrains.resize(slot + 1);
@@ -150,7 +185,8 @@ void Encounter::tick(const InputFrame& playerInput)
         mBrains[collectable].reset();
         ++mCollected;
         ++mCollectEvents;
-        mScore += mSettings.collectScore + mSettings.quickBonus * left / std::max(1, mSettings.reattachFrames);
+        mLastCollectScore = mSettings.collectScore + mSettings.quickBonus * left / std::max(1, mSettings.reattachFrames);
+        mScore += mLastCollectScore;
         player.addMeter(mSettings.collectMeter);
         input.pressed &= (ButtonMask)~kAttackButtons; // The press scooped the body up instead of attacking
     }
@@ -192,7 +228,7 @@ void Encounter::tick(const InputFrame& playerInput)
         }
     }
 
-    if (mSpawned < mSettings.quota && countEnemies() < mSettings.maxOnScreen && !isPlayerDefeated())
+    if (mSpawned < mSettings.quota && !mSettings.enemies.empty() && countEnemies() < mSettings.maxOnScreen && !isPlayerDefeated())
     {
         if (--mSpawnTimer <= 0)
         {

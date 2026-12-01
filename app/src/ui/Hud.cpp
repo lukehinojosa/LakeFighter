@@ -4,6 +4,18 @@
 #include <cmath>
 
 #include "../fighters/Fighter.h"
+#include "PixelCanvas.h"
+
+void drawShadowText(const std::string& line, int x, int y, Color color, int size)
+{
+    DrawText(line.c_str(), x + 1, y + 1, size, Fade(kHudShadow, color.a / 255.0f));
+    DrawText(line.c_str(), x, y, size, color);
+}
+
+void drawShadowTextCentred(const std::string& line, int y, Color color, int size)
+{
+    drawShadowText(line, (PixelCanvas::WIDTH - MeasureText(line.c_str(), size)) / 2, y, color, size);
+}
 
 void drawHealthBar(float x, float y, float width, float ratio, bool fillFromRight, const char* name)
 {

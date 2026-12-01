@@ -398,7 +398,8 @@ namespace LakeBackdrop
         {
             return false;
         }
-        return hash(section, 101) % 5 < 2;
+        int rockTenths = std::clamp(1 + section / 3, 1, 8); // Rock gets more common further along the shore
+        return (int)(hash(section, 101) % 10) < rockTenths;
     }
 
     void draw(float cameraX, float time)

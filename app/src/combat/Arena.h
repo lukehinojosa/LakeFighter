@@ -57,6 +57,9 @@ public:
     // The two starting fighters back to their spots at full health; for the two-fighter form
     void reset();
 
+    // Ends hitstop, super freeze, projectiles and throws, leaving every fighter where it is
+    void clearEffects();
+
     // Keeps every fighter between these x positions, such as the edges of a locked screen
     void setBounds(float left, float right);
     float getBoundsLeft() const { return mLeft; }
