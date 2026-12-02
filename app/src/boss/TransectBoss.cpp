@@ -16,6 +16,11 @@ namespace
     const int kStaggerDecayDelay = 90; // Frames without a hit before stagger starts draining
     const int kHitFlashFrames = 8;
     const int kBossHitstop = 12;
+    const float kPhase2Spread = 100.0f; // How far each hand hovers from the researcher in phase 2
+    const float kSwipeStart = 40.0f; // A swipe starts this far past the edge of the screen
+    const float kSwipeStop = 40.0f; // and overshoots to this far inside the other edge
+    const float kQuadratInset = 70.0f; // Quadrats land at least this far inside the screen
+    const float kQuadratDropY = 220.0f;
 
     void approach(float& value, float target, float step)
     {
@@ -41,6 +46,9 @@ namespace
         case HandState::Holding:
         case HandState::Open:
         case HandState::Rising:
+        case HandState::SwipeWindup:
+        case HandState::SwipeAcross:
+        case HandState::SwipePause:
             return true;
         default:
             return false;
@@ -57,6 +65,7 @@ TransectBoss::TransectBoss(Arena& arena, int playerSlot, const BossData& data, f
 void TransectBoss::start()
 {
     mRandom.seed(mSeed);
+    mPhase = 1;
     mPhaseStartHealth = mData.health;
     retryPhase();
 }
@@ -68,16 +77,135 @@ void TransectBoss::retryPhase()
     mMashCount = 0;
     mRestRolled = false;
     mRest = 0;
+    mPhaseTicks = 0;
+    mTransition = 0;
+    mQuadrat = Quadrat{};
+    mQuadratRolled = false;
+    mClipboard = Clipboard{};
+    mShake = 0;
     for (int index = 0; index < HAND_COUNT; ++index)
     {
-        BossHand& hand = mHands[index];
-        hand = BossHand{};
-        hand.side = index == 0 ? -1 : 1;
-        hand.homeX = index == 0 ? mLeft + kHomeInset : mRight - kHomeInset;
+        mHands[index] = BossHand{};
+        mHands[index].side = index == 0 ? -1 : 1;
+    }
+    setHomes();
+    for (BossHand& hand : mHands)
+    {
         hand.x = hand.homeX;
         hand.y = kEntranceY; // They reach down into the arena as the fight starts
         enter(hand, HandState::Rising);
     }
+}
+
+void TransectBoss::setHomes()
+{
+    for (BossHand& hand : mHands)
+    {
+        if (mPhase == 1)
+        {
+            hand.homeX = hand.side < 0 ? mLeft + kHomeInset : mRight - kHomeInset;
+        }
+        else
+        {
+            hand.homeX = mPhase2Centre + (float)hand.side * kPhase2Spread;
+        }
+    }
+}
+
+void TransectBoss::startPhaseTwo()
+{
+    mPhase = 2;
+    mPhaseTicks = 0;
+    mPhaseStartHealth = std::min(mData.health, (int)std::ceil((float)mData.health * mData.phase2At));
+    mTransition = std::max(1, mData.phase2TransitionFrames);
+    mRestRolled = false;
+    mQuadratRolled = false;
+    shake(mTransition, 3.0f);
+
+    // The researcher wades over to one side
+    float middle = (mLeft + mRight) / 2;
+    mPhase2Centre = middle + (roll() < 0.5f ? -40.0f : 40.0f);
+    for (BossHand& hand : mHands)
+    {
+        if (hand.state == HandState::Holding)
+        {
+            release(hand);
+        }
+        hand.stagger = 0;
+        enter(hand, HandState::Withdrawn);
+    }
+    setHomes();
+}
+
+void TransectBoss::updateTransition()
+{
+    if (--mTransition > 0)
+    {
+        return;
+    }
+    for (BossHand& hand : mHands)
+    {
+        hand.x = hand.homeX;
+        enter(hand, HandState::Rising);
+    }
+}
+
+void TransectBoss::shake(int frames, float strength)
+{
+    if (mShake > 0 && mShakeStrength > strength)
+    {
+        mShake = std::max(mShake, frames); // Keep the stronger shake going
+        return;
+    }
+    mShake = std::max(mShake, frames);
+    mShakeStrength = strength;
+}
+
+float TransectBoss::getShakeX() const
+{
+    if (mShake <= 0)
+    {
+        return 0.0f;
+    }
+    float amount = mShakeStrength * std::min(1.0f, (float)mShake / 20.0f);
+    return amount * std::sin((float)mTick * 1.9f);
+}
+
+float TransectBoss::getShakeY() const
+{
+    if (mShake <= 0)
+    {
+        return 0.0f;
+    }
+    float amount = mShakeStrength * std::min(1.0f, (float)mShake / 20.0f);
+    return amount * std::cos((float)mTick * 2.7f);
+}
+
+int TransectBoss::grabWindup() const
+{
+    return std::max(1, mPhase == 2 ? mData.phase2GrabWindup : mData.grabWindup);
+}
+
+float TransectBoss::grabSpeed() const
+{
+    return mPhase == 2 ? mData.phase2GrabSpeed : mData.grabSpeed;
+}
+
+bool TransectBoss::touchesPlayer(const Rect& area) const
+{
+    const Fighter& target = mArena.getFighter(mPlayerSlot);
+    if (target.isDefeated())
+    {
+        return false;
+    }
+    for (const Rect& hurt : target.getHurtboxes())
+    {
+        if (overlaps(area, hurt))
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 Fighter& TransectBoss::player()
@@ -148,12 +276,15 @@ Rect TransectBoss::getHurtbox(int index) const
     switch (hand.state)
     {
     case HandState::Withdrawn:
+    case HandState::SwipeWindup:
         return Rect{};
     case HandState::SmackFlat:
     case HandState::GrabSweep:
     case HandState::Holding:
     case HandState::Open:
     case HandState::Staggered:
+    case HandState::SwipeAcross:
+    case HandState::SwipePause:
         return Rect{ hand.x - FLAT_WIDTH / 2, hand.y, hand.x + FLAT_WIDTH / 2, hand.y + FLAT_HEIGHT };
     default:
         return Rect{ hand.x - HAND_WIDTH / 2, hand.y, hand.x + HAND_WIDTH / 2, hand.y + HAND_HEIGHT };
@@ -175,9 +306,40 @@ void TransectBoss::startGrab(int index)
     enter(mHands[index], HandState::GrabLower);
 }
 
+void TransectBoss::startDoubleGrab()
+{
+    for (BossHand& hand : mHands)
+    {
+        enter(hand, HandState::GrabLower);
+    }
+}
+
+void TransectBoss::startSwipe(int index, bool high)
+{
+    BossHand& hand = mHands[index];
+    hand.swipeHigh = high;
+    hand.sweepDirection = -hand.side; // Each hand comes in from its own side
+    hand.impactDone = false;
+    mLastHand = index;
+    enter(hand, HandState::SwipeWindup);
+}
+
+void TransectBoss::dropQuadrat(float x)
+{
+    mQuadrat = Quadrat{};
+    mQuadrat.state = QuadratState::Warning;
+    mQuadrat.x = std::clamp(x, mLeft + kQuadratInset, mRight - kQuadratInset);
+    mQuadrat.y = kQuadratDropY;
+}
+
 void TransectBoss::tick(const InputFrame& input)
 {
     ++mTick;
+    ++mPhaseTicks;
+    if (mShake > 0)
+    {
+        --mShake;
+    }
     int holding = getHoldingHand();
     InputFrame toPlayer = holding >= 0 || player().isDefeated() ? InputFrame{} : input;
     mArena.setFocus(focusX());
@@ -191,6 +353,10 @@ void TransectBoss::tick(const InputFrame& input)
         return;
     }
 
+    if (mTransition > 0)
+    {
+        updateTransition();
+    }
     if (holding >= 0)
     {
         updateHolding(mHands[holding], input);
@@ -211,11 +377,118 @@ void TransectBoss::tick(const InputFrame& input)
             updateHand(hand);
         }
     }
-    if (!isDefeated() && !player().isDefeated())
+    updateQuadrat();
+    updateClipboard();
+    blockPlayer();
+    if (!isDefeated() && !player().isDefeated() && mTransition == 0)
     {
         schedule();
     }
     resolvePlayerHits();
+}
+
+void TransectBoss::updateQuadrat()
+{
+    Quadrat& quadrat = mQuadrat;
+    ++quadrat.frames;
+    switch (quadrat.state)
+    {
+    case QuadratState::None:
+        if (mPhase != 2 || mTransition > 0 || isDefeated() || player().isDefeated())
+        {
+            return;
+        }
+        if (!mQuadratRolled)
+        {
+            int spread = std::max(1, mData.quadratEveryMax - mData.quadratEveryMin + 1);
+            mQuadratTimer = mData.quadratEveryMin + (int)(mRandom() % (unsigned)spread);
+            mQuadratRolled = true;
+        }
+        if (--mQuadratTimer <= 0)
+        {
+            dropQuadrat(player().getX());
+        }
+        break;
+
+    case QuadratState::Warning:
+        if (quadrat.frames >= mData.quadratWarn)
+        {
+            quadrat.state = QuadratState::Falling;
+            quadrat.frames = 0;
+        }
+        break;
+
+    case QuadratState::Falling:
+    {
+        quadrat.y -= 12.0f;
+        if (quadrat.y > 0.0f)
+        {
+            break;
+        }
+        quadrat.y = 0.0f;
+        quadrat.state = QuadratState::Down;
+        quadrat.frames = 0;
+        shake(10, 2.0f);
+        Rect footprint{ quadrat.x - QUADRAT_WIDTH / 2, 0.0f, quadrat.x + QUADRAT_WIDTH / 2, QUADRAT_HEIGHT };
+        if (canTouchPlayer() && touchesPlayer(footprint))
+        {
+            int away = player().getX() >= quadrat.x ? 1 : -1;
+            hitPlayer(mHands[0], mData.quadratDamage, away);
+        }
+        break;
+    }
+
+    case QuadratState::Down:
+        if (quadrat.frames >= mData.quadratFrames || isDefeated())
+        {
+            quadrat.state = QuadratState::Lifting;
+            quadrat.frames = 0;
+        }
+        break;
+
+    case QuadratState::Lifting:
+        quadrat.y += 4.0f;
+        if (quadrat.y >= kQuadratDropY)
+        {
+            quadrat = Quadrat{};
+            mQuadratRolled = false;
+        }
+        break;
+    }
+}
+
+void TransectBoss::blockPlayer()
+{
+    if (mQuadrat.state != QuadratState::Down || getHoldingHand() >= 0)
+    {
+        return;
+    }
+    Fighter& target = player();
+    float half = QUADRAT_WIDTH / 2 + target.getData().pushboxWidth / 2;
+    float gap = target.getX() - mQuadrat.x;
+    if (target.getY() >= QUADRAT_HEIGHT || std::abs(gap) >= half)
+    {
+        return;
+    }
+    target.setX(mQuadrat.x + (gap < 0.0f ? -half : half)); // Out to whichever side is nearer
+}
+
+void TransectBoss::updateClipboard()
+{
+    Clipboard& clipboard = mClipboard;
+    if (!clipboard.active || clipboard.landed)
+    {
+        return;
+    }
+    clipboard.fallSpeed += 0.3f;
+    clipboard.y -= clipboard.fallSpeed;
+    clipboard.angle += 11.0f;
+    if (clipboard.y <= 0.0f)
+    {
+        clipboard.y = 0.0f;
+        clipboard.landed = true;
+        shake(8, 1.5f);
+    }
 }
 
 void TransectBoss::schedule()
@@ -228,7 +501,9 @@ void TransectBoss::schedule()
     }
     if (!mRestRolled)
     {
-        mRest = mData.restMin + (int)(mRandom() % (unsigned)std::max(1, mData.restMax - mData.restMin + 1));
+        int restMin = mPhase == 2 ? mData.phase2RestMin : mData.restMin;
+        int restMax = mPhase == 2 ? mData.phase2RestMax : mData.restMax;
+        mRest = restMin + (int)(mRandom() % (unsigned)std::max(1, restMax - restMin + 1));
         mRestRolled = true;
     }
     if (--mRest > 0)
@@ -251,6 +526,25 @@ void TransectBoss::schedule()
     }
     if (index < 0)
     {
+        return;
+    }
+    if (mPhase == 2)
+    {
+        if (roll() < mData.phase2GrabChance)
+        {
+            if (otherReady && lastReady && roll() < mData.doubleGrabChance)
+            {
+                startDoubleGrab();
+            }
+            else
+            {
+                startGrab(index);
+            }
+        }
+        else
+        {
+            startSwipe(index, roll() < mData.swipeHighChance);
+        }
         return;
     }
     if (roll() < mData.grabChance)
@@ -318,8 +612,8 @@ void TransectBoss::updateHand(BossHand& hand)
     {
         float edge = hand.side < 0 ? mLeft - kSweepStart : mRight + kSweepStart;
         approach(hand.x, edge, 8.0f);
-        hand.y = HOVER_Y * std::max(0.0f, 1.0f - (float)hand.frames / (float)std::max(1, mData.grabWindup));
-        if (hand.frames >= mData.grabWindup)
+        hand.y = HOVER_Y * std::max(0.0f, 1.0f - (float)hand.frames / (float)grabWindup());
+        if (hand.frames >= grabWindup())
         {
             hand.x = edge;
             hand.y = 0.0f;
@@ -331,9 +625,9 @@ void TransectBoss::updateHand(BossHand& hand)
 
     case HandState::GrabSweep:
     {
-        hand.x += (float)hand.sweepDirection * mData.grabSpeed;
+        hand.x += (float)hand.sweepDirection * grabSpeed();
         float reach = FLAT_WIDTH / 2 + target.getData().pushboxWidth / 2 - 8.0f;
-        if (canTouchPlayer() && std::abs(target.getX() - hand.x) < reach)
+        if (canTouchPlayer() && getHoldingHand() < 0 && std::abs(target.getX() - hand.x) < reach)
         {
             target.becomeGrabbed();
             hand.x = target.getX();
@@ -369,10 +663,49 @@ void TransectBoss::updateHand(BossHand& hand)
 
     case HandState::Rising:
         approach(hand.y, HOVER_Y, 4.0f);
-        approach(hand.x, hand.homeX, 3.0f);
+        approach(hand.x, hand.homeX, 7.0f);
         if (hand.y >= HOVER_Y)
         {
             enter(hand, HandState::Hover);
+        }
+        break;
+
+    case HandState::SwipeWindup:
+    {
+        float edge = hand.side < 0 ? mLeft - kSwipeStart : mRight + kSwipeStart;
+        approach(hand.x, edge, 8.0f);
+        approach(hand.y, kEntranceY, 8.0f);
+        if (hand.frames >= mData.swipeWindup)
+        {
+            hand.x = edge;
+            hand.y = hand.swipeHigh ? SWIPE_HIGH_Y : 0.0f;
+            enter(hand, HandState::SwipeAcross);
+        }
+        break;
+    }
+
+    case HandState::SwipeAcross:
+    {
+        hand.x += (float)hand.sweepDirection * mData.swipeSpeed;
+        Rect swipe{ hand.x - FLAT_WIDTH / 2, hand.y, hand.x + FLAT_WIDTH / 2, hand.y + SWIPE_HEIGHT };
+        if (!hand.impactDone && getHoldingHand() < 0 && touchesPlayer(swipe))
+        {
+            hand.impactDone = true;
+            hitPlayer(hand, mData.swipeDamage, hand.sweepDirection);
+        }
+        bool done = hand.sweepDirection > 0 ? hand.x >= mRight - kSwipeStop : hand.x <= mLeft + kSwipeStop;
+        if (done)
+        {
+            enter(hand, HandState::SwipePause);
+        }
+        break;
+    }
+
+    case HandState::SwipePause:
+        approach(hand.y, 0.0f, 3.0f); // Sinks to the sand where it can be hit
+        if (hand.frames >= mData.swipePauseFrames)
+        {
+            enter(hand, HandState::Rising);
         }
         break;
 
@@ -421,14 +754,17 @@ void TransectBoss::release(BossHand&)
     target.breakThrow(toward);
 }
 
-void TransectBoss::hitPlayer(BossHand& hand, int damage)
+void TransectBoss::hitPlayer(BossHand& hand, int damage, int away)
 {
     Fighter& target = player();
     HitData hit;
     hit.damage = damage;
     hit.knockdown = true;
     hit.hitstop = kBossHitstop;
-    int away = target.getX() >= hand.x ? 1 : -1;
+    if (away == 0)
+    {
+        away = target.getX() >= hand.x ? 1 : -1;
+    }
     target.receiveHit(hit, MoveKind::Special, away, false);
     mArena.addHitstop(kBossHitstop);
 }
@@ -521,6 +857,18 @@ void TransectBoss::damageHand(BossHand& hand, const HitData& hit)
             }
             enter(each, HandState::Withdrawn);
         }
+
+        // The researcher lets go of the clipboard
+        mClipboard = Clipboard{};
+        mClipboard.active = true;
+        mClipboard.x = std::clamp(hand.x, mLeft + kEdgeInset, mRight - kEdgeInset);
+        mClipboard.y = kEntranceY - 30.0f;
+        mTransition = 0;
+        return;
+    }
+    if (mPhase == 1 && (float)mHealth <= (float)mData.health * mData.phase2At)
+    {
+        startPhaseTwo();
         return;
     }
     if (hand.state == HandState::GrabSweep && hit.knockdown)

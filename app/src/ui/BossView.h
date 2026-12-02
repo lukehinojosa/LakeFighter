@@ -2,11 +2,12 @@
 
 #include "../boss/TransectBoss.h"
 
-// The researcher's arms reaching down from above the screen, with the shadows of coming smacks on the floor.
+// The arms reaching down from above the screen, shadows of coming smacks and quadrats, and ripples of coming swipes.
 // Drawn before the fighters, so the player stands in front of the arms.
 void drawBossBehind(const TransectBoss& boss, float cameraX, int uiTick);
 
-// The gloved hands, the sample bag with its mash prompt, and each hand's stagger meter
+// Quadrat frames, the dropped clipboard, the gloved hands, the sample bag with its mash prompt, and each hand's
+// stagger meter
 void drawBossHands(const TransectBoss& boss, float cameraX, int uiTick, bool showBoxes);
 
 // The player's health and meter, the boss's health, and the score

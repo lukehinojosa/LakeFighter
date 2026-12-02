@@ -24,6 +24,15 @@ namespace
     {
         DrawRectangle(0, 0, PixelCanvas::WIDTH, PixelCanvas::HEIGHT, Fade(kDim, amount));
     }
+
+    // A small striped zebra mussel shell, for the ending's count
+    void drawMusselIcon(int x, int y)
+    {
+        DrawEllipse(x + 1, y + 1, 4.0f, 2.5f, kHudShadow);
+        DrawEllipse(x, y, 4.0f, 2.5f, Color{ 214, 196, 150, 255 });
+        DrawLine(x - 2, y - 2, x - 1, y + 2, Color{ 70, 52, 36, 255 });
+        DrawLine(x + 1, y - 2, x + 2, y + 2, Color{ 70, 52, 36, 255 });
+    }
 }
 
 void StageScene::onLoad()
@@ -179,7 +188,8 @@ void StageScene::openContinue()
 
 void StageScene::openResults()
 {
-    openMenu(MenuMode::Results, 112.0f);
+    bool won = mDirector && mDirector->getPhase() == Phase::Complete;
+    openMenu(MenuMode::Results, won ? 160.0f : 112.0f);
     mMenu.addAction("Play again", [this]() { restart(); });
     mMenu.addAction("Back to title", [this]() { switchTo("title", engine::SceneTransition::fade(0.6f)); });
 }
@@ -264,9 +274,26 @@ void StageScene::drawWorld() const
     {
         const TransectBoss& boss = mDirector->getBoss();
         bool bagged = boss.getHoldingHand() >= 0;
+        float shakeX = boss.getShakeX();
+        float shakeY = boss.getShakeY();
+        bool shaking = shakeX != 0.0f || shakeY != 0.0f;
+        if (shaking)
+        {
+            // Zoomed in a touch so the shaking never shows past the edge of the scene
+            Camera2D camera{};
+            camera.target = Vector2{ PixelCanvas::WIDTH / 2.0f, PixelCanvas::HEIGHT / 2.0f };
+            camera.offset = Vector2{ camera.target.x + std::round(shakeX), camera.target.y + std::round(shakeY) };
+            camera.zoom = 1.04f;
+            BeginMode2D(camera);
+            LakeBackdrop::draw(std::round(cameraX), (float)getTime());
+        }
         drawBossBehind(boss, cameraX, mUiTick);
         drawEncounter(mDirector->getEncounter(), cameraX, (int)mTicks, mUiTick, mShowBoxes, false, false, !bagged);
         drawBossHands(boss, cameraX, mUiTick, mShowBoxes);
+        if (shaking)
+        {
+            EndMode2D();
+        }
         return;
     }
     drawEncounter(mDirector->getEncounter(), cameraX, (int)mTicks, mUiTick, mShowBoxes, mDirector->getPhase() == Phase::Fighting,
@@ -392,8 +419,14 @@ void StageScene::drawRoundResult() const
 
 void StageScene::drawHints() const
 {
-    const std::vector<std::string>& hints = mDirector->getScreen().hints;
+    const std::vector<std::string>* pHints = &mDirector->getScreen().hints;
     int frame = mDirector->getScreenFrames();
+    if (mDirector->isBossStage() && mDirector->getBoss().getPhase() == 2)
+    {
+        pHints = &mDirector->getBoss().getData().phase2Hints;
+        frame = mDirector->getBoss().getPhaseTicks();
+    }
+    const std::vector<std::string>& hints = *pHints;
     int index = frame / kHintFrames;
     if (index >= (int)hints.size())
     {
@@ -465,6 +498,41 @@ void StageScene::drawTally() const
     }
 }
 
+void StageScene::drawEnding() const
+{
+    int frame = mDirector->getPhaseFrames();
+    dimScreen(std::min(0.55f, frame / 40.0f));
+    drawShadowTextCentred("SHORE DEFENDED", 18, kHudHighlight, 20);
+    if (frame > 30)
+    {
+        drawShadowTextCentred("The researcher wades back out to the boat.", 44, kHudText);
+        drawShadowTextCentred("The Burlington shore is clear, for now.", 56, kHudText);
+    }
+    if (frame < 70)
+    {
+        return;
+    }
+
+    // The run's zebra mussels count up, with a shell for each
+    int total = mDirector->getTotalCollected();
+    int counted = std::min(total, (frame - 70) * std::max(1, total / 60 + 1) / 2);
+    drawShadowTextCentred("Zebra mussels collected", 76, kHudText);
+    drawShadowTextCentred(std::to_string(counted), 89, kHudHighlight, 20);
+    const int perRow = 30;
+    int shells = std::min(counted, perRow * 2);
+    for (int shell = 0; shell < shells; ++shell)
+    {
+        int row = shell / perRow;
+        int inRow = std::min(perRow, std::min(total, perRow * 2) - row * perRow);
+        int x = PixelCanvas::WIDTH / 2 - (inRow - 1) * 5 + (shell % perRow) * 10;
+        drawMusselIcon(x, 118 + row * 9);
+    }
+    if (counted >= total)
+    {
+        drawShadowTextCentred(TextFormat("Final score %d", mDirector->getScore()), 140, kHudText);
+    }
+}
+
 void StageScene::drawOverlay() const
 {
     if (!mDirector)
@@ -480,8 +548,17 @@ void StageScene::drawOverlay() const
         drawStageCard();
         break;
     case Phase::Fighting:
-    case Phase::BossFight:
         drawHints();
+        break;
+    case Phase::BossFight:
+        if (mDirector->getBoss().isChangingPhase())
+        {
+            drawShadowTextCentred("THE RESEARCHER WADES OVER", 70, kHudWarning, 20);
+        }
+        else
+        {
+            drawHints();
+        }
         break;
     case Phase::BossDown:
         if (mDirector->getPhaseFrames() > 30)
@@ -513,15 +590,14 @@ void StageScene::drawOverlay() const
         drawTally();
         break;
     case Phase::GameOver:
-    case Phase::Complete:
-    {
         dimScreen(0.6f);
-        bool won = phase == Phase::Complete;
-        drawShadowTextCentred(won ? "SHORE DEFENDED" : "GAME OVER", 36, won ? kHudHighlight : kHudWarning, 20);
+        drawShadowTextCentred("GAME OVER", 36, kHudWarning, 20);
         drawShadowTextCentred(TextFormat("Final score %d", mDirector->getScore()), 66, kHudText);
         drawShadowTextCentred(TextFormat("Zebra mussels collected: %d", mDirector->getTotalCollected()), 80, kHudText);
         break;
-    }
+    case Phase::Complete:
+        drawEnding();
+        break;
     }
 
     if (mMenuMode == MenuMode::Continue || mMenuMode == MenuMode::Results)

@@ -18,6 +18,11 @@ namespace
     const Color kBag{ 230, 236, 242, 150 };
     const Color kBagEdge{ 250, 252, 255, 220 };
     const Color kStagger{ 250, 150, 60, 255 };
+    const Color kPvc{ 236, 238, 232, 255 };
+    const Color kPvcDark{ 150, 150, 140, 255 };
+    const Color kString{ 230, 120, 60, 255 };
+    const Color kBoard{ 150, 104, 60, 255 };
+    const Color kBoardDark{ 96, 64, 36, 255 };
 
     StageView viewFor(float cameraX)
     {
@@ -114,6 +119,85 @@ namespace
         DrawRectangle(barX, fistY - 11, (int)std::round(barW * progress), 3, kHudHighlight);
     }
 
+    // Rings spreading in the water at the edge the swipe will come from, at the height it will come in
+    void drawSwipeRipples(const BossHand& hand, const StageView& view)
+    {
+        int edgeX = hand.side < 0 ? 0 : PixelCanvas::WIDTH;
+        float height = hand.swipeHigh ? TransectBoss::SWIPE_HIGH_Y : 0.0f;
+        int y = (int)view.toScreen(0.0f, height + TransectBoss::SWIPE_HEIGHT / 2).y;
+        for (int ring = 0; ring < 3; ++ring)
+        {
+            float radius = (float)((hand.frames + ring * 12) % 36) + 4.0f;
+            Color ripple = Fade(Color{ 220, 240, 255, 255 }, 1.0f - radius / 44.0f);
+            DrawEllipseLines(edgeX, y, radius, radius * 0.45f, ripple);
+            DrawEllipseLines(edgeX, y, radius + 1.0f, radius * 0.45f + 1.0f, ripple);
+        }
+        int inward = hand.side < 0 ? 1 : -1;
+        if ((hand.frames / 6) % 2 == 0)
+        {
+            // An arrow pointing the way the swipe will travel
+            float tip = (float)(edgeX + inward * 22);
+            float back = (float)(edgeX + inward * 14);
+            Vector2 a{ tip, (float)y };
+            Vector2 b{ back, (float)y - 5.0f };
+            Vector2 c{ back, (float)y + 5.0f };
+            if (inward > 0)
+            {
+                DrawTriangle(a, b, c, kHudWarning);
+            }
+            else
+            {
+                DrawTriangle(a, c, b, kHudWarning);
+            }
+        }
+        for (int drop = 0; drop < 3; ++drop)
+        {
+            int dx = 4 + ((hand.frames * 3 + drop * 7) % 14);
+            int dy = ((hand.frames * 2 + drop * 11) % 16) - 8;
+            DrawRectangle(edgeX + inward * dx, y + dy, 2, 2, Fade(RAYWHITE, 0.8f));
+        }
+    }
+
+    // A square PVC sampling frame with strings across it, standing on its edge in the sand
+    void drawQuadrat(const Quadrat& quadrat, const StageView& view)
+    {
+        Vector2 bottom = view.toScreen(quadrat.x, quadrat.y);
+        int width = (int)TransectBoss::QUADRAT_WIDTH;
+        int height = (int)TransectBoss::QUADRAT_HEIGHT;
+        int x = (int)bottom.x - width / 2;
+        int y = (int)bottom.y - height;
+        DrawRectangleLinesEx(Rectangle{ (float)x + 5, (float)y - 4, (float)width, (float)height }, 1.0f, kPvcDark); // Far side
+        for (int string = 1; string < 4; ++string)
+        {
+            int sx = x + string * width / 4;
+            DrawLine(sx, y, sx + 5, y - 4, kString);
+            DrawLine(sx, y + 1, sx, y + height - 1, Fade(kString, 0.8f));
+        }
+        DrawLine(x, y + height / 2, x + width, y + height / 2, Fade(kString, 0.8f));
+        DrawRectangleLinesEx(Rectangle{ (float)x, (float)y, (float)width, (float)height }, 2.0f, kPvc);
+        DrawLine(x + width, y, x + width + 5, y - 4, kPvc);
+        DrawLine(x, y, x + 5, y - 4, kPvc);
+    }
+
+    void drawClipboard(const Clipboard& clipboard, const StageView& view)
+    {
+        Vector2 at = view.toScreen(clipboard.x, clipboard.y);
+        if (clipboard.landed)
+        {
+            // Lying on the sand with its pages up
+            DrawRectangle((int)at.x - 15, (int)at.y - 4, 30, 4, kBoardDark);
+            DrawRectangle((int)at.x - 14, (int)at.y - 4, 28, 3, kBoard);
+            DrawRectangle((int)at.x - 12, (int)at.y - 6, 24, 2, RAYWHITE);
+            DrawRectangle((int)at.x - 15, (int)at.y - 7, 5, 3, GRAY);
+            return;
+        }
+        Vector2 centre{ at.x, at.y - 14.0f };
+        DrawRectanglePro(Rectangle{ centre.x, centre.y, 24, 30 }, Vector2{ 12, 15 }, clipboard.angle, kBoardDark);
+        DrawRectanglePro(Rectangle{ centre.x, centre.y, 22, 28 }, Vector2{ 11, 14 }, clipboard.angle, kBoard);
+        DrawRectanglePro(Rectangle{ centre.x, centre.y, 18, 22 }, Vector2{ 9, 9 }, clipboard.angle, RAYWHITE);
+        DrawRectanglePro(Rectangle{ centre.x, centre.y, 8, 4 }, Vector2{ 4, 15 }, clipboard.angle, GRAY);
+    }
+
     void drawStaggerMeter(const TransectBoss& boss, const BossHand& hand, const StageView& view, int uiTick)
     {
         bool staggered = hand.state == HandState::Staggered;
@@ -171,6 +255,10 @@ void drawBossBehind(const TransectBoss& boss, float cameraX, int)
             float radius = (5.0f + (boss.getData().smackWidth / 2 - 5.0f) * t);
             DrawEllipse((int)floor.x, (int)floor.y, radius, 2.0f + 2.0f * t, Fade(BLACK, 0.2f + 0.35f * t));
         }
+        if (hand.state == HandState::SwipeWindup)
+        {
+            drawSwipeRipples(hand, view);
+        }
 
         // The arm runs up off the top of the screen toward the researcher's shoulder
         Vector2 shoulder = view.toScreen(screenCentreX(boss) + (float)hand.side * 46.0f, 250.0f);
@@ -179,11 +267,29 @@ void drawBossBehind(const TransectBoss& boss, float cameraX, int)
         DrawLineEx(shoulder, wrist, 13.0f, kSleeveDark);
         DrawLineEx(shoulder, wrist, 10.0f, kSleeve);
     }
+
+    // The shadow of a quadrat about to land
+    const Quadrat& quadrat = boss.getQuadrat();
+    if (quadrat.state == QuadratState::Warning || quadrat.state == QuadratState::Falling)
+    {
+        float t = quadrat.state == QuadratState::Falling ? 1.0f : std::min(1.0f, (float)quadrat.frames / (float)std::max(1, boss.getData().quadratWarn));
+        Vector2 floor = view.toScreen(quadrat.x, 0.0f);
+        float radius = 6.0f + (TransectBoss::QUADRAT_WIDTH / 2 - 6.0f) * t;
+        DrawEllipse((int)floor.x, (int)floor.y, radius, 2.0f + 2.0f * t, Fade(BLACK, 0.2f + 0.35f * t));
+    }
 }
 
 void drawBossHands(const TransectBoss& boss, float cameraX, int uiTick, bool showBoxes)
 {
     StageView view = viewFor(cameraX);
+    if (boss.getQuadrat().state != QuadratState::None && boss.getQuadrat().state != QuadratState::Warning)
+    {
+        drawQuadrat(boss.getQuadrat(), view);
+    }
+    if (boss.getClipboard().active)
+    {
+        drawClipboard(boss.getClipboard(), view);
+    }
     for (int index = 0; index < TransectBoss::HAND_COUNT; ++index)
     {
         const BossHand& hand = boss.getHand(index);
@@ -200,6 +306,8 @@ void drawBossHands(const TransectBoss& boss, float cameraX, int uiTick, bool sho
             }
             break;
         case HandState::GrabSweep:
+        case HandState::SwipeAcross:
+        case HandState::SwipePause:
             drawReachingHand(bottom, hand.sweepDirection, flash);
             break;
         case HandState::Open:

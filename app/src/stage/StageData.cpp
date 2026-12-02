@@ -73,7 +73,63 @@ namespace
             readOptional(grab, "slam_damage", boss.grabSlamDamage);
             readOptional(grab, "open_frames", boss.grabOpenFrames);
         }
+        if (const YAML::Node phase2 = node["phase2"])
+        {
+            readOptional(phase2, "at", boss.phase2At);
+            readOptional(phase2, "transition_frames", boss.phase2TransitionFrames);
+            readOptional(phase2, "grab_chance", boss.phase2GrabChance);
+            readOptional(phase2, "double_grab_chance", boss.doubleGrabChance);
+            if (const YAML::Node rest = phase2["rest"])
+            {
+                boss.phase2RestMin = rest[0].as<int>();
+                boss.phase2RestMax = rest[1].as<int>();
+            }
+            if (const YAML::Node grab = phase2["grab"])
+            {
+                readOptional(grab, "windup", boss.phase2GrabWindup);
+                readOptional(grab, "speed", boss.phase2GrabSpeed);
+            }
+            if (const YAML::Node swipe = phase2["swipe"])
+            {
+                readOptional(swipe, "windup", boss.swipeWindup);
+                readOptional(swipe, "speed", boss.swipeSpeed);
+                readOptional(swipe, "damage", boss.swipeDamage);
+                readOptional(swipe, "pause_frames", boss.swipePauseFrames);
+                readOptional(swipe, "high_chance", boss.swipeHighChance);
+            }
+            if (const YAML::Node quadrat = phase2["quadrat"])
+            {
+                if (const YAML::Node every = quadrat["every"])
+                {
+                    boss.quadratEveryMin = every[0].as<int>();
+                    boss.quadratEveryMax = every[1].as<int>();
+                }
+                readOptional(quadrat, "warn", boss.quadratWarn);
+                readOptional(quadrat, "damage", boss.quadratDamage);
+                readOptional(quadrat, "frames", boss.quadratFrames);
+            }
+            if (const YAML::Node hints = phase2["hints"])
+            {
+                for (const YAML::Node& hint : hints)
+                {
+                    boss.phase2Hints.push_back(hint.as<std::string>());
+                }
+            }
+        }
         requireShare(boss.grabChance, "boss.grab_chance");
+        requireShare(boss.phase2At, "boss.phase2.at");
+        requireShare(boss.phase2GrabChance, "boss.phase2.grab_chance");
+        requireShare(boss.doubleGrabChance, "boss.phase2.double_grab_chance");
+        requireShare(boss.swipeHighChance, "boss.phase2.swipe.high_chance");
+        if (boss.phase2RestMin < 1 || boss.phase2RestMax < boss.phase2RestMin || boss.quadratEveryMin < 1
+            || boss.quadratEveryMax < boss.quadratEveryMin)
+        {
+            throw std::runtime_error("boss.phase2 rest and quadrat every need [min, max] with min at least 1");
+        }
+        if (boss.phase2GrabWindup < 1 || boss.phase2GrabSpeed <= 0.0f || boss.swipeWindup < 1 || boss.swipeSpeed <= 0.0f)
+        {
+            throw std::runtime_error("boss.phase2 grab and swipe windup and speed must be above 0");
+        }
         if (boss.health < 1 || boss.staggerMax < 1 || boss.restMin < 1 || boss.restMax < boss.restMin)
         {
             throw std::runtime_error("boss needs health and stagger of at least 1, and a rest of [min, max] with min at least 1");

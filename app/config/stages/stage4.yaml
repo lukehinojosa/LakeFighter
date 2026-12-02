@@ -11,6 +11,13 @@
 #                   mash out of the bag), escape_presses, damage_per_second, slam_damage (when time runs out),
 #                   open_frames (left open after a miss or an escape)
 #   hints           lines shown one after another as the fight starts
+#   phase2          at (share of health left when it starts), transition_frames (hands pulled up while the
+#                   researcher repositions), rest [min, max], grab_chance (the rest are swipes),
+#                   double_grab_chance (both hands at once), grab {windup, speed},
+#                   swipe {windup (ripples before it comes in), speed, damage, pause_frames (stopped on the far
+#                   side), high_chance (high swipes are crouched under, low ones jumped)},
+#                   quadrat {every [min, max] frames, warn (shadow before it lands), damage, frames (lying in the
+#                   way)}, hints (shown as phase 2 starts)
 
 stage:
   name: "The Transect"
@@ -30,3 +37,17 @@ boss:
     - "Hit a hand lying flat; fill its stagger to knock it out"
     - "Jump the grab, or knock it aside with Undertow Rise"
     - "Caught in the bag? Mash buttons and roll the stick"
+  phase2:
+    at: 0.5
+    transition_frames: 150
+    rest: [40, 80]
+    grab_chance: 0.4
+    double_grab_chance: 0.35
+    grab: {windup: 30, speed: 5}
+    swipe: {windup: 50, speed: 7, damage: 120, pause_frames: 45, high_chance: 0.5}
+    quadrat: {every: [300, 500], warn: 50, damage: 60, frames: 420}
+    hints:
+      - "Ripples low: jump the swipe. Ripples high: crouch under it"
+      - "Hit the hand while it waits on the far side"
+      - "Two hands grabbing? Jump as they meet"
+      - "Jump over the quadrat frames"

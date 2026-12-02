@@ -54,6 +54,11 @@ boss:
   health: 100
   rest: [100000, 100000]
   hints: ["Hello"]
+  phase2:
+    rest: [100000, 100000]
+    transition_frames: 30
+    quadrat: {every: [100000, 100000]}
+    hints: ["Again"]
 )";
 
     CharacterData loadCharacter(const char* text)
@@ -86,6 +91,10 @@ boss:
         {
             data.restMin = 100000;
             data.restMax = 100000;
+            data.phase2RestMin = 100000;
+            data.phase2RestMax = 100000;
+            data.quadratEveryMin = 100000;
+            data.quadratEveryMax = 100000;
             player = arena.addFighter(hitter, playerX, 1, 0);
             arena.setBounds(8.0f, 376.0f);
         }
@@ -119,6 +128,34 @@ boss:
         }
 
         Fighter& fighter() { return arena.getFighter(player); }
+
+        // Holds a direction until the hand reaches this state
+        void holdUntil(int hand, HandState state, int direction, int limit = 600)
+        {
+            InputFrame input;
+            input.direction = direction;
+            for (int step = 0; step < limit && boss->getHand(hand).state != state; ++step)
+            {
+                boss->tick(input);
+            }
+        }
+
+        // Jumps once the hand comes within reach, and runs until it leaves the given state
+        bool jumpOver(int hand, HandState state, float reach = 70.0f)
+        {
+            bool jumped = false;
+            for (int step = 0; step < 600 && boss->getHand(hand).state == state; ++step)
+            {
+                InputFrame input;
+                if (!jumped && std::abs(boss->getHand(hand).x - fighter().getX()) < reach)
+                {
+                    input.direction = 8;
+                    jumped = fighter().isAirborne();
+                }
+                boss->tick(input);
+            }
+            return jumped;
+        }
     };
 }
 
@@ -133,6 +170,10 @@ TEST_CASE("Boss stage files read a boss section in place of screens")
     REQUIRE(stage.screens.size() == 1);
     CHECK(stage.screens[0].enemies.empty());
     CHECK(stage.screens[0].hints.size() == 1);
+    CHECK(stage.boss.phase2RestMin == 100000);
+    CHECK(stage.boss.phase2TransitionFrames == 30);
+    REQUIRE(stage.boss.phase2Hints.size() == 1);
+    CHECK(stage.boss.phase2Hints[0] == "Again");
 
     StageData broken;
     CHECK_FALSE(loadStageText("stage: {name: x}\nboss: {health: 0}\n", broken).empty());
@@ -282,6 +323,22 @@ TEST_CASE("Beating the boss withdraws the hands, ends the stage with a bonus, an
     CHECK(director.getPhase() == Phase::BossFight);
     CHECK(director.getBoss().getHealth() == director.getBoss().getMaxHealth());
 
+    // Worn down to phase 2, then knocked out again: the continue starts phase 2 over
+    for (int step = 0; step < 2000 && director.getBoss().getPhase() == 1; ++step)
+    {
+        director.tick(step % 2 == 0 ? pressing(Button::LS) : InputFrame{});
+    }
+    REQUIRE(director.getBoss().getPhase() == 2);
+    director.getEncounter().getArena().getFighter(Encounter::PLAYER).setHealth(0);
+    for (int step = 0; step < 1000 && director.getPhase() != Phase::Continue; ++step)
+    {
+        director.tick(InputFrame{});
+    }
+    REQUIRE(director.getPhase() == Phase::Continue);
+    director.continueRun();
+    CHECK(director.getBoss().getPhase() == 2);
+    CHECK(director.getBoss().getHealth() == director.getBoss().getMaxHealth() / 2);
+
     // Then the hands are worn down
     for (int step = 0; step < 2000 && director.getPhase() == Phase::BossFight; ++step)
     {
@@ -289,10 +346,181 @@ TEST_CASE("Beating the boss withdraws the hands, ends the stage with a bonus, an
     }
     REQUIRE(director.getPhase() == Phase::BossDown);
     CHECK(director.getBoss().getHand(0).state == HandState::Withdrawn);
+    CHECK(director.getBoss().getClipboard().active);
     for (int step = 0; step < 1000 && director.getPhase() == Phase::BossDown; ++step)
     {
         director.tick(InputFrame{});
     }
     REQUIRE(director.getPhase() == Phase::StageClear);
     CHECK(director.getTally().bossBonus == StageDirector::BOSS_BONUS);
+}
+
+TEST_CASE("Below half health the hands pull up, the researcher repositions, and phase 2 starts")
+{
+    Fight fight;
+    fight.data.health = 100;
+    fight.data.phase2TransitionFrames = 60;
+    fight.begin();
+    REQUIRE(fight.boss->getPhase() == 1);
+    fight.boss->tick(pressing(Button::LS)); // Reaches both hovering hands
+    fight.run(4);
+    REQUIRE(fight.boss->getPhase() == 2);
+    CHECK(fight.boss->isChangingPhase());
+    CHECK(fight.boss->getHand(0).state == HandState::Withdrawn);
+    Rect hurt = fight.boss->getHurtbox(0);
+    CHECK(hurt.right <= hurt.left);
+    CHECK(fight.boss->getShakeX() != 0.0f);
+
+    fight.run(200);
+    CHECK_FALSE(fight.boss->isChangingPhase());
+    CHECK(fight.boss->getHand(0).state == HandState::Hover);
+    float centre = (fight.boss->getHand(0).homeX + fight.boss->getHand(1).homeX) / 2;
+    CHECK(std::abs(centre - 192.0f) > 10.0f);
+
+    fight.boss->retryPhase();
+    CHECK(fight.boss->getPhase() == 2);
+    CHECK(fight.boss->getHealth() == 50);
+}
+
+TEST_CASE("A low swipe hits a standing player, and jumping clears it")
+{
+    Fight fight(200.0f);
+    fight.begin();
+    fight.boss->startSwipe(0, false);
+    REQUIRE(fight.runUntil(0, HandState::SwipePause));
+    CHECK(fight.fighter().getHealth() == 500 - fight.data.swipeDamage);
+
+    Fight dodge(200.0f);
+    dodge.begin();
+    dodge.boss->startSwipe(0, false);
+    REQUIRE(dodge.runUntil(0, HandState::SwipeAcross));
+    CHECK(dodge.jumpOver(0, HandState::SwipeAcross, 120.0f)); // A swipe is fast, so the jump goes early
+    CHECK(dodge.boss->getHand(0).state == HandState::SwipePause);
+    CHECK(dodge.fighter().getHealth() == 500);
+}
+
+TEST_CASE("A high swipe hits a standing player, and crouching ducks it")
+{
+    Fight fight(200.0f);
+    fight.begin();
+    fight.boss->startSwipe(1, true);
+    REQUIRE(fight.runUntil(1, HandState::SwipePause));
+    CHECK(fight.fighter().getHealth() == 500 - fight.data.swipeDamage);
+
+    Fight duck(200.0f);
+    duck.begin();
+    duck.boss->startSwipe(1, true);
+    duck.holdUntil(1, HandState::SwipePause, 2);
+    CHECK(duck.boss->getHand(1).state == HandState::SwipePause);
+    CHECK(duck.fighter().getHealth() == 500);
+}
+
+TEST_CASE("A swipe that overshoots waits on the far side, open to hits")
+{
+    Fight fight(200.0f);
+    fight.begin();
+    fight.boss->startSwipe(0, true);
+    fight.holdUntil(0, HandState::SwipePause, 2);
+    REQUIRE(fight.boss->getHand(0).state == HandState::SwipePause);
+    CHECK(fight.boss->getHand(0).x > 300.0f);
+    fight.run(10);
+    fight.boss->tick(pressing(Button::LS));
+    fight.run(4);
+    CHECK(fight.boss->getHand(0).stagger > 0);
+}
+
+TEST_CASE("A double grab sends both hands in from opposite sides, and a jump clears both")
+{
+    Fight fight(192.0f);
+    fight.begin();
+    fight.boss->startDoubleGrab();
+    CHECK(fight.boss->getHand(0).state == HandState::GrabLower);
+    CHECK(fight.boss->getHand(1).state == HandState::GrabLower);
+    REQUIRE(fight.runUntil(0, HandState::GrabSweep));
+    CHECK(fight.boss->getHand(0).sweepDirection == 1);
+    CHECK(fight.boss->getHand(1).sweepDirection == -1);
+    CHECK(fight.jumpOver(0, HandState::GrabSweep));
+    fight.run(60);
+    CHECK(fight.boss->getHoldingHand() < 0);
+    CHECK(fight.fighter().getHealth() == 500);
+
+    // Caught, only one hand holds the player
+    Fight caught(192.0f);
+    caught.begin();
+    caught.boss->startDoubleGrab();
+    REQUIRE(caught.runUntil(0, HandState::GrabSweep));
+    caught.run(120);
+    int holding = caught.boss->getHoldingHand();
+    REQUIRE(holding >= 0);
+    CHECK(caught.boss->getHand(1 - holding).state != HandState::Holding);
+}
+
+TEST_CASE("A quadrat frame lands, hurts a player under it, and blocks walking until jumped")
+{
+    Fight fight(150.0f);
+    fight.begin();
+    fight.boss->dropQuadrat(150.0f);
+    for (int step = 0; step < 200 && fight.boss->getQuadrat().state != QuadratState::Down; ++step)
+    {
+        fight.boss->tick(InputFrame{});
+    }
+    REQUIRE(fight.boss->getQuadrat().state == QuadratState::Down);
+    CHECK(fight.fighter().getHealth() == 500 - fight.data.quadratDamage);
+
+    Fight walk(150.0f);
+    walk.begin();
+    walk.boss->dropQuadrat(250.0f);
+    for (int step = 0; step < 200 && walk.boss->getQuadrat().state != QuadratState::Down; ++step)
+    {
+        walk.boss->tick(InputFrame{});
+    }
+    InputFrame forward;
+    forward.direction = 6;
+    walk.run(120, forward);
+    float edge = 250.0f - TransectBoss::QUADRAT_WIDTH / 2 - walk.hitter.pushboxWidth / 2;
+    CHECK(walk.fighter().getX() <= edge + 0.01f);
+    CHECK(walk.fighter().getX() > edge - 4.0f);
+    CHECK(walk.fighter().getHealth() == 500);
+
+    InputFrame jump;
+    jump.direction = 9;
+    walk.run(6, jump);
+    walk.run(80, forward);
+    CHECK(walk.fighter().getX() > 250.0f + TransectBoss::QUADRAT_WIDTH / 2);
+}
+
+TEST_CASE("Phase 2 drops quadrat frames on its own")
+{
+    Fight fight;
+    fight.data.health = 100;
+    fight.data.phase2TransitionFrames = 30;
+    fight.data.quadratEveryMin = 50;
+    fight.data.quadratEveryMax = 60;
+    fight.begin();
+    fight.boss->tick(pressing(Button::LS));
+    fight.run(4);
+    REQUIRE(fight.boss->getPhase() == 2);
+    bool dropped = false;
+    for (int step = 0; step < 200 && !dropped; ++step)
+    {
+        fight.boss->tick(InputFrame{});
+        dropped = fight.boss->getQuadrat().state != QuadratState::None;
+    }
+    CHECK(dropped);
+}
+
+TEST_CASE("Beating the boss drops the clipboard onto the sand")
+{
+    Fight fight;
+    fight.data.health = 40;
+    fight.data.phase2At = 0.0f;
+    fight.begin();
+    fight.boss->tick(pressing(Button::LS));
+    fight.run(4);
+    REQUIRE(fight.boss->isDefeated());
+    REQUIRE(fight.boss->getClipboard().active);
+    CHECK_FALSE(fight.boss->getClipboard().landed);
+    fight.run(120);
+    CHECK(fight.boss->getClipboard().landed);
+    CHECK(fight.boss->getHand(0).state == HandState::Withdrawn);
 }

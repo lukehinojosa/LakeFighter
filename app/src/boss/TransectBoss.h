@@ -18,7 +18,39 @@ enum class HandState
     Open, // Left open after a missed or escaped grab
     Staggered,
     Rising,
-    Withdrawn // The fight is over
+    SwipeWindup, // Off screen at the side it will come from
+    SwipeAcross,
+    SwipePause, // Overshot to the far side, open to hits
+    Withdrawn // Pulled up off screen: between phases, or the fight is over
+};
+
+enum class QuadratState
+{
+    None,
+    Warning, // Its shadow on the sand
+    Falling,
+    Down, // Lying in the way
+    Lifting
+};
+
+// A square sampling frame dropped onto the sand in phase 2; it blocks walking but can be jumped
+struct Quadrat
+{
+    QuadratState state = QuadratState::None;
+    int frames = 0;
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
+// Dropped by the researcher when the fight is won
+struct Clipboard
+{
+    bool active = false;
+    bool landed = false;
+    float x = 0.0f;
+    float y = 0.0f;
+    float fallSpeed = 0.0f;
+    float angle = 0.0f;
 };
 
 struct BossHand
@@ -31,6 +63,7 @@ struct BossHand
     float homeX = 0.0f;
     float targetX = 0.0f; // Where a smack will land
     int sweepDirection = 1;
+    bool swipeHigh = false;
     bool impactDone = false;
     int stagger = 0;
     int sinceHit = 1000;
@@ -49,6 +82,10 @@ public:
     static constexpr float FLAT_HEIGHT = 40.0f; // The raised wrist too, so standing attacks reach a hand on the floor
     static constexpr float GRAB_HEIGHT = 28.0f; // Low enough to jump over, too tall to crouch under
     static constexpr int ESCAPE_STUN = 12;
+    static constexpr float SWIPE_HIGH_Y = 44.0f; // Over a crouching player, into a standing one
+    static constexpr float SWIPE_HEIGHT = 26.0f;
+    static constexpr float QUADRAT_WIDTH = 44.0f;
+    static constexpr float QUADRAT_HEIGHT = 14.0f;
 
     // The player stands in playerSlot of arena; left and right are the screen the fight is locked to
     TransectBoss(Arena& arena, int playerSlot, const BossData& data, float left, float right, unsigned seed);
@@ -58,6 +95,13 @@ public:
 
     // Back to the health the current phase started with, both hands back at the top
     void retryPhase();
+
+    // 1, or 2 once health drops below the phase 2 share
+    int getPhase() const { return mPhase; }
+    bool isChangingPhase() const { return mTransition > 0; }
+
+    // Frames since the current phase started or was retried
+    int getPhaseTicks() const { return mPhaseTicks; }
 
     void tick(const InputFrame& input);
 
@@ -80,9 +124,19 @@ public:
     // Counts hits landed on the hands, so a display can notice a new one
     int getHitEvents() const { return mHitEvents; }
 
+    const Quadrat& getQuadrat() const { return mQuadrat; }
+    const Clipboard& getClipboard() const { return mClipboard; }
+
+    // How far to shake the screen this frame
+    float getShakeX() const;
+    float getShakeY() const;
+
     // Starts an attack now, for tests and tuning
     void startSmack(int hand);
     void startGrab(int hand);
+    void startDoubleGrab();
+    void startSwipe(int hand, bool high);
+    void dropQuadrat(float x);
 
 private:
     Fighter& player();
@@ -92,7 +146,17 @@ private:
     void schedule();
     void updateHand(BossHand& hand);
     void updateHolding(BossHand& hand, const InputFrame& input);
-    void hitPlayer(BossHand& hand, int damage);
+    void updateTransition();
+    void updateQuadrat();
+    void updateClipboard();
+    void blockPlayer();
+    void startPhaseTwo();
+    void setHomes();
+    void shake(int frames, float strength);
+    bool touchesPlayer(const Rect& area) const;
+    int grabWindup() const;
+    float grabSpeed() const;
+    void hitPlayer(BossHand& hand, int damage, int away = 0);
     void release(BossHand& hand);
     void resolvePlayerHits();
     void damageHand(BossHand& hand, const HitData& hit);
@@ -117,4 +181,15 @@ private:
     int mLastDirection = 5;
     int mHitEvents = 0;
     int mTick = 0;
+
+    int mPhase = 1;
+    int mPhaseTicks = 0;
+    int mTransition = 0;
+    float mPhase2Centre = 0.0f; // Where the researcher stands after repositioning
+    Quadrat mQuadrat;
+    int mQuadratTimer = 0;
+    bool mQuadratRolled = false;
+    Clipboard mClipboard;
+    int mShake = 0;
+    float mShakeStrength = 0.0f;
 };

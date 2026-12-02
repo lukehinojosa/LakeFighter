@@ -55,6 +55,7 @@ private:
     void drawStageCard() const;
     void drawGoArrow() const;
     void drawTally() const;
+    void drawEnding() const;
     void drawOverlay() const;
 
     Session& mSession;
