@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -90,6 +91,16 @@ public:
     // Whether an attack or projectile from an opponent is on its way to this fighter
     bool isThreatened(int defender) const;
 
+    // Fighters with no opponent face this point instead, such as a boss that isn't a fighter
+    void setFocus(float x);
+    void clearFocus() { mHasFocus = false; }
+
+    // Freezes the action, for hits landed by something other than a fighter
+    void addHitstop(int frames) { mHitstop = std::max(mHitstop, frames); }
+
+    // A projectile that hit something other than a fighter
+    void removeProjectile(int index);
+
     // Counts every throw broken by a tech, so a display can notice a new one
     int getThrowTechs() const { return mThrowTechs; }
 
@@ -146,6 +157,8 @@ private:
     std::vector<Projectile> mProjectiles;
     Grab mGrab;
     int mThrowTechs = 0;
+    bool mHasFocus = false;
+    float mFocusX = 0.0f;
 
     Advantage mAdvantage;
     bool mTracking = false;

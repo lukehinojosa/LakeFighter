@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "../boss/TransectBoss.h"
 #include "Encounter.h"
 #include "StageData.h"
 
@@ -17,6 +18,7 @@ struct StageTally
     int healthBonus = 0;
     int cleanBonus = 0; // For a stage where nothing reattached
     int rivalBonus = 0; // For each round won in the finale
+    int bossBonus = 0; // For beating the Transect
 };
 
 // Runs an arcade run through the stages: locks each screen until its wave is collected, lets the player walk the
@@ -32,6 +34,8 @@ public:
         Moving, // Screen cleared: the player walks right to push the camera on to the next one
         RoundIntro, // The finale: the round's number, then the fight
         Dueling,
+        BossFight,
+        BossDown, // The hands withdraw before the tally
         RoundOver, // Showing who took the round
         Defeated, // Knocked out, before the continue offer
         Continue, // Counting down; continueRun or giveUp
@@ -52,6 +56,8 @@ public:
     static constexpr int RIVAL_INTRO_FRAMES = 210; // The first round also introduces the rival
     static constexpr int ROUND_OVER_FRAMES = 150;
     static constexpr int ROUND_BONUS = 1000;
+    static constexpr int BOSS_DOWN_FRAMES = 150;
+    static constexpr int BOSS_BONUS = 5000;
 
     enum class RoundResult
     {
@@ -105,6 +111,10 @@ public:
     bool wasTimeUp() const { return mTimeUp; }
     int getRoundIntroFrames() const { return mRound == 1 ? RIVAL_INTRO_FRAMES : ROUND_INTRO_FRAMES; }
 
+    bool isBossStage() const { return mBoss != nullptr; }
+    TransectBoss& getBoss() { return *mBoss; }
+    const TransectBoss& getBoss() const { return *mBoss; }
+
 private:
     float screenLeft(int screen) const;
     EncounterSettings screenSettings(int screen) const;
@@ -117,12 +127,14 @@ private:
     void startRound();
     void endRound();
     void setPhase(Phase phase);
+    void tickWorld(const InputFrame& input); // The screen's enemies, or the boss
 
     const CharacterData& mPlayer;
     const std::vector<StageData>& mStages;
     std::map<std::string, const CharacterData*> mEnemies;
     unsigned mSeed;
     std::unique_ptr<Encounter> mEncounter;
+    std::unique_ptr<TransectBoss> mBoss; // Only on a boss stage; acts on the encounter's arena
 
     Phase mPhase = Phase::Intro;
     int mPhaseFrames = 0;

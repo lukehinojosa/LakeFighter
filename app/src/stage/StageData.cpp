@@ -43,6 +43,48 @@ namespace
         return tier;
     }
 
+    BossData readBoss(const YAML::Node& node)
+    {
+        BossData boss;
+        readOptional(node, "health", boss.health);
+        readOptional(node, "stagger", boss.staggerMax);
+        readOptional(node, "stagger_frames", boss.staggerFrames);
+        readOptional(node, "grab_chance", boss.grabChance);
+        if (const YAML::Node rest = node["rest"])
+        {
+            boss.restMin = rest[0].as<int>();
+            boss.restMax = rest[1].as<int>();
+        }
+        if (const YAML::Node smack = node["smack"])
+        {
+            readOptional(smack, "telegraph", boss.smackTelegraph);
+            readOptional(smack, "track", boss.smackTrack);
+            readOptional(smack, "damage", boss.smackDamage);
+            readOptional(smack, "width", boss.smackWidth);
+            readOptional(smack, "flat_frames", boss.smackFlatFrames);
+        }
+        if (const YAML::Node grab = node["grab"])
+        {
+            readOptional(grab, "windup", boss.grabWindup);
+            readOptional(grab, "speed", boss.grabSpeed);
+            readOptional(grab, "hold_frames", boss.grabHoldFrames);
+            readOptional(grab, "escape_presses", boss.grabEscapePresses);
+            readOptional(grab, "damage_per_second", boss.grabDamagePerSecond);
+            readOptional(grab, "slam_damage", boss.grabSlamDamage);
+            readOptional(grab, "open_frames", boss.grabOpenFrames);
+        }
+        requireShare(boss.grabChance, "boss.grab_chance");
+        if (boss.health < 1 || boss.staggerMax < 1 || boss.restMin < 1 || boss.restMax < boss.restMin)
+        {
+            throw std::runtime_error("boss needs health and stagger of at least 1, and a rest of [min, max] with min at least 1");
+        }
+        if (boss.smackTelegraph < 1 || boss.grabWindup < 1 || boss.grabSpeed <= 0.0f || boss.grabEscapePresses < 1)
+        {
+            throw std::runtime_error("boss smack telegraph, grab windup, speed and escape_presses must be above 0");
+        }
+        return boss;
+    }
+
     ScreenData readScreen(const YAML::Node& node, int index)
     {
         ScreenData screen;
@@ -114,10 +156,26 @@ namespace
             data.finale.tier = readTier(finale["ai"]);
         }
 
+        if (const YAML::Node boss = root["boss"])
+        {
+            data.hasBoss = true;
+            data.boss = readBoss(boss);
+            ScreenData arena;
+            if (const YAML::Node hints = boss["hints"])
+            {
+                for (const YAML::Node& hint : hints)
+                {
+                    arena.hints.push_back(hint.as<std::string>());
+                }
+            }
+            data.screens.push_back(arena);
+            return data;
+        }
+
         const YAML::Node screens = root["screens"];
         if (!screens || !screens.IsSequence() || screens.size() == 0)
         {
-            throw std::runtime_error("needs at least one screen");
+            throw std::runtime_error("needs at least one screen, or a boss");
         }
         for (int index = 0; index < (int)screens.size(); ++index)
         {
@@ -129,7 +187,7 @@ namespace
 
 const std::vector<std::string>& arcadeStageFiles()
 {
-    static const std::vector<std::string> files = { "stages/stage1.yaml", "stages/stage2.yaml", "stages/stage3.yaml" };
+    static const std::vector<std::string> files = { "stages/stage1.yaml", "stages/stage2.yaml", "stages/stage3.yaml", "stages/stage4.yaml" };
     return files;
 }
 

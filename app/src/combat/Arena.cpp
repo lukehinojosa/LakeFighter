@@ -151,7 +151,15 @@ void Arena::tick(const std::vector<InputFrame>& inputs)
         Fighter& fighter = getFighter(slot);
         mSlots[slot].before = fighter.getX();
         int target = findTarget(slot);
-        float targetX = target >= 0 ? getFighter(target).getX() : fighter.getX() + (float)fighter.getFacing() * 100.0f;
+        float targetX = fighter.getX() + (float)fighter.getFacing() * 100.0f;
+        if (target >= 0)
+        {
+            targetX = getFighter(target).getX();
+        }
+        else if (mHasFocus)
+        {
+            targetX = mFocusX;
+        }
         views[slot] = OpponentView{ targetX, isThreatened(slot) };
     }
     for (int slot = 0; slot < count; ++slot)
@@ -179,6 +187,20 @@ void Arena::tick(const std::vector<InputFrame>& inputs)
             bool active = std::any_of(mProjectiles.begin(), mProjectiles.end(), [slot](const Projectile& p) { return p.owner == slot; });
             getFighter(slot).setProjectileActive(active);
         }
+    }
+}
+
+void Arena::setFocus(float x)
+{
+    mHasFocus = true;
+    mFocusX = x;
+}
+
+void Arena::removeProjectile(int index)
+{
+    if (index >= 0 && index < (int)mProjectiles.size())
+    {
+        mProjectiles.erase(mProjectiles.begin() + index);
     }
 }
 

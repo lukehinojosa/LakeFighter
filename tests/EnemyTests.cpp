@@ -207,7 +207,7 @@ TEST_CASE("Every character and stage file loads, and every enemy a stage names h
         CAPTURE(name);
         loadFile(name);
     }
-    for (const char* file : { "stage1", "stage2", "stage3" })
+    for (const char* file : { "stage1", "stage2", "stage3", "stage4" })
     {
         CAPTURE(file);
         StageData stage;

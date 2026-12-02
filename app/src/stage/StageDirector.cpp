@@ -84,6 +84,14 @@ void StageDirector::enterStage(int stage, bool heal)
         player.setMeter(meter);
     }
     beginScreen(0);
+    mBoss.reset();
+    mEncounter->getArena().clearFocus();
+    if (getStage().hasBoss)
+    {
+        EncounterSettings settings = screenSettings(0);
+        mBoss = std::make_unique<TransectBoss>(mEncounter->getArena(), Encounter::PLAYER, getStage().boss, settings.left, settings.right,
+                                               mSeed + (unsigned)stage);
+    }
     setPhase(Phase::Intro);
 }
 
@@ -109,7 +117,7 @@ void StageDirector::finishStage()
 {
     mTally.healthBonus = mEncounter->getArena().getFighter(Encounter::PLAYER).getHealth();
     mTally.cleanBonus = mTally.reattached == 0 ? CLEAN_BONUS : 0;
-    mRunScore += mTally.stageScore + mTally.healthBonus + mTally.cleanBonus + mTally.rivalBonus;
+    mRunScore += mTally.stageScore + mTally.healthBonus + mTally.cleanBonus + mTally.rivalBonus + mTally.bossBonus;
     mInDuel = false;
     mRunCollected += mTally.collected;
     mStageBanked = true;
@@ -204,6 +212,18 @@ void StageDirector::setPhase(Phase phase)
     mPhaseFrames = 0;
 }
 
+void StageDirector::tickWorld(const InputFrame& input)
+{
+    if (mBoss)
+    {
+        mBoss->tick(input);
+    }
+    else
+    {
+        mEncounter->tick(input);
+    }
+}
+
 void StageDirector::tick(const InputFrame& input)
 {
     ++mPhaseFrames;
@@ -212,7 +232,27 @@ void StageDirector::tick(const InputFrame& input)
     case Phase::Intro:
         if (mPhaseFrames >= INTRO_FRAMES)
         {
-            setPhase(Phase::Fighting);
+            setPhase(mBoss ? Phase::BossFight : Phase::Fighting);
+        }
+        break;
+    case Phase::BossFight:
+        ++mScreenFrames;
+        mBoss->tick(input);
+        if (mEncounter->isPlayerDefeated())
+        {
+            setPhase(Phase::Defeated);
+        }
+        else if (mBoss->isDefeated())
+        {
+            setPhase(Phase::BossDown);
+        }
+        break;
+    case Phase::BossDown:
+        mBoss->tick(InputFrame{});
+        if (mPhaseFrames >= BOSS_DOWN_FRAMES)
+        {
+            mTally.bossBonus = BOSS_BONUS;
+            finishStage();
         }
         break;
     case Phase::Fighting:
@@ -292,21 +332,21 @@ void StageDirector::tick(const InputFrame& input)
         break;
     }
     case Phase::Defeated:
-        mEncounter->tick(InputFrame{});
+        tickWorld(InputFrame{});
         if (mPhaseFrames >= DEFEAT_FRAMES)
         {
             setPhase(mContinuesLeft > 0 ? Phase::Continue : Phase::GameOver);
         }
         break;
     case Phase::Continue:
-        mEncounter->tick(InputFrame{});
+        tickWorld(InputFrame{});
         if (mPhaseFrames >= CONTINUE_FRAMES)
         {
             giveUp();
         }
         break;
     case Phase::StageClear:
-        mEncounter->tick(InputFrame{});
+        tickWorld(InputFrame{});
         if (mPhaseFrames >= STAGE_CLEAR_FRAMES)
         {
             advance();
@@ -335,6 +375,14 @@ void StageDirector::continueRun()
     }
     player.reset(screenLeft(mScreen) + kStartOffset, 1);
     player.setMeter(mScreenMeter);
+    if (mBoss)
+    {
+        // The boss picks up from the start of the phase it was in
+        mEncounter->getArena().clearEffects();
+        mBoss->retryPhase();
+        setPhase(Phase::BossFight);
+        return;
+    }
     beginScreen(mScreen);
     setPhase(Phase::Fighting);
 }

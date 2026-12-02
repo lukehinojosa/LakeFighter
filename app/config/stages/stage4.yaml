@@ -1,0 +1,32 @@
+# Stage 4, The Transect: a researcher wading behind the beach reaches down with both hands. One screen, no
+# zebra mussels, and a boss section in place of screens. The stage keys are in stage1.yaml; the boss keys:
+#   health          one health bar shared by both hands
+#   stagger         damage a hand takes before it slumps to the floor, open to combos
+#   stagger_frames  how long it lies there
+#   rest            [min, max] frames between one attack ending and the next starting
+#   grab_chance     chance an attack is a grab rather than a smack
+#   smack           telegraph (frames of shadow), track (frames the shadow follows the player), damage, width,
+#                   flat_frames (lying flat after impact)
+#   grab            windup (lowering at the screen edge), speed (sweeping along the floor), hold_frames (time to
+#                   mash out of the bag), escape_presses, damage_per_second, slam_damage (when time runs out),
+#                   open_frames (left open after a miss or an escape)
+#   hints           lines shown one after another as the fight starts
+
+stage:
+  name: "The Transect"
+  start: 4608
+  heal: 0.6
+
+boss:
+  health: 2400
+  stagger: 350
+  stagger_frames: 240
+  rest: [60, 110]
+  grab_chance: 0.35
+  smack: {telegraph: 60, track: 40, damage: 110, width: 56, flat_frames: 50}
+  grab: {windup: 45, speed: 3.5, hold_frames: 300, escape_presses: 14, damage_per_second: 30, slam_damage: 140, open_frames: 60}
+  hints:
+    - "Walk out of the shadow before the hand comes down"
+    - "Hit a hand lying flat; fill its stagger to knock it out"
+    - "Jump the grab, or knock it aside with Undertow Rise"
+    - "Caught in the bag? Mash buttons and roll the stick"

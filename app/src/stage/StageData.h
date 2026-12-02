@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "../boss/BossData.h"
 #include "../fighters/EnemyAI.h"
 
 // One locked screen of a stage, read from the stage's YAML file
@@ -38,6 +39,8 @@ struct StageData
     AiTier tier;
     std::vector<ScreenData> screens;
     FinaleData finale;
+    bool hasBoss = false; // A boss stage is one screen against the Transect
+    BossData boss;
 };
 
 // The arcade's stage files under config, in the order they're played

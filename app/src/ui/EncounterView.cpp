@@ -95,7 +95,7 @@ namespace
     }
 }
 
-void drawEncounter(const Encounter& encounter, float cameraX, int tick, int uiTick, bool showBoxes, bool allowCollect, bool showEnemyHealth)
+void drawEncounter(const Encounter& encounter, float cameraX, int tick, int uiTick, bool showBoxes, bool allowCollect, bool showEnemyHealth, bool showPlayer)
 {
     StageView view;
     view.cameraX = std::round(cameraX);
@@ -128,7 +128,10 @@ void drawEncounter(const Encounter& encounter, float cameraX, int tick, int uiTi
             }
         }
     }
-    draw(Encounter::PLAYER);
+    if (showPlayer)
+    {
+        draw(Encounter::PLAYER);
+    }
 
     for (const Arena::Projectile& projectile : arena.getProjectiles())
     {

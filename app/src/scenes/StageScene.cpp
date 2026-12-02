@@ -9,6 +9,7 @@
 #include <core/Config.h>
 #include <engine/SceneManager.h>
 
+#include "../ui/BossView.h"
 #include "../ui/Hud.h"
 #include "../ui/LakeBackdrop.h"
 
@@ -115,7 +116,7 @@ void StageScene::onFixedUpdate(double)
     mInput.sampleTick();
     ++mTicks;
     Phase before = mDirector->getPhase();
-    bool inControl = mMenuMode == MenuMode::None && (before == Phase::Fighting || before == Phase::Moving || before == Phase::Dueling);
+    bool inControl = mMenuMode == MenuMode::None && (before == Phase::Fighting || before == Phase::Moving || before == Phase::Dueling || before == Phase::BossFight);
     mDirector->tick(inControl ? mInput.getCurrent() : InputFrame{});
     mPopup.tick(mDirector->getEncounter());
 
@@ -259,6 +260,15 @@ void StageScene::drawWorld() const
     {
         return;
     }
+    if (mDirector->isBossStage())
+    {
+        const TransectBoss& boss = mDirector->getBoss();
+        bool bagged = boss.getHoldingHand() >= 0;
+        drawBossBehind(boss, cameraX, mUiTick);
+        drawEncounter(mDirector->getEncounter(), cameraX, (int)mTicks, mUiTick, mShowBoxes, false, false, !bagged);
+        drawBossHands(boss, cameraX, mUiTick, mShowBoxes);
+        return;
+    }
     drawEncounter(mDirector->getEncounter(), cameraX, (int)mTicks, mUiTick, mShowBoxes, mDirector->getPhase() == Phase::Fighting,
                   !mDirector->isInDuel());
     mPopup.draw(cameraX);
@@ -277,11 +287,20 @@ void StageScene::drawHud() const
         drawDuelHud();
         return;
     }
-    drawEncounterHud(mDirector->getEncounter(), mDirector->getScore(), (int)mTicks);
+    std::string where = TextFormat("STAGE %d-%d", mDirector->getStageIndex() + 1, mDirector->getScreenIndex() + 1);
+    if (mDirector->isBossStage())
+    {
+        const Fighter& player = mDirector->getEncounter().getArena().getFighter(Encounter::PLAYER);
+        drawBossHud(mDirector->getBoss(), player, mDirector->getScore(), (int)mTicks);
+        where = TextFormat("STAGE %d", mDirector->getStageIndex() + 1);
+    }
+    else
+    {
+        drawEncounterHud(mDirector->getEncounter(), mDirector->getScore(), (int)mTicks);
+    }
 
     // Where the run is, and the continues left as small shells
     int right = PixelCanvas::WIDTH - 8;
-    std::string where = TextFormat("STAGE %d-%d", mDirector->getStageIndex() + 1, mDirector->getScreenIndex() + 1);
     drawShadowText(where, right - MeasureText(where.c_str(), 10), PixelCanvas::HEIGHT - 14, kHudText);
     for (int shell = 0; shell < mDirector->getContinuesLeft(); ++shell)
     {
@@ -382,7 +401,8 @@ void StageScene::drawHints() const
     }
     int within = frame % kHintFrames;
     float alpha = std::min({ 1.0f, within / 20.0f, (kHintFrames - within) / 20.0f });
-    drawShadowTextCentred(hints[index], 46, Fade(kHudText, alpha));
+    int y = mDirector->isBossStage() ? 86 : 46; // Below the hovering hands
+    drawShadowTextCentred(hints[index], y, Fade(kHudText, alpha));
 }
 
 void StageScene::drawStageCard() const
@@ -423,8 +443,12 @@ void StageScene::drawTally() const
     };
     std::vector<Line> lines = { { "Collected", tally.collected },     { "Reattached", tally.reattached },
                                 { "Stage score", tally.stageScore },  { "Health bonus", tally.healthBonus },
-                                { "No reattaches", tally.cleanBonus }, { "Rival bonus", tally.rivalBonus },
-                                { "Total score", mDirector->getScore() } };
+                                { "No reattaches", tally.cleanBonus }, { "Rival bonus", tally.rivalBonus } };
+    if (tally.bossBonus > 0)
+    {
+        lines.push_back({ "Boss bonus", tally.bossBonus });
+    }
+    lines.push_back({ "Total score", mDirector->getScore() });
     int shown = std::min((int)lines.size(), frame / 10);
     for (int index = 0; index < shown; ++index)
     {
@@ -456,7 +480,14 @@ void StageScene::drawOverlay() const
         drawStageCard();
         break;
     case Phase::Fighting:
+    case Phase::BossFight:
         drawHints();
+        break;
+    case Phase::BossDown:
+        if (mDirector->getPhaseFrames() > 30)
+        {
+            drawShadowTextCentred("THE HANDS PULL BACK", 70, kHudHighlight, 20);
+        }
         break;
     case Phase::Moving:
         drawGoArrow();

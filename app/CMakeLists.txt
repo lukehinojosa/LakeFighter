@@ -15,6 +15,7 @@ add_library(game_core STATIC
     src/input/InputTypes.cpp
     src/input/MotionParser.cpp
     src/input/PlayerInput.cpp
+    src/boss/TransectBoss.cpp
     src/stage/Encounter.cpp
     src/stage/StageData.cpp
     src/stage/StageDirector.cpp
@@ -32,6 +33,7 @@ add_executable(app
     src/scenes/SkirmishScene.cpp
     src/scenes/StageScene.cpp
     src/scenes/TrainingScene.cpp
+    src/ui/BossView.cpp
     src/ui/EncounterView.cpp
     src/ui/FighterView.cpp
     src/ui/Hud.cpp
