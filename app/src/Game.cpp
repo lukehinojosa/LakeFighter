@@ -11,6 +11,8 @@
 
 #include "scenes/ControllerTestScene.h"
 #include "scenes/MenuScenes.h"
+#include "scenes/MultiplayerScene.h"
+#include "scenes/VersusScene.h"
 #include "scenes/PartyScene.h"
 #include "scenes/SkirmishScene.h"
 #include "scenes/StageScene.h"
@@ -18,8 +20,9 @@
 #include "input/TouchSurface.h"
 #include "ui/TouchView.h"
 
-Game::Game(engine::GameConfig config) : engine::Game(std::move(config)), mPlayerInput(getInput()), mSounds(getAudio())
+Game::Game(engine::GameConfig config) : engine::Game(std::move(config)), mPlayerInput(getInput()), mSecondInput(getInput()), mSounds(getAudio())
 {
+    mSecondInput.setDevice(InputDevice{ InputDevice::Kind::Gamepad, -1 }); // Nothing until a seat is taken
 }
 
 void Game::onInit()
@@ -49,7 +52,9 @@ void Game::onInit()
     getScenes().add<TitleScene>("title", mSession, mPlayerInput, mCanvas, mSounds);
     getScenes().add<ControllerTestScene>("controllertest", mPlayerInput, mCanvas);
     getScenes().add<TrainingScene>("training", mSession, mPlayerInput, mCanvas, mSounds);
-    getScenes().add<StageScene>("arcade", mSession, mPlayerInput, mCanvas, mSounds);
+    getScenes().add<StageScene>("arcade", mSession, mPlayerInput, mSecondInput, mCanvas, mSounds);
+    getScenes().add<MultiplayerScene>("multiplayer", mSession, mPlayerInput, mSecondInput, mCanvas, mSounds);
+    getScenes().add<VersusScene>("versus", mPlayerInput, mSecondInput, mCanvas, mSounds);
     getScenes().add<PartyScene>("party", mPlayerInput, mCanvas, mSounds);
     getScenes().add<SkirmishScene>("skirmish", mPlayerInput, mCanvas, mSounds);
     getScenes().switchTo("title", engine::SceneTransition{ 0.0f, 0.5f });
@@ -63,10 +68,16 @@ void Game::onShutdown()
 void Game::onBeginFrame(double frameDt)
 {
     mSounds.update((float)frameDt);
+    if (mSession.players < 2 && mSecondInput.getDevice() != InputDevice{ InputDevice::Kind::Gamepad, -1 })
+    {
+        mSecondInput.setDevice(InputDevice{ InputDevice::Kind::Gamepad, -1 });
+    }
     mPlayerInput.beginFrame();
+    mSecondInput.beginFrame();
 }
 
 void Game::onDraw2D()
 {
     drawTouchControls(mPlayerInput.getTouch());
+    drawTouchControls(mSecondInput.getTouch());
 }

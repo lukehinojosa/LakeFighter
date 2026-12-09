@@ -26,6 +26,11 @@ struct Bindings
 
     static Bindings defaults();
 
+    // One keyboard shared by two players: the left player has WASD with R T Y over F G H, the right player the
+    // arrows with the numpad's 4 5 6 over 1 2 3, or I O P over K L ; on a laptop
+    static Bindings leftKeyboard();
+    static Bindings rightKeyboard();
+
     // Reads config/controls.yaml style settings. Returns false if the file can't be read; anything missing keeps its default.
     bool load(const std::string& path);
 };

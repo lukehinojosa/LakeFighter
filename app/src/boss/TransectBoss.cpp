@@ -81,9 +81,42 @@ namespace
 }
 
 TransectBoss::TransectBoss(Arena& arena, int playerSlot, const BossData& data, float left, float right, unsigned seed)
-    : mArena(arena), mPlayerSlot(playerSlot), mData(data), mLeft(left), mRight(right), mSeed(seed), mRandom(seed)
+    : TransectBoss(arena, std::vector<int>{ playerSlot }, data, left, right, seed)
+{
+}
+
+TransectBoss::TransectBoss(Arena& arena, std::vector<int> playerSlots, const BossData& data, float left, float right, unsigned seed)
+    : mArena(arena), mPlayers(std::move(playerSlots)), mPlayerSlot(mPlayers.front()), mData(data), mLeft(left), mRight(right), mSeed(seed),
+      mRandom(seed)
 {
     start();
+}
+
+void TransectBoss::retarget(float x)
+{
+    float bestGap = 1e9f;
+    for (int slot : mPlayers)
+    {
+        const Fighter& fighter = mArena.getFighter(slot);
+        float gap = std::abs(fighter.getX() - x);
+        if (!fighter.isDefeated() && gap < bestGap)
+        {
+            mPlayerSlot = slot;
+            bestGap = gap;
+        }
+    }
+}
+
+bool TransectBoss::anyStanding() const
+{
+    for (int slot : mPlayers)
+    {
+        if (!mArena.getFighter(slot).isDefeated())
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 void TransectBoss::start()
@@ -121,6 +154,7 @@ void TransectBoss::retryPhase()
     mHealth = mPhaseStartHealth;
     mLastHand = 1;
     mMashCount = 0;
+    mHeldSlot = -1;
     mRestRolled = false;
     mRest = 0;
     mPhaseTicks = 0;
@@ -259,7 +293,7 @@ bool TransectBoss::touchesPlayer(const Rect& area) const
 
 float TransectBoss::getPlayerX() const
 {
-    return mArena.getFighter(mPlayerSlot).getX();
+    return mArena.getFighter(mHeldSlot >= 0 ? mHeldSlot : mPlayerSlot).getX();
 }
 
 Fighter& TransectBoss::player()
@@ -389,6 +423,11 @@ void TransectBoss::dropQuadrat(float x)
 
 void TransectBoss::tick(const InputFrame& input)
 {
+    tick(std::vector<InputFrame>{ input });
+}
+
+void TransectBoss::tick(const std::vector<InputFrame>& playerInputs)
+{
     ++mTick;
     ++mPhaseTicks;
     if (mShake > 0)
@@ -396,12 +435,23 @@ void TransectBoss::tick(const InputFrame& input)
         --mShake;
     }
     int holding = getHoldingHand();
-    InputFrame toPlayer = holding >= 0 || player().isDefeated() ? InputFrame{} : input;
-    mArena.setFocus(focusX());
+    std::vector<InputFrame> inputs(mArena.getSlotCount());
+    InputFrame heldInput;
+    for (int index = 0; index < (int)mPlayers.size(); ++index)
+    {
+        int slot = mPlayers[index];
+        InputFrame input = index < (int)playerInputs.size() ? playerInputs[index] : InputFrame{};
+        bool held = holding >= 0 && slot == mHeldSlot;
+        if (held)
+        {
+            heldInput = input;
+        }
+        inputs[slot] = held || mArena.getFighter(slot).isDefeated() ? InputFrame{} : input;
+        mPlayerSlot = slot;
+        mArena.setFocus(slot, focusX());
+    }
 
     bool frozen = mArena.getHitstop() > 0 || mArena.getSuperFreeze() > 0;
-    std::vector<InputFrame> inputs(mArena.getSlotCount());
-    inputs[mPlayerSlot] = toPlayer;
     mArena.tick(inputs);
     if (frozen)
     {
@@ -427,7 +477,8 @@ void TransectBoss::tick(const InputFrame& input)
     }
     if (holding >= 0)
     {
-        updateHolding(mHands[holding], input);
+        mPlayerSlot = mHeldSlot;
+        updateHolding(mHands[holding], heldInput);
     }
     for (BossHand& hand : mHands)
     {
@@ -442,17 +493,26 @@ void TransectBoss::tick(const InputFrame& input)
         }
         if (hand.state != HandState::Holding)
         {
+            retarget(hand.x);
             updateHand(hand);
         }
     }
     updateQuadrat();
     updateClipboard();
-    blockPlayer();
-    if (!isDefeated() && !player().isDefeated() && mTransition == 0)
+    for (int slot : mPlayers)
+    {
+        mPlayerSlot = slot;
+        blockPlayer();
+    }
+    if (!isDefeated() && anyStanding() && mTransition == 0)
     {
         schedule();
     }
-    resolvePlayerHits();
+    for (int slot : mPlayers)
+    {
+        mPlayerSlot = slot;
+        resolvePlayerHits();
+    }
 }
 
 void TransectBoss::updateQuadrat()
@@ -462,7 +522,7 @@ void TransectBoss::updateQuadrat()
     switch (quadrat.state)
     {
     case QuadratState::None:
-        if (mPhase != 2 || mTransition > 0 || isDefeated() || player().isDefeated())
+        if (mPhase != 2 || mTransition > 0 || isDefeated() || !anyStanding())
         {
             return;
         }
@@ -474,6 +534,7 @@ void TransectBoss::updateQuadrat()
         }
         if (--mQuadratTimer <= 0)
         {
+            retarget(mPlayers.size() > 1 && roll() < 0.5f ? mRight : mLeft); // Either player, at random
             dropQuadrat(player().getX());
         }
         break;
@@ -502,10 +563,14 @@ void TransectBoss::updateQuadrat()
         quadrat.frames = 0;
         shake(10, 2.0f);
         Rect footprint{ quadrat.x - QUADRAT_WIDTH / 2, 0.0f, quadrat.x + QUADRAT_WIDTH / 2, QUADRAT_HEIGHT };
-        if (canTouchPlayer() && touchesPlayer(footprint))
+        for (int slot : mPlayers)
         {
-            int away = player().getX() >= quadrat.x ? 1 : -1;
-            hitPlayer(mHands[0], "quadrat", mData.quadratDamage, away);
+            mPlayerSlot = slot;
+            if (canTouchPlayer() && touchesPlayer(footprint))
+            {
+                int away = player().getX() >= quadrat.x ? 1 : -1;
+                hitPlayer(mHands[0], "quadrat", mData.quadratDamage, away);
+            }
         }
         break;
     }
@@ -667,12 +732,19 @@ void TransectBoss::updateHand(BossHand& hand)
 
     case HandState::SmackFlat:
     {
-        float reach = mData.smackWidth / 2 + target.getData().pushboxWidth / 2;
-        if (!hand.impactDone && hand.frames <= 3 && canTouchPlayer() && std::abs(target.getX() - hand.x) < reach)
+        bool landed = false;
+        for (int slot : mPlayers)
         {
-            hand.impactDone = true;
-            hitPlayer(hand, "smack", mData.smackDamage);
+            mPlayerSlot = slot;
+            const Fighter& under = player();
+            float reach = mData.smackWidth / 2 + under.getData().pushboxWidth / 2;
+            if (!hand.impactDone && hand.frames <= 3 && canTouchPlayer() && std::abs(under.getX() - hand.x) < reach)
+            {
+                landed = true;
+                hitPlayer(hand, "smack", mData.smackDamage);
+            }
         }
+        hand.impactDone = hand.impactDone || landed;
         if (hand.frames >= mData.smackFlatFrames)
         {
             enter(hand, HandState::Rising);
@@ -698,15 +770,27 @@ void TransectBoss::updateHand(BossHand& hand)
     case HandState::GrabSweep:
     {
         hand.x += (float)hand.sweepDirection * grabSpeed();
-        float reach = FLAT_WIDTH / 2 + target.getData().pushboxWidth / 2 - 8.0f;
-        if (canTouchPlayer() && getHoldingHand() < 0 && std::abs(target.getX() - hand.x) < reach)
+        bool caught = false;
+        for (int slot : mPlayers)
         {
-            target.becomeGrabbed();
-            hand.x = target.getX();
-            mMashCount = 0;
-            mLastDirection = 5;
-            ++mGrabsCaught;
-            enter(hand, HandState::Holding);
+            mPlayerSlot = slot;
+            Fighter& swept = player();
+            float reach = FLAT_WIDTH / 2 + swept.getData().pushboxWidth / 2 - 8.0f;
+            if (canTouchPlayer() && getHoldingHand() < 0 && std::abs(swept.getX() - hand.x) < reach)
+            {
+                swept.becomeGrabbed();
+                hand.x = swept.getX();
+                mHeldSlot = slot;
+                mMashCount = 0;
+                mLastDirection = 5;
+                ++mGrabsCaught;
+                enter(hand, HandState::Holding);
+                caught = true;
+                break;
+            }
+        }
+        if (caught)
+        {
             break;
         }
         bool done = hand.sweepDirection > 0 ? hand.x >= mRight - kSweepEnd : hand.x <= mLeft + kSweepEnd;
@@ -761,11 +845,17 @@ void TransectBoss::updateHand(BossHand& hand)
     {
         hand.x += (float)hand.sweepDirection * mData.swipeSpeed;
         Rect swipe{ hand.x - FLAT_WIDTH / 2, hand.y, hand.x + FLAT_WIDTH / 2, hand.y + SWIPE_HEIGHT };
-        if (!hand.impactDone && getHoldingHand() < 0 && touchesPlayer(swipe))
+        bool struck = false;
+        for (int slot : mPlayers)
         {
-            hand.impactDone = true;
-            hitPlayer(hand, hand.swipeHigh ? "Ruggles leaping" : "Ruggles running", mData.swipeDamage, hand.sweepDirection);
+            mPlayerSlot = slot;
+            if (!hand.impactDone && getHoldingHand() < 0 && touchesPlayer(swipe))
+            {
+                struck = true;
+                hitPlayer(hand, hand.swipeHigh ? "Ruggles leaping" : "Ruggles running", mData.swipeDamage, hand.sweepDirection);
+            }
         }
+        hand.impactDone = hand.impactDone || struck;
         bool done = hand.sweepDirection > 0 ? hand.x >= mRight - kSwipeStop : hand.x <= mLeft + kSwipeStop;
         if (done)
         {
@@ -837,6 +927,11 @@ void TransectBoss::updateHolding(BossHand& hand, const InputFrame& input)
 
 void TransectBoss::release(BossHand&)
 {
+    if (mHeldSlot >= 0)
+    {
+        mPlayerSlot = mHeldSlot;
+    }
+    mHeldSlot = -1;
     Fighter& target = player();
     int toward = target.getX() < (mLeft + mRight) / 2 ? 1 : -1;
     target.breakThrow(toward);

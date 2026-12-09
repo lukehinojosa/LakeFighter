@@ -155,6 +155,33 @@ Rectangle StageView::toScreen(const Rect& rect) const
     return Rectangle{ topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y };
 }
 
+const FighterLook& playerLook(int player)
+{
+    static const FighterLook kFirst{ Color{ 178, 150, 72, 255 }, Color{ 70, 105, 45, 255 }, false };
+    static const FighterLook kSecond{ Color{ 112, 140, 76, 255 }, Color{ 40, 66, 34, 255 }, false };
+    return player == 1 ? kSecond : kFirst;
+}
+
+Color playerColor(int player)
+{
+    return player == 1 ? Color{ 150, 230, 120, 255 } : Color{ 255, 200, 90, 255 };
+}
+
+void drawPlayerTag(const Fighter& fighter, const StageView& view, int player)
+{
+    if (fighter.isDefeated())
+    {
+        return;
+    }
+    const char* label = player == 1 ? "P2" : "P1";
+    Vector2 top = view.toScreen(fighter.getX(), fighter.getY() + fighter.getData().hurtStanding.h + 6.0f);
+    int x = (int)top.x - MeasureText(label, 10) / 2;
+    int y = (int)top.y - 10;
+    DrawText(label, x + 1, y + 1, 10, Color{ 20, 14, 34, 255 });
+    DrawText(label, x, y, 10, playerColor(player));
+    DrawTriangle(Vector2{ top.x - 3.0f, top.y + 1.0f }, Vector2{ top.x, top.y + 4.0f }, Vector2{ top.x + 3.0f, top.y + 1.0f }, playerColor(player));
+}
+
 void drawFighter(const Fighter& fighter, const StageView& view, const FighterLook& look, float shake)
 {
     int facing = fighter.getFacing();

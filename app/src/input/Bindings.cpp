@@ -56,6 +56,42 @@ namespace
     }
 }
 
+Bindings Bindings::leftKeyboard()
+{
+    Bindings bindings;
+    bindings.directionKeys[LEFT] = { KEY_A };
+    bindings.directionKeys[RIGHT] = { KEY_D };
+    bindings.directionKeys[UP] = { KEY_W };
+    bindings.directionKeys[DOWN] = { KEY_S };
+    bindings.keys[(int)Button::LS] = { KEY_R };
+    bindings.keys[(int)Button::MS] = { KEY_T };
+    bindings.keys[(int)Button::HS] = { KEY_Y };
+    bindings.keys[(int)Button::LF] = { KEY_F };
+    bindings.keys[(int)Button::MF] = { KEY_G };
+    bindings.keys[(int)Button::HF] = { KEY_H };
+    bindings.keys[(int)Button::Throw] = { KEY_V };
+    bindings.keys[(int)Button::Start] = { KEY_ESCAPE, KEY_TAB };
+    return bindings;
+}
+
+Bindings Bindings::rightKeyboard()
+{
+    Bindings bindings;
+    bindings.directionKeys[LEFT] = { KEY_LEFT };
+    bindings.directionKeys[RIGHT] = { KEY_RIGHT };
+    bindings.directionKeys[UP] = { KEY_UP };
+    bindings.directionKeys[DOWN] = { KEY_DOWN };
+    bindings.keys[(int)Button::LS] = { KEY_KP_4, KEY_I };
+    bindings.keys[(int)Button::MS] = { KEY_KP_5, KEY_O };
+    bindings.keys[(int)Button::HS] = { KEY_KP_6, KEY_P };
+    bindings.keys[(int)Button::LF] = { KEY_KP_1, KEY_K };
+    bindings.keys[(int)Button::MF] = { KEY_KP_2, KEY_L };
+    bindings.keys[(int)Button::HF] = { KEY_KP_3, KEY_SEMICOLON };
+    bindings.keys[(int)Button::Throw] = { KEY_KP_0, KEY_RIGHT_SHIFT };
+    bindings.keys[(int)Button::Start] = { KEY_ENTER, KEY_KP_ENTER, KEY_BACKSPACE };
+    return bindings;
+}
+
 Bindings Bindings::defaults()
 {
     Bindings bindings;

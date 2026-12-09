@@ -49,6 +49,8 @@ void TitleScene::onEnter()
     }
     mLeaving = false;
     mLastMouse = GetMousePosition();
+    mSession.players = 1; // Back to one person with every device
+    mInput.setDevice(InputDevice{});
     buildMainMenu();
     mMenu.takeFeedback();
     mSounds.playBackground();
@@ -98,6 +100,13 @@ void TitleScene::buildMainMenu()
     mMenu.clear();
     mMenu.addAction("Arcade", [this]() { startArcade(0); });
     mMenu.addAction("Stage select", [this]() { mMenuSwitch = MenuSwitch::Stages; });
+    mMenu.addAction("Multiplayer", [this]() {
+        if (!mLeaving)
+        {
+            mLeaving = true;
+            switchTo("multiplayer", kFade);
+        }
+    });
     mMenu.addAction("Skirmish", [this]() {
         if (!mLeaving)
         {

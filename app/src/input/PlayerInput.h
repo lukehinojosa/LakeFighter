@@ -6,6 +6,7 @@
 
 #include "Bindings.h"
 #include "InputBuffer.h"
+#include "InputDevice.h"
 #include "InputTypes.h"
 #include "MenuInput.h"
 #include "TouchControls.h"
@@ -18,7 +19,11 @@ public:
     explicit PlayerInput(const engine::InputSystem& system) : mSystem(system), mBindings(Bindings::defaults()) {}
 
     void setBindings(Bindings bindings) { mBindings = std::move(bindings); }
-    const Bindings& getBindings() const { return mBindings; }
+    const Bindings& getBindings() const; // The ones in use: a keyboard half's own, or the configured ones
+
+    // Keeps this player to one device, so two players don't read each other's controls
+    void setDevice(InputDevice device);
+    const InputDevice& getDevice() const { return mDevice; }
 
     // Once per frame before any scene runs: follows controllers being plugged in and out, and remembers presses
     // that start and end between two fixed steps
@@ -58,14 +63,7 @@ public:
 
     // Whose button names to show: Touch while the on-screen controls are up, else the controller's maker, or
     // Keyboard without one
-    PadStyle getPadStyle() const
-    {
-        if (mTouch.isVisible())
-        {
-            return PadStyle::Touch;
-        }
-        return mGamepad >= 0 ? mPadStyle : PadStyle::Keyboard;
-    }
+    PadStyle getPadStyle() const;
 
     // True once after this player's controller is unplugged, so gameplay can pause
     bool takeGamepadLost();
@@ -74,7 +72,11 @@ public:
     const TouchControls& getTouch() const { return mTouch; }
 
 private:
+    bool usesKeys() const { return mDevice.kind == InputDevice::Kind::Any || mDevice.isKeyboard(); }
+    bool usesTouch() const { return mDevice.kind == InputDevice::Kind::Any || mDevice.kind == InputDevice::Kind::Touch; }
+    bool isSplitKeyboard() const { return mDevice.kind == InputDevice::Kind::KeyboardLeft || mDevice.kind == InputDevice::Kind::KeyboardRight; }
     bool anyKeyDown(const std::vector<int>& keys) const;
+    bool anyKeyPressed(const std::vector<int>& keys) const;
     bool anyPadButtonDown(const std::vector<int>& buttons) const;
     int readDirection();
     void readMenu();
@@ -82,6 +84,9 @@ private:
 
     const engine::InputSystem& mSystem;
     Bindings mBindings;
+    Bindings mLeftBindings = Bindings::leftKeyboard();
+    Bindings mRightBindings = Bindings::rightKeyboard();
+    InputDevice mDevice;
     int mGamepad = -1;
     bool mGamepadLost = false;
 

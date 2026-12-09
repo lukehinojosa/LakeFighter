@@ -30,6 +30,7 @@ add_library(game_core STATIC
     src/stage/StageDirector.cpp
     src/ui/Menu.cpp
     src/ui/TitleIntro.cpp
+    src/versus/VersusMatch.cpp
 )
 target_include_directories(game_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(game_core PUBLIC engine)
@@ -41,10 +42,12 @@ add_executable(app
     src/audio/SoundBank.cpp
     src/scenes/ControllerTestScene.cpp
     src/scenes/MenuScenes.cpp
+    src/scenes/MultiplayerScene.cpp
     src/scenes/PartyScene.cpp
     src/scenes/SkirmishScene.cpp
     src/scenes/StageScene.cpp
     src/scenes/TrainingScene.cpp
+    src/scenes/VersusScene.cpp
     src/ui/BossView.cpp
     src/ui/EncounterView.cpp
     src/ui/FighterView.cpp

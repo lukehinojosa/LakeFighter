@@ -3,6 +3,7 @@
 #include <array>
 #include <random>
 #include <string>
+#include <vector>
 
 #include "../combat/Arena.h"
 #include "BossData.h"
@@ -92,6 +93,9 @@ public:
     // The player stands in playerSlot of arena; left and right are the screen the fight is locked to
     TransectBoss(Arena& arena, int playerSlot, const BossData& data, float left, float right, unsigned seed);
 
+    // One or two players: each hand goes after whoever is nearer, and its attacks catch anyone in the way
+    TransectBoss(Arena& arena, std::vector<int> playerSlots, const BossData& data, float left, float right, unsigned seed);
+
     // Full health, both hands back at the top
     void start();
 
@@ -107,6 +111,9 @@ public:
 
     void tick(const InputFrame& input);
 
+    // One input for each player, in the order their slots were given
+    void tick(const std::vector<InputFrame>& inputs);
+
     int getHealth() const { return mHealth; }
     int getMaxHealth() const { return mData.health; }
     bool isDefeated() const { return mHealth <= 0; }
@@ -119,8 +126,9 @@ public:
     // Where each hand can be hit right now
     Rect getHurtbox(int index) const;
 
-    // The hand holding the player in the bag, or -1, with how far they've mashed toward getting out
+    // The hand holding a player in the bag, or -1, with how far they've mashed toward getting out
     int getHoldingHand() const;
+    int getHeldSlot() const { return mHeldSlot; } // The player in the bag
     float getPlayerX() const;
 
     // Where the researcher stands, and how far out on the lake he is: 1 when the fight starts, 0 at the shore, and
@@ -155,7 +163,9 @@ public:
     void dropQuadrat(float x);
 
 private:
-    Fighter& player();
+    Fighter& player(); // The player the hand being worked out is after
+    void retarget(float x); // To the standing player nearest this point
+    bool anyStanding() const;
     float roll();
     float focusX() const;
     void enter(BossHand& hand, HandState state);
@@ -180,7 +190,9 @@ private:
     float clampX(float x) const;
 
     Arena& mArena;
-    int mPlayerSlot;
+    std::vector<int> mPlayers;
+    int mPlayerSlot; // The current target, one of mPlayers
+    int mHeldSlot = -1;
     BossData mData;
     float mLeft;
     float mRight;

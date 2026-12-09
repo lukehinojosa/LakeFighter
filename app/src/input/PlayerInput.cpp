@@ -5,6 +5,39 @@
 #include "Direction.h"
 #include "TouchSurface.h"
 
+const Bindings& PlayerInput::getBindings() const
+{
+    if (mDevice.kind == InputDevice::Kind::KeyboardLeft)
+    {
+        return mLeftBindings;
+    }
+    if (mDevice.kind == InputDevice::Kind::KeyboardRight)
+    {
+        return mRightBindings;
+    }
+    return mBindings;
+}
+
+void PlayerInput::setDevice(InputDevice device)
+{
+    mDevice = device;
+    mGamepad = -1;
+    mGamepadLost = false;
+    if (!usesTouch())
+    {
+        mTouch.hide();
+    }
+}
+
+PadStyle PlayerInput::getPadStyle() const
+{
+    if (mTouch.isVisible() && usesTouch())
+    {
+        return PadStyle::Touch;
+    }
+    return mGamepad >= 0 ? mPadStyle : PadStyle::Keyboard;
+}
+
 void PlayerInput::beginFrame()
 {
     if (mGamepad >= 0 && !mSystem.isGamepadConnected(mGamepad))
@@ -12,9 +45,23 @@ void PlayerInput::beginFrame()
         mGamepad = -1;
         mGamepadLost = true;
     }
-    if (mGamepad < 0)
+    if (mDevice.kind == InputDevice::Kind::Gamepad)
     {
-        mGamepad = mSystem.getFirstGamepad();
+        if (mGamepad < 0 && mSystem.isGamepadConnected(mDevice.gamepad))
+        {
+            mGamepad = mDevice.gamepad;
+        }
+    }
+    else if (mDevice.kind == InputDevice::Kind::Any)
+    {
+        if (mGamepad < 0)
+        {
+            mGamepad = mSystem.getFirstGamepad();
+        }
+    }
+    else
+    {
+        mGamepad = -1;
     }
     if (mGamepad != mStyledGamepad)
     {
@@ -35,7 +82,9 @@ void PlayerInput::beginFrame()
         mTouch.hide();
     }
     bool fighting = mLastFightTime >= 0.0 && GetTime() - mLastFightTime < 0.1;
-    mTouch.update(getTouchPoints(), (float)GetScreenWidth(), (float)GetScreenHeight(), fighting ? TouchControls::Layout::Fight : TouchControls::Layout::Menu);
+    static const std::vector<TouchPoint> kNoTouches;
+    mTouch.update(usesTouch() ? getTouchPoints() : kNoTouches, (float)GetScreenWidth(), (float)GetScreenHeight(),
+                  fighting ? TouchControls::Layout::Fight : TouchControls::Layout::Menu);
     ButtonMask touchHeld = mTouch.isVisible() ? mTouch.getHeld() : 0;
     mTouchPressed = touchHeld & ~mTouchHeld;
     mTouchHeld = touchHeld;
@@ -56,13 +105,17 @@ void PlayerInput::readMenu()
 {
     bool pad = mGamepad >= 0;
     Vector2 stick = pad ? mSystem.getStick(mGamepad, false, 0.5f) : Vector2{};
-    auto held = [&](int key, int alternate, int padButton) {
-        return IsKeyDown(key) || IsKeyDown(alternate) || (pad && mSystem.isGamepadButtonDown(mGamepad, padButton));
+    bool keys = usesKeys();
+    bool split = isSplitKeyboard();
+    const Bindings& bindings = getBindings();
+    auto held = [&](int key, int alternate, Bindings::Dir dir, int padButton) {
+        bool keyDown = split ? anyKeyDown(bindings.directionKeys[dir]) : keys && (IsKeyDown(key) || IsKeyDown(alternate));
+        return keyDown || (pad && mSystem.isGamepadButtonDown(mGamepad, padButton));
     };
-    int x = (held(KEY_RIGHT, KEY_D, GAMEPAD_BUTTON_LEFT_FACE_RIGHT) || stick.x > 0.5f ? 1 : 0) -
-            (held(KEY_LEFT, KEY_A, GAMEPAD_BUTTON_LEFT_FACE_LEFT) || stick.x < -0.5f ? 1 : 0);
-    int y = (held(KEY_DOWN, KEY_S, GAMEPAD_BUTTON_LEFT_FACE_DOWN) || stick.y > 0.5f ? 1 : 0) -
-            (held(KEY_UP, KEY_W, GAMEPAD_BUTTON_LEFT_FACE_UP) || stick.y < -0.5f ? 1 : 0);
+    int x = (held(KEY_RIGHT, KEY_D, Bindings::RIGHT, GAMEPAD_BUTTON_LEFT_FACE_RIGHT) || stick.x > 0.5f ? 1 : 0) -
+            (held(KEY_LEFT, KEY_A, Bindings::LEFT, GAMEPAD_BUTTON_LEFT_FACE_LEFT) || stick.x < -0.5f ? 1 : 0);
+    int y = (held(KEY_DOWN, KEY_S, Bindings::DOWN, GAMEPAD_BUTTON_LEFT_FACE_DOWN) || stick.y > 0.5f ? 1 : 0) -
+            (held(KEY_UP, KEY_W, Bindings::UP, GAMEPAD_BUTTON_LEFT_FACE_UP) || stick.y < -0.5f ? 1 : 0);
     if (x == 0 && y == 0 && mTouch.isVisible())
     {
         x = directionX(mTouch.getDirection());
@@ -100,8 +153,16 @@ void PlayerInput::readMenu()
     bool nintendo = mPadStyle == PadStyle::Nintendo;
     int confirmButton = nintendo ? GAMEPAD_BUTTON_RIGHT_FACE_RIGHT : GAMEPAD_BUTTON_RIGHT_FACE_DOWN;
     int backButton = nintendo ? GAMEPAD_BUTTON_RIGHT_FACE_DOWN : GAMEPAD_BUTTON_RIGHT_FACE_RIGHT;
-    mMenu.confirm = IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) || IsKeyPressed(KEY_SPACE) || (pad && mSystem.isGamepadButtonPressed(mGamepad, confirmButton));
-    mMenu.back = IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || (pad && mSystem.isGamepadButtonPressed(mGamepad, backButton));
+    bool wholeKeyboard = keys && !split;
+    mMenu.confirm = (wholeKeyboard && (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) || IsKeyPressed(KEY_SPACE))) ||
+                    (pad && mSystem.isGamepadButtonPressed(mGamepad, confirmButton));
+    mMenu.back = (wholeKeyboard && (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE))) || (pad && mSystem.isGamepadButtonPressed(mGamepad, backButton));
+    if (split)
+    {
+        // A keyboard half confirms and goes back with its own foot keys, as a controller would
+        mMenu.confirm = mMenu.confirm || anyKeyPressed(bindings.keys[(int)Button::LF]);
+        mMenu.back = mMenu.back || anyKeyPressed(bindings.keys[(int)Button::MF]) || anyKeyPressed(bindings.keys[(int)Button::Start]);
+    }
     if (mMenu.confirm || mMenu.back)
     {
         mTouch.hide();
@@ -136,7 +197,11 @@ void PlayerInput::resetTicks()
 
 bool PlayerInput::menuConfirmPressed() const
 {
-    if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))
+    if (isSplitKeyboard())
+    {
+        return anyKeyPressed(getBindings().keys[(int)Button::LF]) || anyKeyPressed(getBindings().keys[(int)Button::Start]);
+    }
+    if (usesKeys() && (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)))
     {
         return true;
     }
@@ -159,8 +224,24 @@ bool PlayerInput::takeGamepadLost()
     return lost;
 }
 
+bool PlayerInput::anyKeyPressed(const std::vector<int>& keys) const
+{
+    for (int key : keys)
+    {
+        if (IsKeyPressed(key))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool PlayerInput::anyKeyDown(const std::vector<int>& keys) const
 {
+    if (!usesKeys())
+    {
+        return false;
+    }
     for (int key : keys)
     {
         if (IsKeyDown(key))
@@ -189,10 +270,11 @@ bool PlayerInput::anyPadButtonDown(const std::vector<int>& buttons) const
 
 int PlayerInput::readDirection()
 {
-    bool left = anyKeyDown(mBindings.directionKeys[Bindings::LEFT]) || anyPadButtonDown({ GAMEPAD_BUTTON_LEFT_FACE_LEFT });
-    bool right = anyKeyDown(mBindings.directionKeys[Bindings::RIGHT]) || anyPadButtonDown({ GAMEPAD_BUTTON_LEFT_FACE_RIGHT });
-    bool up = anyKeyDown(mBindings.directionKeys[Bindings::UP]) || anyPadButtonDown({ GAMEPAD_BUTTON_LEFT_FACE_UP });
-    bool down = anyKeyDown(mBindings.directionKeys[Bindings::DOWN]) || anyPadButtonDown({ GAMEPAD_BUTTON_LEFT_FACE_DOWN });
+    const Bindings& bindings = getBindings();
+    bool left = anyKeyDown(bindings.directionKeys[Bindings::LEFT]) || anyPadButtonDown({ GAMEPAD_BUTTON_LEFT_FACE_LEFT });
+    bool right = anyKeyDown(bindings.directionKeys[Bindings::RIGHT]) || anyPadButtonDown({ GAMEPAD_BUTTON_LEFT_FACE_RIGHT });
+    bool up = anyKeyDown(bindings.directionKeys[Bindings::UP]) || anyPadButtonDown({ GAMEPAD_BUTTON_LEFT_FACE_UP });
+    bool down = anyKeyDown(bindings.directionKeys[Bindings::DOWN]) || anyPadButtonDown({ GAMEPAD_BUTTON_LEFT_FACE_DOWN });
 
     int direction = directionFromDigital(left, right, up, down);
     mFrameFromStick = false;
@@ -211,7 +293,7 @@ ButtonMask PlayerInput::readHeld() const
     ButtonMask held = 0;
     for (int button = 0; button < BUTTON_COUNT; ++button)
     {
-        if (anyKeyDown(mBindings.keys[button]) || anyPadButtonDown(mBindings.padButtons[button]))
+        if (anyKeyDown(getBindings().keys[button]) || anyPadButtonDown(mBindings.padButtons[button]))
         {
             held |= maskOf(static_cast<Button>(button));
         }

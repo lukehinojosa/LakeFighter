@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <vector>
 
 #include <raylib.h>
 
@@ -11,7 +13,6 @@
 
 namespace
 {
-    const FighterLook kPlayerLook{ Color{ 178, 150, 72, 255 }, Color{ 70, 105, 45, 255 }, false };
     const FighterLook kStrikerLook{ Color{ 214, 196, 150, 255 }, Color{ 80, 60, 40, 255 }, true };
     const FighterLook kVeligerLook{ Color{ 238, 228, 200, 255 }, Color{ 150, 124, 90, 255 }, true };
     const FighterLook kLasherLook{ Color{ 176, 156, 104, 255 }, Color{ 56, 44, 28, 255 }, true };
@@ -22,9 +23,9 @@ namespace
 
     const FighterLook& lookFor(const Encounter& encounter, int slot)
     {
-        if (slot == Encounter::PLAYER)
+        if (encounter.isPlayer(slot))
         {
-            return kPlayerLook;
+            return playerLook(slot);
         }
         const std::string& name = encounter.getArena().getFighter(slot).getData().name;
         if (name == "Veliger")
@@ -95,7 +96,7 @@ namespace
     }
 }
 
-void drawEncounter(const Encounter& encounter, float cameraX, int tick, int uiTick, bool showBoxes, bool allowCollect, bool showEnemyHealth, bool showPlayer)
+void drawEncounter(const Encounter& encounter, float cameraX, int tick, int uiTick, bool showBoxes, bool allowCollect, bool showEnemyHealth, int hiddenSlot)
 {
     StageView view;
     view.cameraX = std::round(cameraX);
@@ -122,15 +123,18 @@ void drawEncounter(const Encounter& encounter, float cameraX, int tick, int uiTi
     {
         for (int slot = 0; slot < arena.getSlotCount(); ++slot)
         {
-            if (slot != Encounter::PLAYER && arena.isActive(slot) && (arena.getFighter(slot).getState() == FighterState::Dazed) == (pass == 0))
+            if (!encounter.isPlayer(slot) && arena.isActive(slot) && (arena.getFighter(slot).getState() == FighterState::Dazed) == (pass == 0))
             {
                 draw(slot);
             }
         }
     }
-    if (showPlayer)
+    for (int player = encounter.getPlayerCount() - 1; player >= 0; --player)
     {
-        draw(Encounter::PLAYER);
+        if (player != hiddenSlot)
+        {
+            draw(player);
+        }
     }
 
     for (const Arena::Projectile& projectile : arena.getProjectiles())
@@ -142,30 +146,56 @@ void drawEncounter(const Encounter& encounter, float cameraX, int tick, int uiTi
         drawLureFlash(arena.getFighter(arena.getFreezeOwner()), view, tick);
     }
 
-    int collectable = allowCollect ? encounter.findCollectable() : -1;
+    std::vector<int> collectable;
+    for (int player = 0; player < encounter.getPlayerCount() && allowCollect; ++player)
+    {
+        collectable.push_back(encounter.findCollectable(player));
+    }
     for (int slot = 0; slot < arena.getSlotCount(); ++slot)
     {
-        if (slot == Encounter::PLAYER || !arena.isActive(slot))
+        if (encounter.isPlayer(slot) || !arena.isActive(slot))
         {
             continue;
         }
         const Fighter& enemy = arena.getFighter(slot);
         if (enemy.getState() == FighterState::Dazed)
         {
-            drawDazedMarker(encounter, slot, view, uiTick, slot == collectable);
+            bool reachable = std::find(collectable.begin(), collectable.end(), slot) != collectable.end();
+            drawDazedMarker(encounter, slot, view, uiTick, reachable);
         }
         else if (!enemy.isDefeated() && showEnemyHealth)
         {
             drawEnemyHealth(enemy, view);
         }
     }
+    if (encounter.getPlayerCount() > 1)
+    {
+        for (int player = 0; player < encounter.getPlayerCount(); ++player)
+        {
+            if (player != hiddenSlot)
+            {
+                drawPlayerTag(arena.getFighter(player), view, player);
+            }
+        }
+    }
+}
+
+void drawPlayerBars(const Encounter& encounter, float width, int tick)
+{
+    bool two = encounter.getPlayerCount() > 1;
+    for (int player = 0; player < encounter.getPlayerCount(); ++player)
+    {
+        const Fighter& fighter = encounter.getArena().getFighter(player);
+        std::string name = two ? std::string(player == 0 ? "P1 " : "P2 ") + fighter.getData().name : fighter.getData().name;
+        float y = 6.0f + 22.0f * (float)player;
+        drawHealthBar(8.0f, y, width, (float)fighter.getHealth() / fighter.getMaxHealth(), true, name.c_str());
+        drawMeterBar(8.0f, PixelCanvas::HEIGHT - 8.0f - 10.0f * (float)player, 72.0f, fighter.getMeter(), false, tick);
+    }
 }
 
 void drawEncounterHud(const Encounter& encounter, int score, int tick)
 {
-    const Fighter& player = encounter.getArena().getFighter(Encounter::PLAYER);
-    drawHealthBar(8.0f, 6.0f, 168.0f, (float)player.getHealth() / player.getMaxHealth(), true, player.getData().name.c_str());
-    drawMeterBar(8.0f, PixelCanvas::HEIGHT - 8.0f, 72.0f, player.getMeter(), false, tick);
+    drawPlayerBars(encounter, encounter.getPlayerCount() > 1 ? 140.0f : 168.0f, tick);
 
     // Collected count as a row of pips under a label, with the score beneath
     int quota = encounter.getSettings().quota;

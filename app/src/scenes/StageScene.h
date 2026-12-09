@@ -19,11 +19,15 @@
 #include "../ui/PixelCanvas.h"
 
 // The arcade run: the stages from config/stages played in order, screen by screen along the shore, with
-// continues after a knockout and a tally after each stage
+// continues after a knockout and a tally after each stage. Played alone, or by two players side by side when the
+// session says so.
 class StageScene : public engine::Scene
 {
 public:
-    StageScene(Session& session, PlayerInput& input, PixelCanvas& canvas, SoundBank& sounds) : mSession(session), mInput(input), mCanvas(canvas), mSounds(sounds) {}
+    StageScene(Session& session, PlayerInput& input, PlayerInput& secondInput, PixelCanvas& canvas, SoundBank& sounds)
+        : mSession(session), mInput(input), mSecondInput(secondInput), mCanvas(canvas), mSounds(sounds)
+    {
+    }
 
 private:
     enum class MenuMode
@@ -44,7 +48,11 @@ private:
     void onDraw2D() override;
 
     void loadData();
+    void makeDirector();
     void restart();
+    MenuInput menuInput() const; // Either player can work the menus
+    bool startPressed() const;
+    bool twoPlayers() const { return mDirector && mDirector->getPlayerCount() > 1; }
     void savePlayLog() const;
     void openMenu(MenuMode mode, float top);
     void openPause(const std::string& reason, int selected = 0);
@@ -66,6 +74,7 @@ private:
 
     Session& mSession;
     PlayerInput& mInput;
+    PlayerInput& mSecondInput;
     PixelCanvas& mCanvas;
     SoundBank& mSounds;
     SoundCues mCues;

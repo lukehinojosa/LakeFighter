@@ -23,7 +23,8 @@ struct StageTally
 
 // Runs an arcade run through the stages: locks each screen until its wave is collected, lets the player walk the
 // camera on to the next one, carries health between screens, and offers continues after a knockout. A stage with
-// a finale ends in a 1v1 against its rival, fought in rounds.
+// a finale ends in a 1v1 against its rival, fought in rounds. With two players, each faces a rival in the finale,
+// and one knocked out sits out until the screen is cleared; continues come only once both are down.
 class StageDirector
 {
 public:
@@ -58,6 +59,7 @@ public:
     static constexpr int ROUND_BONUS = 1000;
     static constexpr int BOSS_DOWN_FRAMES = 150;
     static constexpr int BOSS_BONUS = 5000;
+    static constexpr float REVIVE_HEALTH = 0.5f; // Of full health, for a player back up after sitting out a screen
 
     enum class RoundResult
     {
@@ -71,10 +73,17 @@ public:
     StageDirector(const CharacterData& player, const std::vector<StageData>& stages, const std::map<std::string, const CharacterData*>& enemies,
                   unsigned seed = 1);
 
+    // One or two players, in slot order
+    StageDirector(const std::vector<const CharacterData*>& players, const std::vector<StageData>& stages,
+                  const std::map<std::string, const CharacterData*>& enemies, unsigned seed = 1);
+
     // A new run, from the first stage unless one further on is given
     void start(int firstStage = 0);
 
     void tick(const InputFrame& input);
+
+    // One input for each player, in slot order
+    void tick(const std::vector<InputFrame>& inputs);
 
     // Only during Continue: the current screen starts over at full health, or the run ends
     void continueRun();
@@ -101,7 +110,9 @@ public:
     const StageTally& getTally() const { return mTally; }
 
     bool isInDuel() const { return mInDuel; } // In the finale
-    int getRivalSlot() const { return mRivalSlot; }
+    int getRivalSlot() const { return mRivalSlots.empty() ? -1 : mRivalSlots.front(); }
+    const std::vector<int>& getRivalSlots() const { return mRivalSlots; } // One for each player
+    int getPlayerCount() const { return mEncounter->getPlayerCount(); }
     int getRound() const { return mRound; }
     int getPlayerWins() const { return mPlayerWins; }
     int getRivalWins() const { return mRivalWins; }
@@ -127,9 +138,10 @@ private:
     void startRound();
     void endRound();
     void setPhase(Phase phase);
-    void tickWorld(const InputFrame& input); // The screen's enemies, or the boss
+    void tickWorld(const std::vector<InputFrame>& inputs); // The screen's enemies, or the boss
+    void placePlayers(float x); // Side by side from here, facing right, at full health
 
-    const CharacterData& mPlayer;
+
     const std::vector<StageData>& mStages;
     std::map<std::string, const CharacterData*> mEnemies;
     unsigned mSeed;
@@ -143,17 +155,17 @@ private:
     int mScreenFrames = 0;
     float mCameraX = 0.0f;
     int mContinuesLeft = CONTINUES;
-    int mScreenMeter = 0; // The player's meter as the screen started, restored on a continue
+    std::vector<int> mScreenMeters; // Each player's meter as the screen started, restored on a continue
     bool mScreenBanked = false;
     bool mStageBanked = false;
 
     bool mInDuel = false;
-    int mRivalSlot = -1;
+    std::vector<int> mRivalSlots;
     int mRound = 0;
     int mPlayerWins = 0;
     int mRivalWins = 0;
     int mRoundFrames = 0;
-    int mRivalMeter = 0;
+    std::vector<int> mRivalMeters;
     RoundResult mRoundResult = RoundResult::None;
     bool mTimeUp = false;
 

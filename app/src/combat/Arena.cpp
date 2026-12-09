@@ -168,6 +168,10 @@ void Arena::tick(const std::vector<InputFrame>& inputs)
         {
             targetX = getFighter(target).getX();
         }
+        else if (mSlots[slot].hasFocus)
+        {
+            targetX = mSlots[slot].focusX;
+        }
         else if (mHasFocus)
         {
             targetX = mFocusX;
@@ -210,6 +214,24 @@ void Arena::setFocus(float x)
 {
     mHasFocus = true;
     mFocusX = x;
+}
+
+void Arena::setFocus(int slot, float x)
+{
+    if (slot >= 0 && slot < (int)mSlots.size())
+    {
+        mSlots[slot].hasFocus = true;
+        mSlots[slot].focusX = x;
+    }
+}
+
+void Arena::clearFocus()
+{
+    mHasFocus = false;
+    for (Slot& slot : mSlots)
+    {
+        slot.hasFocus = false;
+    }
 }
 
 void Arena::recordStrike(int attacker, int target, const std::string& source, int damage, bool blocked)

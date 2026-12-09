@@ -128,7 +128,8 @@ public:
 
     // Fighters with no opponent face this point instead, such as a boss that isn't a fighter
     void setFocus(float x);
-    void clearFocus() { mHasFocus = false; }
+    void setFocus(int slot, float x); // Just for this fighter, ahead of the shared point
+    void clearFocus();
 
     // Freezes the action, for hits landed by something other than a fighter
     void addHitstop(int frames) { mHitstop = std::max(mHitstop, frames); }
@@ -156,6 +157,8 @@ private:
         int lastAttacker = -1;
         float before = 0.0f; // Position at the start of the step
         bool choosesTarget = false;
+        bool hasFocus = false;
+        float focusX = 0.0f;
         int target = -1;
         int turnFrames = 0; // Walking toward an enemy behind, before turning to them
     };

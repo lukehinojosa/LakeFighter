@@ -6,6 +6,7 @@
 #include <raylib.h>
 
 #include "../boss/Researcher.h"
+#include "EncounterView.h"
 #include "FighterView.h"
 #include "Hud.h"
 #include "LakeBackdrop.h"
@@ -372,13 +373,12 @@ void drawBossHands(const TransectBoss& boss, float cameraX, int uiTick, bool sho
     }
 }
 
-void drawBossHud(const TransectBoss& boss, const Fighter& player, int score, int tick)
+void drawBossHud(const TransectBoss& boss, const Encounter& encounter, int score, int tick)
 {
     const float barWidth = 150.0f;
-    drawHealthBar(8.0f, 6.0f, barWidth, (float)player.getHealth() / player.getMaxHealth(), true, player.getData().name.c_str());
+    drawPlayerBars(encounter, encounter.getPlayerCount() > 1 ? 130.0f : barWidth, tick);
     float bossX = PixelCanvas::WIDTH - 8.0f - barWidth;
     drawHealthBar(bossX, 6.0f, barWidth, (float)boss.getHealth() / boss.getMaxHealth(), false, "The Transect");
-    drawMeterBar(8.0f, PixelCanvas::HEIGHT - 8.0f, 72.0f, player.getMeter(), false, tick);
     std::string line = TextFormat("SCORE %06d", score);
     drawShadowText(line, PixelCanvas::WIDTH - 8 - MeasureText(line.c_str(), 10), 27, kHudText);
 }

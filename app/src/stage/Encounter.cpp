@@ -9,6 +9,7 @@ namespace
     const float kScreenMargin = 8.0f; // Keeps whole bodies on screen, since they're drawn wider than their pushboxes
     const float kJuvenileOffset = 20.0f; // How far from a reattaching enemy its juvenile appears
     const float kCollectReach = 26.0f; // How far past the player's own width a body can lie and still be scooped up
+    const float kPartnerGap = 40.0f; // How far apart two players start
     const ButtonMask kAttackButtons = maskOf(Button::LS) | maskOf(Button::MS) | maskOf(Button::HS) | maskOf(Button::LF) | maskOf(Button::MF) |
                                       maskOf(Button::HF);
 
@@ -28,10 +29,19 @@ namespace
 }
 
 Encounter::Encounter(const CharacterData& player, EncounterSettings settings, unsigned seed)
+    : Encounter(std::vector<const CharacterData*>{ &player }, std::move(settings), seed)
+{
+}
+
+Encounter::Encounter(const std::vector<const CharacterData*>& players, EncounterSettings settings, unsigned seed)
     : mSettings(settings), mSeed(seed), mArena(arenaSettings())
 {
-    mArena.addFighter(player, 0.0f, 1, 0);
-    mArena.setChoosesTarget(PLAYER, true);
+    mPlayerCount = std::clamp((int)players.size(), 1, MAX_PLAYERS);
+    for (int player = 0; player < mPlayerCount; ++player)
+    {
+        int slot = mArena.addFighter(*players[player], 0.0f, 1, 0);
+        mArena.setChoosesTarget(slot, true);
+    }
     reset();
 }
 
@@ -42,7 +52,12 @@ Encounter::Encounter(const CharacterData& player, const CharacterData& enemy, En
 
 void Encounter::reset()
 {
-    mArena.getFighter(PLAYER).reset((mSettings.left + mSettings.right) / 2, 1);
+    float middle = (mSettings.left + mSettings.right) / 2;
+    for (int player = 0; player < mPlayerCount; ++player)
+    {
+        float offset = mPlayerCount > 1 ? ((float)player - 0.5f) * kPartnerGap : 0.0f;
+        mArena.getFighter(player).reset(middle + offset, 1);
+    }
     startScreen(mSettings);
     mCollectEvents = 0;
 }
@@ -57,8 +72,11 @@ void Encounter::startScreen(EncounterSettings settings)
     removeEnemies();
     mArena.clearEffects();
     setBounds(mSettings.left, mSettings.right);
-    Fighter& player = mArena.getFighter(PLAYER);
-    player.setX(std::clamp(player.getX(), mArena.getBoundsLeft(), mArena.getBoundsRight()));
+    for (int slot = 0; slot < mPlayerCount; ++slot)
+    {
+        Fighter& player = mArena.getFighter(slot);
+        player.setX(std::clamp(player.getX(), mArena.getBoundsLeft(), mArena.getBoundsRight()));
+    }
     mBrains.clear();
     mDazedFrames.clear();
     mJuvenile.clear();
@@ -75,10 +93,46 @@ int Encounter::startDuel(EncounterSettings settings, const CharacterData& rival)
     settings.quota = 0;
     settings.attackers = 1;
     settings.juvenile = nullptr;
+    std::vector<int> slots = startDuel(std::move(settings), std::vector<const CharacterData*>{ &rival });
+    return slots.front();
+}
+
+std::vector<int> Encounter::startDuel(EncounterSettings settings, const std::vector<const CharacterData*>& rivals)
+{
+    settings.quota = 0;
+    settings.attackers = (int)rivals.size();
+    settings.juvenile = nullptr;
     startScreen(std::move(settings));
     float third = (mSettings.right - mSettings.left) / 3.0f;
-    mArena.getFighter(PLAYER).setX(mSettings.left + third);
-    return addEnemy(rival, mSettings.right - third, -1, false);
+    std::vector<int> slots;
+    for (int index = 0; index < (int)rivals.size(); ++index)
+    {
+        // Partners stand side by side, P1 on the left, and the first rival nearest the middle
+        float back = (float)index * kPartnerGap;
+        if (index < mPlayerCount)
+        {
+            mArena.getFighter(index).setX(mSettings.left + third - (float)(mPlayerCount - 1 - index) * kPartnerGap);
+        }
+        slots.push_back(addEnemy(*rivals[index], mSettings.right - third + back, -1, false));
+    }
+    return slots;
+}
+
+void Encounter::revivePlayers(float healthShare)
+{
+    for (int player = 0; player < mPlayerCount; ++player)
+    {
+        Fighter& fighter = mArena.getFighter(player);
+        if (!fighter.isDefeated())
+        {
+            continue;
+        }
+        int meter = fighter.getMeter();
+        float x = std::clamp(getPlayersX() + (player == 0 ? -1.0f : 1.0f) * kPartnerGap / 2, mArena.getBoundsLeft(), mArena.getBoundsRight());
+        fighter.reset(x, 1);
+        fighter.setMeter(meter);
+        fighter.setHealth(std::max(1, (int)std::lround(fighter.getMaxHealth() * healthShare)));
+    }
 }
 
 void Encounter::setBounds(float left, float right)
@@ -88,18 +142,59 @@ void Encounter::setBounds(float left, float right)
 
 void Encounter::removeEnemies()
 {
-    for (int slot = 0; slot < mArena.getSlotCount(); ++slot)
+    for (int slot = mPlayerCount; slot < mArena.getSlotCount(); ++slot)
     {
-        if (slot != PLAYER)
-        {
-            mArena.removeFighter(slot);
-        }
+        mArena.removeFighter(slot);
     }
 }
 
 bool Encounter::isPlayerDefeated() const
 {
-    return mArena.getFighter(PLAYER).isDefeated();
+    for (int player = 0; player < mPlayerCount; ++player)
+    {
+        if (!isPlayerDown(player))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool Encounter::isPlayerDown(int player) const
+{
+    return isPlayer(player) && mArena.getFighter(player).isDefeated();
+}
+
+float Encounter::getPlayersX() const
+{
+    float sum = 0.0f;
+    int count = 0;
+    bool anyStanding = !isPlayerDefeated();
+    for (int player = 0; player < mPlayerCount; ++player)
+    {
+        if (!anyStanding || !isPlayerDown(player))
+        {
+            sum += mArena.getFighter(player).getX();
+            ++count;
+        }
+    }
+    return sum / (float)std::max(1, count);
+}
+
+float Encounter::nearestPlayerX(float x) const
+{
+    float best = getPlayersX();
+    float bestGap = 1e9f;
+    for (int player = 0; player < mPlayerCount; ++player)
+    {
+        float playerX = mArena.getFighter(player).getX();
+        if (!isPlayerDown(player) && std::fabs(playerX - x) < bestGap)
+        {
+            best = playerX;
+            bestGap = std::fabs(playerX - x);
+        }
+    }
+    return best;
 }
 
 int Encounter::getReattachLeft(int slot) const
@@ -111,15 +206,19 @@ int Encounter::getReattachLeft(int slot) const
     return std::max(0, mSettings.reattachFrames - mDazedFrames[slot]);
 }
 
-int Encounter::findCollectable() const
+int Encounter::findCollectable(int collector) const
 {
-    const Fighter& player = mArena.getFighter(PLAYER);
+    if (!isPlayer(collector))
+    {
+        return -1;
+    }
+    const Fighter& player = mArena.getFighter(collector);
     float reach = player.getData().pushboxWidth / 2 + kCollectReach;
     int best = -1;
     float bestDistance = reach;
     for (int slot = 0; slot < mArena.getSlotCount(); ++slot)
     {
-        if (slot == PLAYER || !mArena.isActive(slot) || mArena.getFighter(slot).getState() != FighterState::Dazed)
+        if (isPlayer(slot) || !mArena.isActive(slot) || mArena.getFighter(slot).getState() != FighterState::Dazed)
         {
             continue;
         }
@@ -138,7 +237,7 @@ int Encounter::countEnemies() const
     int count = 0;
     for (int slot = 0; slot < mArena.getSlotCount(); ++slot)
     {
-        if (slot != PLAYER && mArena.isActive(slot))
+        if (!isPlayer(slot) && mArena.isActive(slot))
         {
             ++count;
         }
@@ -148,14 +247,14 @@ int Encounter::countEnemies() const
 
 std::vector<bool> Encounter::chooseAttackers() const
 {
-    // The enemies closest to the player get the turn to press in
+    // The enemies closest to a player get the turn to press in
     std::vector<std::pair<float, int>> byDistance;
-    float playerX = mArena.getFighter(PLAYER).getX();
     for (int slot = 0; slot < mArena.getSlotCount(); ++slot)
     {
-        if (slot != PLAYER && mArena.isActive(slot) && !mArena.getFighter(slot).isDefeated())
+        if (!isPlayer(slot) && mArena.isActive(slot) && !mArena.getFighter(slot).isDefeated())
         {
-            byDistance.push_back({ std::fabs(mArena.getFighter(slot).getX() - playerX), slot });
+            float x = mArena.getFighter(slot).getX();
+            byDistance.push_back({ std::fabs(x - nearestPlayerX(x)), slot });
         }
     }
     std::sort(byDistance.begin(), byDistance.end());
@@ -169,8 +268,8 @@ std::vector<bool> Encounter::chooseAttackers() const
 
 void Encounter::spawn()
 {
-    // From whichever edge is further from the player, so nobody appears on top of them
-    float playerX = mArena.getFighter(PLAYER).getX();
+    // From whichever edge is further from the players, so nobody appears on top of them
+    float playerX = getPlayersX();
     bool fromLeft = playerX - mSettings.left > mSettings.right - playerX;
     float x = fromLeft ? mSettings.left + kSpawnInset : mSettings.right - kSpawnInset;
     const CharacterData& data = *mSettings.enemies[mSpawned % mSettings.enemies.size()];
@@ -196,13 +295,18 @@ int Encounter::addEnemy(const CharacterData& data, float x, int facing, bool juv
 
 void Encounter::tick(const InputFrame& playerInput)
 {
-    InputFrame input = playerInput;
-    Fighter& player = mArena.getFighter(PLAYER);
+    tick(std::vector<InputFrame>{ playerInput });
+}
+
+void Encounter::collect(int collector, InputFrame& input)
+{
+    Fighter& player = mArena.getFighter(collector);
     FighterState state = player.getState();
     bool free = state == FighterState::Idle || state == FighterState::Walk || state == FighterState::Crouch;
-    int collectable = free ? findCollectable() : -1;
+    int collectable = free ? findCollectable(collector) : -1;
     if (collectable >= 0 && (input.pressed & kAttackButtons) != 0 && mArena.getHitstop() == 0 && mArena.getSuperFreeze() == 0)
     {
+        mLastCollector = collector;
         int left = getReattachLeft(collectable);
         mLastCollectX = mArena.getFighter(collectable).getX();
         mArena.removeFighter(collectable);
@@ -223,13 +327,22 @@ void Encounter::tick(const InputFrame& playerInput)
         player.setHealth(std::min(player.getMaxHealth(), player.getHealth() + heal));
         input.pressed &= (ButtonMask)~kAttackButtons; // The press scooped the body up instead of attacking
     }
+}
+
+void Encounter::tick(const std::vector<InputFrame>& playerInputs)
+{
+    std::vector<InputFrame> inputs(mArena.getSlotCount());
+    for (int player = 0; player < mPlayerCount; ++player)
+    {
+        InputFrame input = player < (int)playerInputs.size() ? playerInputs[player] : InputFrame{};
+        collect(player, input);
+        inputs[player] = isPlayerDown(player) ? InputFrame{} : input;
+    }
 
     std::vector<bool> attacking = chooseAttackers();
-    std::vector<InputFrame> inputs(mArena.getSlotCount());
-    inputs[PLAYER] = isPlayerDefeated() ? InputFrame{} : input;
     for (int slot = 0; slot < mArena.getSlotCount(); ++slot)
     {
-        if (slot != PLAYER && mArena.isActive(slot) && slot < (int)mBrains.size() && mBrains[slot])
+        if (!isPlayer(slot) && mArena.isActive(slot) && slot < (int)mBrains.size() && mBrains[slot])
         {
             bool allowed = attacking[slot] && !isPlayerDefeated();
             inputs[slot] = mBrains[slot]->think(mArena, slot, allowed);
@@ -239,7 +352,7 @@ void Encounter::tick(const InputFrame& playerInput)
 
     for (int slot = 0; slot < mArena.getSlotCount() && slot < (int)mDazedFrames.size(); ++slot)
     {
-        if (slot == PLAYER || !mArena.isActive(slot))
+        if (isPlayer(slot) || !mArena.isActive(slot))
         {
             continue;
         }
@@ -261,7 +374,7 @@ void Encounter::tick(const InputFrame& playerInput)
             if (mSettings.juvenile != nullptr && mSettings.juvenileEvery > 0 && mReattaches % mSettings.juvenileEvery == 0)
             {
                 // It drops off on the side toward the player
-                float side = mArena.getFighter(PLAYER).getX() >= enemy.getX() ? 1.0f : -1.0f;
+                float side = nearestPlayerX(enemy.getX()) >= enemy.getX() ? 1.0f : -1.0f;
                 float x = std::clamp(enemy.getX() + side * kJuvenileOffset, mArena.getBoundsLeft(), mArena.getBoundsRight());
                 addEnemy(*mSettings.juvenile, x, side > 0.0f ? 1 : -1, true);
             }

@@ -105,27 +105,61 @@ void StageScene::loadData()
     mPlayerData = std::move(player);
     mStages = std::move(stages);
     mEnemyData = std::move(enemies);
+    makeDirector();
+}
+
+void StageScene::makeDirector()
+{
     std::map<std::string, const CharacterData*> lookup;
     for (const auto& entry : mEnemyData)
     {
         lookup[entry.first] = &entry.second;
     }
-    mDirector = std::make_unique<StageDirector>(mPlayerData, mStages, lookup, (unsigned)GetRandomValue(1, 1 << 30));
+    std::vector<const CharacterData*> players(std::clamp(mSession.players, 1, Encounter::MAX_PLAYERS), &mPlayerData);
+    mDirector = std::make_unique<StageDirector>(players, mStages, lookup, (unsigned)GetRandomValue(1, 1 << 30));
+}
+
+MenuInput StageScene::menuInput() const
+{
+    MenuInput input = mInput.getMenuInput();
+    if (twoPlayers())
+    {
+        const MenuInput& second = mSecondInput.getMenuInput();
+        input.up = input.up || second.up;
+        input.down = input.down || second.down;
+        input.left = input.left || second.left;
+        input.right = input.right || second.right;
+        input.confirm = input.confirm || second.confirm;
+        input.back = input.back || second.back;
+    }
+    return input;
+}
+
+bool StageScene::startPressed() const
+{
+    return mInput.pressedThisFrame(Button::Start) || (twoPlayers() && mSecondInput.pressedThisFrame(Button::Start));
 }
 
 void StageScene::onEnter()
 {
     mInput.takeGamepadLost();
+    mSecondInput.takeGamepadLost();
+    if (mDirector && mDirector->getPlayerCount() != std::clamp(mSession.players, 1, Encounter::MAX_PLAYERS))
+    {
+        makeDirector();
+    }
     restart();
 }
 
 void StageScene::onResume()
 {
     mInput.resetTicks();
+    mSecondInput.resetTicks();
 }
 
 void StageScene::restart()
 {
+    mSecondInput.resetTicks();
     if (mDirector)
     {
         mDirector->start(mSession.arcadeStage);
@@ -152,14 +186,25 @@ void StageScene::onFixedUpdate(double)
         return;
     }
     mInput.sampleTick();
+    if (twoPlayers())
+    {
+        mSecondInput.sampleTick();
+    }
     ++mTicks;
     Phase before = mDirector->getPhase();
     bool inControl = mMenuMode == MenuMode::None && (before == Phase::Fighting || before == Phase::Moving || before == Phase::Dueling || before == Phase::BossFight);
+    std::vector<InputFrame> inputs;
     if (inControl)
     {
         mInput.markFighting();
+        inputs.push_back(mInput.getCurrent());
+        if (twoPlayers())
+        {
+            mSecondInput.markFighting();
+            inputs.push_back(mSecondInput.getCurrent());
+        }
     }
-    mDirector->tick(inControl ? mInput.getCurrent() : InputFrame{});
+    mDirector->tick(inputs);
     mPopup.tick(mDirector->getEncounter());
     mCues.watch(*mDirector);
     if (mPlayLog && (mPlayLog->observe(*mDirector) || mTicks % 600 == 0))
@@ -232,6 +277,7 @@ void StageScene::closeMenu()
 {
     mMenuMode = MenuMode::None;
     mInput.resetTicks(); // The button that closed the menu shouldn't also attack
+    mSecondInput.resetTicks();
 }
 
 void StageScene::openContinue()
@@ -270,7 +316,7 @@ void StageScene::onUpdate(double, double)
     ++mUiTick;
     if (!mDirector)
     {
-        if (mInput.getMenuInput().confirm || mInput.getMenuInput().back || mInput.pressedThisFrame(Button::Start))
+        if (menuInput().confirm || menuInput().back || startPressed())
         {
             switchTo("title", engine::SceneTransition::fade(0.6f));
         }
@@ -278,20 +324,20 @@ void StageScene::onUpdate(double, double)
     }
     if (mMenuMode == MenuMode::Results || mMenuMode == MenuMode::Continue)
     {
-        mMenu.update(mInput.getMenuInput());
+        mMenu.update(menuInput());
         handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse, mInput.getTouch());
         mSounds.playMenu(mMenu);
         return;
     }
-    if (mInput.takeGamepadLost())
+    if (mInput.takeGamepadLost() || (twoPlayers() && mSecondInput.takeGamepadLost()))
     {
         openPause("Controller disconnected");
         return;
     }
     if (mMenuMode == MenuMode::Commands)
     {
-        const MenuInput& input = mInput.getMenuInput();
-        if (mInput.pressedThisFrame(Button::Start) && !input.back)
+        const MenuInput& input = menuInput();
+        if (startPressed() && !input.back)
         {
             closeMenu();
             return;
@@ -309,8 +355,8 @@ void StageScene::onUpdate(double, double)
     }
     if (mMenuMode == MenuMode::Pause)
     {
-        const MenuInput& input = mInput.getMenuInput();
-        if (mInput.pressedThisFrame(Button::Start) || input.back || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
+        const MenuInput& input = menuInput();
+        if (startPressed() || input.back || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
         {
             mSounds.play("menu_back");
             closeMenu();
@@ -321,12 +367,12 @@ void StageScene::onUpdate(double, double)
         mSounds.playMenu(mMenu);
         return;
     }
-    if (mInput.pressedThisFrame(Button::Start))
+    if (startPressed())
     {
         openPause("");
         return;
     }
-    if (mDirector->getPhase() == Phase::StageClear && mInput.getMenuInput().confirm)
+    if (mDirector->getPhase() == Phase::StageClear && menuInput().confirm)
     {
         mDirector->advance();
         if (mDirector->getPhase() == Phase::Complete)
@@ -386,7 +432,7 @@ void StageScene::drawWorld() const
             LakeBackdrop::draw(std::round(cameraX), (float)getTime());
         }
         drawBossBehind(boss, cameraX, mUiTick);
-        drawEncounter(mDirector->getEncounter(), cameraX, (int)mTicks, mUiTick, mShowBoxes, false, false, !bagged);
+        drawEncounter(mDirector->getEncounter(), cameraX, (int)mTicks, mUiTick, mShowBoxes, false, false, bagged ? boss.getHeldSlot() : -1);
         drawBossHands(boss, cameraX, mUiTick, mShowBoxes);
         if (shaking)
         {
@@ -415,8 +461,7 @@ void StageScene::drawHud() const
     std::string where = TextFormat("STAGE %d-%d", mDirector->getStageIndex() + 1, mDirector->getScreenIndex() + 1);
     if (mDirector->isBossStage())
     {
-        const Fighter& player = mDirector->getEncounter().getArena().getFighter(Encounter::PLAYER);
-        drawBossHud(mDirector->getBoss(), player, mDirector->getScore(), (int)mTicks);
+        drawBossHud(mDirector->getBoss(), mDirector->getEncounter(), mDirector->getScore(), (int)mTicks);
         where = TextFormat("STAGE %d", mDirector->getStageIndex() + 1);
     }
     else
@@ -438,14 +483,25 @@ void StageScene::drawHud() const
 
 void StageScene::drawDuelHud() const
 {
-    // Health bars facing each other across the top, round wins under them, and the timer between
+    // Health bars facing each other across the top, a row for each pair, round wins under them, and the timer between
     const Arena& arena = mDirector->getEncounter().getArena();
-    const Fighter& player = arena.getFighter(Encounter::PLAYER);
-    const Fighter& rival = arena.getFighter(mDirector->getRivalSlot());
+    const std::vector<int>& rivals = mDirector->getRivalSlots();
+    bool two = twoPlayers();
     const float barWidth = 160.0f;
     float rivalX = PixelCanvas::WIDTH - 8.0f - barWidth;
-    drawHealthBar(8.0f, 6.0f, barWidth, (float)player.getHealth() / player.getMaxHealth(), true, player.getData().name.c_str());
-    drawHealthBar(rivalX, 6.0f, barWidth, (float)rival.getHealth() / rival.getMaxHealth(), false, rival.getData().name.c_str());
+    const float meterWidth = 72.0f;
+    for (int row = 0; row < (int)rivals.size(); ++row)
+    {
+        const Fighter& player = arena.getFighter(row);
+        const Fighter& rival = arena.getFighter(rivals[row]);
+        float y = 6.0f + 24.0f * (float)row;
+        std::string name = two ? std::string(row == 0 ? "P1 " : "P2 ") + player.getData().name : player.getData().name;
+        drawHealthBar(8.0f, y, barWidth, (float)player.getHealth() / player.getMaxHealth(), true, name.c_str());
+        drawHealthBar(rivalX, y, barWidth, (float)rival.getHealth() / rival.getMaxHealth(), false, rival.getData().name.c_str());
+        float meterY = PixelCanvas::HEIGHT - 8.0f - 10.0f * (float)row;
+        drawMeterBar(8.0f, meterY, meterWidth, player.getMeter(), false, (int)mTicks);
+        drawMeterBar(PixelCanvas::WIDTH - 8.0f - meterWidth, meterY, meterWidth, rival.getMeter(), true, (int)mTicks);
+    }
     for (int round = 0; round < mDirector->getRoundsToWin(); ++round)
     {
         int playerPip = 8 + (int)barWidth - 6 - round * 9;
@@ -458,11 +514,6 @@ void StageScene::drawDuelHud() const
     }
     int seconds = mDirector->getRoundSecondsLeft();
     drawShadowTextCentred(std::to_string(seconds), 4, seconds <= 10 ? kHudWarning : kHudText, 20);
-
-    const float meterWidth = 72.0f;
-    const float meterY = PixelCanvas::HEIGHT - 8.0f;
-    drawMeterBar(8.0f, meterY, meterWidth, player.getMeter(), false, (int)mTicks);
-    drawMeterBar(PixelCanvas::WIDTH - 8.0f - meterWidth, meterY, meterWidth, rival.getMeter(), true, (int)mTicks);
 }
 
 void StageScene::drawRoundCard() const
@@ -475,7 +526,7 @@ void StageScene::drawRoundCard() const
         // The rival steps up before the first round
         float alpha = std::min({ 1.0f, frame / 15.0f, (roundStart - frame) / 15.0f });
         DrawRectangle(0, 62, PixelCanvas::WIDTH, 50, Fade(kHudShadow, 0.6f * alpha));
-        drawShadowTextCentred("A RIVAL BLOCKS THE SHORE", 68, Fade(kHudText, alpha));
+        drawShadowTextCentred(twoPlayers() ? "RIVALS BLOCK THE SHORE" : "A RIVAL BLOCKS THE SHORE", 68, Fade(kHudText, alpha));
         std::string name = mDirector->getEncounter().getArena().getFighter(mDirector->getRivalSlot()).getData().name;
         std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return (char)std::toupper(c); });
         drawShadowTextCentred(name, 84, Fade(kHudWarning, alpha), 20);
@@ -542,7 +593,7 @@ void StageScene::drawHints() const
     }
     int within = frame % kHintFrames;
     float alpha = std::min({ 1.0f, within / 20.0f, (kHintFrames - within) / 20.0f });
-    int y = mDirector->isBossStage() ? 86 : 46; // Below the hovering hands
+    int y = mDirector->isBossStage() ? 86 : (twoPlayers() ? 58 : 46); // Below the hovering hands, or the second health bar
     drawShadowTextCentred(hints[index], y, Fade(kHudText, alpha));
 }
 

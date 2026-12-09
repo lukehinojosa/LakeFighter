@@ -29,6 +29,13 @@ struct FighterLook
     bool striped = false; // Zigzag bands like a zebra mussel, instead of rays like a lampmussel
 };
 
+// The players' lampmussels: the first golden, the second a mossier green, so two can be told apart
+const FighterLook& playerLook(int player);
+Color playerColor(int player); // For their tags and labels
+
+// "P1" or "P2" bobbing over a player's head, in their colour
+void drawPlayerTag(const Fighter& fighter, const StageView& view, int player);
+
 // shake nudges the body sideways, for the freeze frames of a hit
 void drawFighter(const Fighter& fighter, const StageView& view, const FighterLook& look, float shake);
 
