@@ -7,9 +7,10 @@
 #include <engine/Audio.h>
 
 #include "../ui/Menu.h"
+#include "MusicFade.h"
 #include "SoundSettings.h"
 
-// The game's sound effects, loaded from config/sounds.yaml and assets/sounds. Plays them by name.
+// The game's sound effects and music, set up by config/sounds.yaml. Plays them by name.
 class SoundBank
 {
 public:
@@ -17,7 +18,7 @@ public:
 
     void load();
 
-    // Picks up edits to the volumes without reloading the sounds
+    // Picks up edits to the volumes and choice of music without reloading the sounds
     void reloadSettings();
 
     void play(const std::string& name);
@@ -26,8 +27,18 @@ public:
     // Whatever the player just did in a menu
     void playMenu(Menu& menu);
 
+    // Fades to a track, which loops until another takes over. Asking for the one already playing lets it carry on.
+    void playMusic(const std::string& name);
+    void playBackground();
+    void playEnding();
+
+    // Call every frame, to ease the music under jingles
+    void update(float dt);
+
 private:
     engine::AudioManager& mAudio;
     SoundSettings mSettings;
     std::map<std::string, double> mLastPlayed;
+    MusicFade mFade;
+    std::string mTrack; // What should be playing, once any fade is done
 };

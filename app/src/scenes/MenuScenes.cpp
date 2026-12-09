@@ -19,6 +19,7 @@ void TitleScene::onEnter()
     mLastMouse = GetMousePosition();
     buildMainMenu();
     mMenu.takeFeedback();
+    mSounds.playBackground();
 }
 
 void TitleScene::startArcade(int stage)

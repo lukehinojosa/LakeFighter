@@ -1,9 +1,19 @@
-# Sound effects, played from assets/sounds/<name>.wav. The files are already balanced against each other by
-# tools/make_sounds.py, so every volume starts at 1; change one here to taste and press F5 in a fight to hear it.
-#   volume  0 to 2, for that sound (the first one is for all of them)
+# Music, looped from assets/music/<name>.ogg, and sound effects, played from assets/sounds/<name>.wav. The files are
+# already balanced by tools/make_music.py and tools/make_sounds.py, so every volume starts at 1; change one here to
+# taste and press F5 in a fight to hear it.
+#   volume  0 to 2, for that sound (the first one is for all effects)
 #   vary    how far its pitch wanders each time, such as 0.05 for 5 percent up or down
+#   duck    seconds the music drops under it, to the ducked_music level
 
 volume: 1.0
+ducked_music: 0.35 # 0 to 1
+
+music:
+  main: {volume: 1.0}
+  victory: {volume: 1.0}
+
+background: main # plays everywhere else
+ending: victory # plays once the last boss is beaten
 
 sounds:
   hit_light: {volume: 1.0, vary: 0.05}
@@ -46,9 +56,9 @@ sounds:
   tally_tick: {volume: 1.0}
   continue_tick: {volume: 1.0}
   go: {volume: 1.0}
-  stage_start: {volume: 1.0}
+  stage_start: {volume: 1.0, duck: 1.6}
   round_start: {volume: 1.0}
   fight: {volume: 1.0}
-  stage_clear: {volume: 1.0}
-  game_over: {volume: 1.0}
-  victory: {volume: 1.0}
+  stage_clear: {volume: 1.0, duck: 2.6}
+  game_over: {volume: 1.0, duck: 2.6}
+  victory: {volume: 1.0, duck: 4.6}

@@ -265,7 +265,8 @@ void SoundCues::watchPhase(const StageDirector& director)
 {
     Phase phase = director.getPhase();
     bool changed = !mSeenPhase || phase != mPhase;
-    if (changed)
+    bool hasEndingMusic = director.isBossStage() && (phase == Phase::StageClear || phase == Phase::Complete);
+    if (changed && !hasEndingMusic)
     {
         add(phaseSound(phase));
     }

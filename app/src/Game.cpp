@@ -40,6 +40,7 @@ void Game::onInit()
 #endif
 
     mSounds.load();
+    mSounds.playBackground();
     mCanvas.load();
     getScenes().add<TitleScene>("title", mSession, mPlayerInput, mCanvas, mSounds);
     getScenes().add<ControllerTestScene>("controllertest", mPlayerInput, mCanvas);
@@ -54,7 +55,8 @@ void Game::onShutdown()
     mCanvas.unload();
 }
 
-void Game::onBeginFrame(double)
+void Game::onBeginFrame(double frameDt)
 {
+    mSounds.update((float)frameDt);
     mPlayerInput.beginFrame();
 }

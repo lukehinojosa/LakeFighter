@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/MusicFade.h"
 #include "audio/SoundCues.h"
 #include "audio/SoundSettings.h"
 #include "combat/MoveData.h"
@@ -78,6 +79,13 @@ TEST_CASE("Every sound has a file, and every sound the game asks for exists")
     {
         INFO(entry.first);
         CHECK(std::filesystem::exists(kAssets + "/sounds/" + entry.first + ".wav"));
+    }
+    CHECK(settings.music.count(settings.background) == 1);
+    CHECK(settings.music.count(settings.ending) == 1);
+    for (const auto& entry : settings.music)
+    {
+        INFO(entry.first);
+        CHECK(std::filesystem::exists(kAssets + "/music/" + entry.first + ".ogg"));
     }
     for (const char* name : { "lampsilis", "striker", "veliger", "lasher", "spitter", "colony", "dreissena" })
     {
@@ -224,4 +232,70 @@ TEST_CASE("Menus report moving and choosing once each")
     CHECK(menu.takeFeedback() == Menu::Feedback::Chose);
     menu.select(menu.getSelected());
     CHECK(menu.takeFeedback() == Menu::Feedback::None);
+}
+
+TEST_CASE("Music eases down under a jingle and back up after it")
+{
+    MusicFade fade;
+    fade.update(0.1f, 0.4f);
+    CHECK(fade.getLevel() == doctest::Approx(1.0f));
+
+    fade.duck(1.0f);
+    fade.duck(0.2f); // A shorter jingle on top
+    fade.update(0.05f, 0.4f);
+    CHECK(fade.getLevel() < 1.0f);
+    CHECK(fade.getLevel() > 0.4f);
+    for (int i = 0; i < 8; ++i)
+    {
+        fade.update(0.1f, 0.4f);
+    }
+    CHECK(fade.getLevel() == doctest::Approx(0.4f));
+    for (int i = 0; i < 20; ++i)
+    {
+        fade.update(0.1f, 0.4f);
+    }
+    CHECK(fade.getLevel() == doctest::Approx(1.0f));
+}
+
+TEST_CASE("Music fades out before another track starts")
+{
+    MusicFade fade;
+    fade.leaveTrack();
+    fade.update(0.5f, 1.0f);
+    CHECK(fade.getLevel() < 1.0f);
+    CHECK_FALSE(fade.isTrackOver());
+    fade.update(0.6f, 1.0f);
+    CHECK(fade.isTrackOver());
+    CHECK(fade.getLevel() == doctest::Approx(0.0f));
+
+    fade.startTrack();
+    CHECK_FALSE(fade.isTrackOver());
+    CHECK(fade.getLevel() == doctest::Approx(1.0f));
+}
+
+TEST_CASE("Beating the boss leaves the jingles out for the ending music")
+{
+    CharacterData player = loadFighter("lampsilis");
+    StageData stage;
+    REQUIRE(loadStageFile(kConfig + "/stages/stage4.yaml", stage).empty());
+    stage.boss.grabChance = 0.0f;
+    stage.boss.health = 1;
+    std::vector<StageData> stages = { stage };
+    StageDirector director(player, stages, std::map<std::string, const CharacterData*>{});
+    SoundCues cues;
+    std::vector<std::string> heard;
+    bool bossDown = false;
+    for (int step = 0; step < 8000 && director.getPhase() != StageDirector::Phase::Complete; ++step)
+    {
+        director.getEncounter().getArena().getFighter(Encounter::PLAYER).setHealth(1000);
+        director.tick(step % 20 == 0 ? press(Button::HS) : InputFrame{});
+        bossDown = bossDown || director.getPhase() == StageDirector::Phase::BossDown;
+        cues.watch(director);
+        std::vector<std::string> names = cues.take();
+        heard.insert(heard.end(), names.begin(), names.end());
+    }
+    CHECK(bossDown);
+    CHECK(director.getPhase() == StageDirector::Phase::Complete);
+    CHECK(countOf(heard, "stage_clear") == 0);
+    CHECK(countOf(heard, "victory") == 0);
 }

@@ -7,6 +7,11 @@
 
 namespace engine
 {
+    namespace
+    {
+        const int kMusicBufferFrames = 16384; // Enough music queued to play through a slow frame
+    }
+
     Wave makeTone(const ToneSettings& settings)
     {
         Wave wave{};
@@ -180,7 +185,9 @@ namespace engine
         {
             return false;
         }
+        SetAudioStreamBufferSizeDefault(kMusicBufferFrames);
         Music music = LoadMusicStream(path.c_str());
+        SetAudioStreamBufferSizeDefault(0);
         if (music.frameCount == 0)
         {
             return false;

@@ -19,10 +19,12 @@ function(template_add_data_dir target sourceDir name)
         target_link_options(${target} PRIVATE "SHELL:--preload-file \"${sourceDir}@/${name}\"")
         set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS ${sourceDir})
     else()
-        add_custom_command(TARGET ${target} POST_BUILD
+        # Its own target, so edited data is copied even when no code changed
+        add_custom_target(${target}_${name}_data
             COMMAND ${CMAKE_COMMAND} -E copy_directory "${sourceDir}" "$<TARGET_FILE_DIR:${target}>/${name}"
             COMMENT "Copying ${name} for ${target}"
         )
+        add_dependencies(${target} ${target}_${name}_data)
     endif()
 endfunction()
 

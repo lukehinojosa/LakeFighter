@@ -20,14 +20,27 @@ void SoundBank::load()
             TraceLog(LOG_WARNING, "SOUND: couldn't load %s", path.c_str());
         }
     }
+    for (const auto& entry : mSettings.music)
+    {
+        std::string path = "assets/music/" + entry.first + ".ogg";
+        if (!mAudio.loadMusic(entry.first, path))
+        {
+            TraceLog(LOG_WARNING, "SOUND: couldn't load %s", path.c_str());
+        }
+    }
 }
 
 void SoundBank::reloadSettings()
 {
+    std::string before = mSettings.background;
     std::string error = loadSoundSettings(core::Config::findFile("sounds.yaml"), mSettings);
     if (!error.empty())
     {
         TraceLog(LOG_WARNING, "SOUND: %s", error.c_str());
+    }
+    else if (mSettings.background != before && mTrack == before)
+    {
+        playBackground();
     }
 }
 
@@ -48,6 +61,7 @@ void SoundBank::play(const std::string& name)
     const SoundSetting& setting = found->second;
     float pitch = 1.0f + setting.vary * (float)GetRandomValue(-100, 100) / 100.0f;
     mAudio.playSound(name, mSettings.volume * setting.volume, pitch);
+    mFade.duck(setting.duck);
 }
 
 void SoundBank::play(const std::vector<std::string>& names)
@@ -55,6 +69,49 @@ void SoundBank::play(const std::vector<std::string>& names)
     for (const std::string& name : names)
     {
         play(name);
+    }
+}
+
+void SoundBank::playMusic(const std::string& name)
+{
+    mTrack = name;
+    if (mAudio.getCurrentMusic().empty())
+    {
+        mAudio.playMusic(name);
+        mFade.startTrack();
+    }
+    else if (mAudio.getCurrentMusic() != name)
+    {
+        mFade.leaveTrack();
+    }
+    else
+    {
+        mFade.startTrack(); // It may have been on its way out
+    }
+}
+
+void SoundBank::playBackground()
+{
+    playMusic(mSettings.background);
+}
+
+void SoundBank::playEnding()
+{
+    playMusic(mSettings.ending);
+}
+
+void SoundBank::update(float dt)
+{
+    mFade.update(dt, mSettings.duckedMusic);
+    if (mFade.isTrackOver())
+    {
+        mAudio.playMusic(mTrack);
+        mFade.startTrack();
+    }
+    auto found = mSettings.music.find(mAudio.getCurrentMusic());
+    if (found != mSettings.music.end())
+    {
+        mAudio.setMusicVolume(found->second * mFade.getLevel());
     }
 }
 
