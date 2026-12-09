@@ -5,6 +5,8 @@
 
 #include <engine/Scene.h>
 
+#include "../audio/SoundBank.h"
+#include "../audio/SoundCues.h"
 #include "../input/PlayerInput.h"
 #include "../stage/Encounter.h"
 #include "../ui/EncounterView.h"
@@ -17,7 +19,7 @@
 class SkirmishScene : public engine::Scene
 {
 public:
-    SkirmishScene(PlayerInput& input, PixelCanvas& canvas) : mInput(input), mCanvas(canvas) {}
+    SkirmishScene(PlayerInput& input, PixelCanvas& canvas, SoundBank& sounds) : mInput(input), mCanvas(canvas), mSounds(sounds) {}
 
 private:
     enum class Phase
@@ -46,6 +48,8 @@ private:
 
     PlayerInput& mInput;
     PixelCanvas& mCanvas;
+    SoundBank& mSounds;
+    SoundCues mCues;
 
     CharacterData mPlayerData;
     CharacterData mEnemyData;

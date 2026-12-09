@@ -165,6 +165,7 @@ namespace
         {
             throw std::runtime_error(where + ": specials and supers need an input, such as input: 236S");
         }
+        readValue(node, "sound", move.sound);
         readValue(node, "meter_cost", move.meterCost);
         readValue(node, "super_freeze", move.superFreeze);
         move.invincible = readRange(node["invincible"], where);

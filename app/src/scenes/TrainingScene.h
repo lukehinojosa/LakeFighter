@@ -8,6 +8,8 @@
 #include <engine/Scene.h>
 
 #include "../Session.h"
+#include "../audio/SoundBank.h"
+#include "../audio/SoundCues.h"
 #include "../combat/Arena.h"
 #include "../input/PlayerInput.h"
 #include "../ui/FighterView.h"
@@ -21,7 +23,7 @@
 class TrainingScene : public engine::Scene
 {
 public:
-    TrainingScene(Session& session, PlayerInput& input, PixelCanvas& canvas) : mSession(session), mInput(input), mCanvas(canvas) {}
+    TrainingScene(Session& session, PlayerInput& input, PixelCanvas& canvas, SoundBank& sounds) : mSession(session), mInput(input), mCanvas(canvas), mSounds(sounds) {}
 
 private:
     enum class DummyStance
@@ -70,6 +72,8 @@ private:
     Session& mSession;
     PlayerInput& mInput;
     PixelCanvas& mCanvas;
+    SoundBank& mSounds;
+    SoundCues mCues;
     InputDisplay mDisplay;
     long long mTicks = 0;
 

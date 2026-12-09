@@ -111,6 +111,7 @@ void StageScene::restart()
         mDirector->start(mSession.arcadeStage);
         mPopup.reset(mDirector->getEncounter());
     }
+    mCues.reset();
     mInput.resetTicks();
     mTicks = 0;
     mMenuMode = MenuMode::None;
@@ -128,6 +129,8 @@ void StageScene::onFixedUpdate(double)
     bool inControl = mMenuMode == MenuMode::None && (before == Phase::Fighting || before == Phase::Moving || before == Phase::Dueling || before == Phase::BossFight);
     mDirector->tick(inControl ? mInput.getCurrent() : InputFrame{});
     mPopup.tick(mDirector->getEncounter());
+    mCues.watch(*mDirector);
+    mSounds.play(mCues.take());
 
     Phase after = mDirector->getPhase();
     if (after == before)
@@ -156,6 +159,7 @@ void StageScene::openMenu(MenuMode mode, float top)
 
 void StageScene::openPause(const std::string& reason)
 {
+    mSounds.play("pause");
     openMenu(MenuMode::Pause, 60.0f);
     mPauseReason = reason;
     mMenu.addAction("Resume", [this]() { closeMenu(); });
@@ -209,6 +213,7 @@ void StageScene::onUpdate(double, double)
     {
         mMenu.update(mInput.getMenuInput());
         handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse);
+        mSounds.playMenu(mMenu);
         return;
     }
     if (mInput.takeGamepadLost())
@@ -221,11 +226,13 @@ void StageScene::onUpdate(double, double)
         const MenuInput& input = mInput.getMenuInput();
         if (mInput.pressedThisFrame(Button::Start) || input.back || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
         {
+            mSounds.play("menu_back");
             closeMenu();
             return;
         }
         mMenu.update(input);
         handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse);
+        mSounds.playMenu(mMenu);
         return;
     }
     if (mInput.pressedThisFrame(Button::Start))
@@ -244,6 +251,7 @@ void StageScene::onUpdate(double, double)
     if (IsKeyPressed(KEY_F5))
     {
         loadData();
+        mSounds.reloadSettings();
         restart();
     }
 }

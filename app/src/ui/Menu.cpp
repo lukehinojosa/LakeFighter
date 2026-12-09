@@ -49,11 +49,11 @@ Menu::Result Menu::update(const MenuInput& input)
     int count = size();
     if (input.up)
     {
-        mSelected = (mSelected + count - 1) % count;
+        select((mSelected + count - 1) % count);
     }
     if (input.down)
     {
-        mSelected = (mSelected + 1) % count;
+        select((mSelected + 1) % count);
     }
     if (input.left)
     {
@@ -77,6 +77,7 @@ void Menu::activate(int index)
         return;
     }
     mSelected = index;
+    mFeedback = Feedback::Chose;
     Item& item = mItems[index];
     if (item.kind == Kind::Action)
     {
@@ -96,10 +97,12 @@ void Menu::step(int index, int direction)
     Item& item = mItems[index];
     if (item.kind == Kind::Toggle && item.pToggle != nullptr)
     {
+        mFeedback = Feedback::Chose;
         *item.pToggle = !*item.pToggle;
     }
     else if (item.kind == Kind::Choice && item.pChoice != nullptr && !item.options.empty())
     {
+        mFeedback = Feedback::Chose;
         int count = (int)item.options.size();
         *item.pChoice = ((*item.pChoice + direction) % count + count) % count;
     }
@@ -109,8 +112,17 @@ void Menu::select(int index)
 {
     if (index >= 0 && index < size())
     {
+        if (index != mSelected && mFeedback == Feedback::None)
+        {
+            mFeedback = Feedback::Moved;
+        }
         mSelected = index;
     }
+}
+
+Menu::Feedback Menu::takeFeedback()
+{
+    return std::exchange(mFeedback, Feedback::None);
 }
 
 std::string Menu::valueText(int index) const

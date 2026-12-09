@@ -115,6 +115,7 @@ struct MoveData
     std::vector<TimedBox> hurtboxes;
 
     MoveKind kind = MoveKind::Normal;
+    std::string sound; // Played as the move starts, for specials and supers
     std::string input; // Command text for specials and supers, such as "236LS"
     Command command;
     int meterCost = 0;

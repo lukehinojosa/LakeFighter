@@ -42,6 +42,21 @@ public:
         int frames = 0;
     };
 
+    // Contact made this step, for sounds and effects
+    struct ContactEvent
+    {
+        enum class Kind
+        {
+            Hit,
+            Block,
+            ThrowTech,
+            Clash // Two projectiles cancelling out
+        };
+
+        Kind kind = Kind::Hit;
+        int damage = 0;
+    };
+
     // No fighters yet: add them with addFighter
     explicit Arena(Settings settings);
 
@@ -97,6 +112,10 @@ public:
 
     // Freezes the action, for hits landed by something other than a fighter
     void addHitstop(int frames) { mHitstop = std::max(mHitstop, frames); }
+
+    // Hands over the contact from the last step, so each is only seen once; anything not taken is dropped
+    std::vector<ContactEvent> takeContacts();
+    void addContact(ContactEvent::Kind kind, int damage) { mContacts.push_back(ContactEvent{ kind, damage }); }
 
     // A projectile that hit something other than a fighter
     void removeProjectile(int index);
@@ -155,6 +174,7 @@ private:
     int mFreeze = 0;
     int mFreezeOwner = 0;
     std::vector<Projectile> mProjectiles;
+    std::vector<ContactEvent> mContacts;
     Grab mGrab;
     int mThrowTechs = 0;
     bool mHasFocus = false;

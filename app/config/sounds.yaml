@@ -1,0 +1,54 @@
+# Sound effects, played from assets/sounds/<name>.wav. The files are already balanced against each other by
+# tools/make_sounds.py, so every volume starts at 1; change one here to taste and press F5 in a fight to hear it.
+#   volume  0 to 2, for that sound (the first one is for all of them)
+#   vary    how far its pitch wanders each time, such as 0.05 for 5 percent up or down
+
+volume: 1.0
+
+sounds:
+  hit_light: {volume: 1.0, vary: 0.05}
+  hit_medium: {volume: 1.0, vary: 0.05}
+  hit_heavy: {volume: 1.0, vary: 0.05}
+  block: {volume: 1.0, vary: 0.05}
+  whoosh_light: {volume: 1.0, vary: 0.07}
+  whoosh_medium: {volume: 1.0, vary: 0.07}
+  whoosh_heavy: {volume: 1.0, vary: 0.07}
+  jump: {volume: 1.0, vary: 0.04}
+  land: {volume: 1.0, vary: 0.06}
+  dash: {volume: 1.0, vary: 0.05}
+  knockdown: {volume: 1.0, vary: 0.05}
+  enemy_down: {volume: 1.0, vary: 0.04}
+  ko: {volume: 1.0}
+  grab: {volume: 1.0, vary: 0.04}
+  throw_tech: {volume: 1.0}
+  special_spit: {volume: 1.0, vary: 0.03}
+  special_rise: {volume: 1.0, vary: 0.03}
+  special_spiral: {volume: 1.0, vary: 0.03}
+  special_roll: {volume: 1.0, vary: 0.03}
+  special_super: {volume: 1.0}
+  meter_full: {volume: 1.0}
+  collect: {volume: 1.0, vary: 0.02}
+  reattach: {volume: 1.0}
+  boss_slam: {volume: 1.0, vary: 0.03}
+  boss_swipe: {volume: 1.0, vary: 0.04}
+  boss_ripple: {volume: 1.0}
+  bag: {volume: 1.0}
+  bag_rustle: {volume: 1.0, vary: 0.12}
+  bag_escape: {volume: 1.0}
+  boss_stagger: {volume: 1.0}
+  quadrat: {volume: 1.0, vary: 0.04}
+  boss_rumble: {volume: 1.0}
+  clipboard: {volume: 1.0}
+  menu_move: {volume: 1.0}
+  menu_select: {volume: 1.0}
+  menu_back: {volume: 1.0}
+  pause: {volume: 1.0}
+  tally_tick: {volume: 1.0}
+  continue_tick: {volume: 1.0}
+  go: {volume: 1.0}
+  stage_start: {volume: 1.0}
+  round_start: {volume: 1.0}
+  fight: {volume: 1.0}
+  stage_clear: {volume: 1.0}
+  game_over: {volume: 1.0}
+  victory: {volume: 1.0}

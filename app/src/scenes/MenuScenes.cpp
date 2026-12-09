@@ -18,6 +18,7 @@ void TitleScene::onEnter()
     mLeaving = false;
     mLastMouse = GetMousePosition();
     buildMainMenu();
+    mMenu.takeFeedback();
 }
 
 void TitleScene::startArcade(int stage)
@@ -99,9 +100,11 @@ void TitleScene::onUpdate(double, double)
     input.back = input.back && mInStageMenu;
     if (mMenu.update(input) == Menu::Result::Back)
     {
+        mSounds.play("menu_back");
         mMenuSwitch = MenuSwitch::Main;
     }
     handleMenuMouse(mMenu, mLayout, mCanvas, mLastMouse);
+    mSounds.playMenu(mMenu);
 
     // Rebuilt only after the menu is done with its items, since an action may be what asked
     if (mMenuSwitch == MenuSwitch::Main)
@@ -111,6 +114,10 @@ void TitleScene::onUpdate(double, double)
     else if (mMenuSwitch == MenuSwitch::Stages)
     {
         buildStageMenu();
+    }
+    if (mMenuSwitch != MenuSwitch::None)
+    {
+        mMenu.takeFeedback(); // Rebuilding the menu isn't the player moving through it
     }
     mMenuSwitch = MenuSwitch::None;
 }

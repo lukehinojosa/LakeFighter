@@ -3,6 +3,7 @@
 #include <engine/Game.h>
 
 #include "Session.h"
+#include "audio/SoundBank.h"
 #include "input/PlayerInput.h"
 #include "ui/PixelCanvas.h"
 
@@ -21,4 +22,5 @@ private:
     Session mSession;
     PlayerInput mPlayerInput;
     PixelCanvas mCanvas;
+    SoundBank mSounds;
 };

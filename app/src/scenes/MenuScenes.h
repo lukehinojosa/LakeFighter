@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "../Session.h"
+#include "../audio/SoundBank.h"
 #include "../input/PlayerInput.h"
 #include "../ui/Menu.h"
 #include "../ui/MenuView.h"
@@ -15,7 +16,7 @@
 class TitleScene : public engine::Scene
 {
 public:
-    TitleScene(Session& session, PlayerInput& input, PixelCanvas& canvas) : mSession(session), mInput(input), mCanvas(canvas) {}
+    TitleScene(Session& session, PlayerInput& input, PixelCanvas& canvas, SoundBank& sounds) : mSession(session), mInput(input), mCanvas(canvas), mSounds(sounds) {}
 
 private:
     enum class MenuSwitch
@@ -37,6 +38,7 @@ private:
     Session& mSession;
     PlayerInput& mInput;
     PixelCanvas& mCanvas;
+    SoundBank& mSounds;
     Menu mMenu;
     MenuLayout mLayout;
     Vector2 mLastMouse{};

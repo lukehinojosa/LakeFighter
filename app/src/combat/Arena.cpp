@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace
 {
@@ -117,6 +118,7 @@ void Arena::tick(const InputFrame& firstInput, const InputFrame& secondInput)
 
 void Arena::tick(const std::vector<InputFrame>& inputs)
 {
+    mContacts.clear();
     const InputFrame none;
     auto inputFor = [&](int slot) -> const InputFrame& { return slot < (int)inputs.size() ? inputs[slot] : none; };
     int count = (int)mSlots.size();
@@ -194,6 +196,11 @@ void Arena::setFocus(float x)
 {
     mHasFocus = true;
     mFocusX = x;
+}
+
+std::vector<Arena::ContactEvent> Arena::takeContacts()
+{
+    return std::exchange(mContacts, {});
 }
 
 void Arena::removeProjectile(int index)
@@ -456,6 +463,7 @@ void Arena::moveProjectiles()
             {
                 gone[a] = true;
                 gone[b] = true;
+                addContact(ContactEvent::Kind::Clash, 0);
             }
         }
     }
@@ -499,6 +507,7 @@ void Arena::updateGrab()
         direction = -direction;
     }
     defender.receiveHit(mGrab.hit, MoveKind::Throw, direction, false);
+    addContact(ContactEvent::Kind::Hit, mGrab.hit.damage);
     mSlots[mGrab.defender].lastAttacker = mGrab.attacker;
     attacker.finishThrow();
     mHitstop = mGrab.hit.hitstop;
@@ -516,6 +525,7 @@ void Arena::breakThrow(int a, int b)
     mGrab.active = false;
     mTracking = false;
     ++mThrowTechs;
+    addContact(ContactEvent::Kind::ThrowTech, 0);
 }
 
 Arena::HitEvent Arena::findHit(int attacker, int targetSlot) const
@@ -666,6 +676,7 @@ void Arena::resolveHits()
         for (const HitEvent& event : hits[attacker])
         {
             getFighter(event.target).receiveHit(*event.pHit, event.kind, getFighter(attacker).getFacing(), event.blocked);
+            addContact(event.blocked ? ContactEvent::Kind::Block : ContactEvent::Kind::Hit, event.pHit->damage);
             mSlots[event.target].lastAttacker = attacker;
             hitstop = std::max(hitstop, event.pHit->hitstop);
         }
@@ -688,6 +699,7 @@ void Arena::resolveHits()
             mSlots[entry.second].lastAttacker = projectile.owner;
         }
         target.receiveHit(projectile.hit, MoveKind::Special, projectile.facing, blocked);
+        addContact(blocked ? ContactEvent::Kind::Block : ContactEvent::Kind::Hit, projectile.hit.damage);
         hitstop = std::max(hitstop, projectile.hit.hitstop);
         startTracking(projectile.owner, entry.second, blocked);
         spent[entry.first] = true;

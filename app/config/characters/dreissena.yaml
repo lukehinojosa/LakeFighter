@@ -148,6 +148,7 @@ moves:
   # Byssal Spike (236 + S): a thread-tipped dart. Light is slow, heavy is fast. One out at a time.
   byssal_spike_ls:
     kind: special
+    sound: special_roll
     input: 236LS
     startup: 12
     active: 2
@@ -168,6 +169,7 @@ moves:
 
   byssal_spike_hs:
     kind: special
+    sound: special_roll
     input: 236HS
     startup: 12
     active: 2
@@ -189,6 +191,7 @@ moves:
   # Byssal Rise (623 + S): rising strike, invincible at the start, wide open if blocked
   byssal_rise_hs:
     kind: special
+    sound: special_rise
     input: 623HS
     startup: 3
     active: 12
@@ -210,6 +213,7 @@ moves:
   # Colony Storm (236236 + S, one full bar): a crushing flurry of shells that ends in a knockdown
   colony_storm:
     kind: super
+    sound: special_super
     input: 236236S
     meter_cost: 1000
     super_freeze: 40

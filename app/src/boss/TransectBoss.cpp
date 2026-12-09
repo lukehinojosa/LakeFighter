@@ -766,6 +766,7 @@ void TransectBoss::hitPlayer(BossHand& hand, int damage, int away)
         away = target.getX() >= hand.x ? 1 : -1;
     }
     target.receiveHit(hit, MoveKind::Special, away, false);
+    mArena.addContact(Arena::ContactEvent::Kind::Hit, damage);
     mArena.addHitstop(kBossHitstop);
 }
 
@@ -846,6 +847,7 @@ void TransectBoss::damageHand(BossHand& hand, const HitData& hit)
     hand.sinceHit = 0;
     hand.hitFlash = kHitFlashFrames;
     ++mHitEvents;
+    mArena.addContact(Arena::ContactEvent::Kind::Hit, hit.damage);
 
     if (isDefeated())
     {

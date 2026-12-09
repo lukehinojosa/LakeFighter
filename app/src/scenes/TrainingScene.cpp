@@ -30,6 +30,7 @@ void TrainingScene::onLoad()
 void TrainingScene::onEnter()
 {
     mPaused = false;
+    mCues.reset();
     ++mSession.trainingVisits;
     mInput.resetTicks();
     mInput.takeGamepadLost(); // A controller unplugged back on the title screen is old news
@@ -105,6 +106,8 @@ void TrainingScene::onFixedUpdate(double)
         }
         recordForLog();
         mArena->tick(mInput.getCurrent(), makeDummyInput());
+        mCues.watch(*mArena);
+        mSounds.play(mCues.take());
         writeLog();
         trackCombo();
         if (mArena->getThrowTechs() != mThrowTechsSeen)
@@ -320,6 +323,7 @@ void TrainingScene::onUpdate(double, double)
     if (IsKeyPressed(KEY_F5))
     {
         loadData();
+        mSounds.reloadSettings();
     }
     if (IsKeyPressed(KEY_F6) && mArena)
     {
@@ -495,6 +499,7 @@ void TrainingScene::openPause(const std::string& reason)
     {
         mLastMouse = GetMousePosition();
     }
+    mSounds.play("pause");
     mPaused = true;
     mPauseReason = reason;
     showPage(PausePage::Main);
@@ -584,6 +589,7 @@ void TrainingScene::updatePause()
         }
         if (input.back || input.confirm || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
         {
+            mSounds.play("menu_back");
             showPage(PausePage::Main, 2);
             return;
         }
@@ -613,6 +619,7 @@ void TrainingScene::updatePause()
     }
     if (backPressed)
     {
+        mSounds.play("menu_back");
         if (mPage == PausePage::Options)
         {
             showPage(PausePage::Main, 1);
@@ -625,6 +632,7 @@ void TrainingScene::updatePause()
     }
     mMenu.update(input);
     handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse);
+    mSounds.playMenu(mMenu);
 }
 
 void TrainingScene::drawPause() const

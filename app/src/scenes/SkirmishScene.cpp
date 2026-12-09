@@ -77,6 +77,7 @@ void SkirmishScene::restart()
     {
         mEncounter->reset();
     }
+    mCues.reset();
     mInput.resetTicks();
     mTicks = 0;
     mPhase = Phase::Fighting;
@@ -99,6 +100,8 @@ void SkirmishScene::onFixedUpdate(double)
     ++mTicks;
     mEncounter->tick(mPhase == Phase::Fighting ? mInput.getCurrent() : InputFrame{});
     mPopup.tick(*mEncounter);
+    mCues.watch(*mEncounter);
+    mSounds.play(mCues.take());
 
     if (mPhase == Phase::Fighting)
     {
@@ -109,6 +112,7 @@ void SkirmishScene::onFixedUpdate(double)
         }
         else if (mEncounter->isCleared())
         {
+            mSounds.play("stage_clear");
             mPhase = Phase::Cleared;
             mPhaseFrames = 0;
         }
@@ -125,6 +129,7 @@ void SkirmishScene::openPause(const std::string& reason)
     {
         mLastMouse = GetMousePosition();
     }
+    mSounds.play("pause");
     mPaused = true;
     mPauseReason = reason;
     mMenu.clear();
@@ -147,6 +152,10 @@ void SkirmishScene::closePause()
 
 void SkirmishScene::showResults()
 {
+    if (mPhase == Phase::Defeated)
+    {
+        mSounds.play("game_over");
+    }
     mResultsShown = true;
     mLastMouse = GetMousePosition();
     mMenu.clear();
@@ -164,6 +173,7 @@ void SkirmishScene::onUpdate(double, double)
     {
         mMenu.update(mInput.getMenuInput());
         handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse);
+        mSounds.playMenu(mMenu);
         return;
     }
     if (mInput.takeGamepadLost())
@@ -176,11 +186,13 @@ void SkirmishScene::onUpdate(double, double)
         const MenuInput& input = mInput.getMenuInput();
         if ((mInput.pressedThisFrame(Button::Start) && !input.back) || input.back || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
         {
+            mSounds.play("menu_back");
             closePause();
             return;
         }
         mMenu.update(input);
         handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse);
+        mSounds.playMenu(mMenu);
         return;
     }
     if (mInput.pressedThisFrame(Button::Start))
@@ -195,6 +207,7 @@ void SkirmishScene::onUpdate(double, double)
     if (IsKeyPressed(KEY_F5))
     {
         loadData();
+        mSounds.reloadSettings();
         restart();
     }
 }

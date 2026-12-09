@@ -24,6 +24,7 @@
 # Specials, the super and the throw add:
 #   kind            normal, special, super or throw; a throw with an input is a command grab
 #   input           the command, facing right: 236LS, 623HS, 214F (any foot), [4]6S (hold back, then forward)
+#   sound           effect played as it starts, named in sounds.yaml
 #   meter_cost      meter spent on starting (a full bar is 1000)
 #   super_freeze    frames everything stops while the super flashes
 #   invincible      [first, last] frames that can't be hit; low_invincible passes over lows only
@@ -327,6 +328,7 @@ moves:
   # Glochidia Burst (236 + S): a cloud of larvae. Light is slow, heavy is fast. One on screen at a time.
   glochidia_burst_ls:
     kind: special
+    sound: special_spit
     input: 236LS
     startup: 12
     active: 2
@@ -347,6 +349,7 @@ moves:
 
   glochidia_burst_ms:
     kind: special
+    sound: special_spit
     input: 236MS
     startup: 12
     active: 2
@@ -367,6 +370,7 @@ moves:
 
   glochidia_burst_hs:
     kind: special
+    sound: special_spit
     input: 236HS
     startup: 12
     active: 2
@@ -388,6 +392,7 @@ moves:
   # Undertow Rise (623 + S): rising anti-air, invincible at the start, and wide open if blocked
   undertow_rise_ls:
     kind: special
+    sound: special_rise
     input: 623LS
     startup: 3
     active: 10
@@ -408,6 +413,7 @@ moves:
 
   undertow_rise_ms:
     kind: special
+    sound: special_rise
     input: 623MS
     startup: 3
     active: 10
@@ -428,6 +434,7 @@ moves:
 
   undertow_rise_hs:
     kind: special
+    sound: special_rise
     input: 623HS
     startup: 3
     active: 12
@@ -449,6 +456,7 @@ moves:
   # Siphon Spiral (214 + F): a spinning advance that passes over low attacks. Two hits.
   siphon_spiral_lf:
     kind: special
+    sound: special_spiral
     input: 214LF
     startup: 8
     active: 14
@@ -475,6 +483,7 @@ moves:
 
   siphon_spiral_mf:
     kind: special
+    sound: special_spiral
     input: 214MF
     startup: 8
     active: 14
@@ -501,6 +510,7 @@ moves:
 
   siphon_spiral_hf:
     kind: special
+    sound: special_spiral
     input: 214HF
     startup: 8
     active: 18
@@ -528,6 +538,7 @@ moves:
   # Shell Roll (hold back, then forward + S): rolls across the floor and stops on contact
   shell_roll_ls:
     kind: special
+    sound: special_roll
     input: "[4]6LS"
     startup: 6
     active: 20
@@ -547,6 +558,7 @@ moves:
 
   shell_roll_ms:
     kind: special
+    sound: special_roll
     input: "[4]6MS"
     startup: 6
     active: 22
@@ -566,6 +578,7 @@ moves:
 
   shell_roll_hs:
     kind: special
+    sound: special_roll
     input: "[4]6HS"
     startup: 6
     active: 24
@@ -586,6 +599,7 @@ moves:
   # Lure Frenzy (236236 + S, one full bar): the lure flashes and pulls the opponent in, then a barrage of hits
   lure_frenzy:
     kind: super
+    sound: special_super
     input: 236236S
     meter_cost: 1000
     super_freeze: 40

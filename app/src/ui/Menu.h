@@ -34,6 +34,14 @@ public:
         Back
     };
 
+    // What the player just did, for a sound
+    enum class Feedback
+    {
+        None,
+        Moved,
+        Chose
+    };
+
     void clear();
     void addAction(std::string label, std::function<void()> onSelect);
     void addToggle(std::string label, bool* pValue);
@@ -46,6 +54,10 @@ public:
     void activate(int index);
 
     void select(int index);
+
+    // The last thing done since this was asked
+    Feedback takeFeedback();
+
     int getSelected() const { return mSelected; }
     int size() const { return (int)mItems.size(); }
     const Item& getItem(int index) const { return mItems[index]; }
@@ -58,4 +70,5 @@ private:
 
     std::vector<Item> mItems;
     int mSelected = 0;
+    Feedback mFeedback = Feedback::None;
 };

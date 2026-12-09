@@ -8,6 +8,8 @@
 #include <engine/Scene.h>
 
 #include "../Session.h"
+#include "../audio/SoundBank.h"
+#include "../audio/SoundCues.h"
 #include "../input/PlayerInput.h"
 #include "../stage/StageDirector.h"
 #include "../ui/EncounterView.h"
@@ -20,7 +22,7 @@
 class StageScene : public engine::Scene
 {
 public:
-    StageScene(Session& session, PlayerInput& input, PixelCanvas& canvas) : mSession(session), mInput(input), mCanvas(canvas) {}
+    StageScene(Session& session, PlayerInput& input, PixelCanvas& canvas, SoundBank& sounds) : mSession(session), mInput(input), mCanvas(canvas), mSounds(sounds) {}
 
 private:
     enum class MenuMode
@@ -61,6 +63,8 @@ private:
     Session& mSession;
     PlayerInput& mInput;
     PixelCanvas& mCanvas;
+    SoundBank& mSounds;
+    SoundCues mCues;
 
     CharacterData mPlayerData;
     std::map<std::string, CharacterData> mEnemyData; // By character file name

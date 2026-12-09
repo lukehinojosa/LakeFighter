@@ -15,7 +15,7 @@
 #include "scenes/StageScene.h"
 #include "scenes/TrainingScene.h"
 
-Game::Game(engine::GameConfig config) : engine::Game(std::move(config)), mPlayerInput(getInput())
+Game::Game(engine::GameConfig config) : engine::Game(std::move(config)), mPlayerInput(getInput()), mSounds(getAudio())
 {
 }
 
@@ -39,12 +39,13 @@ void Game::onInit()
     }
 #endif
 
+    mSounds.load();
     mCanvas.load();
-    getScenes().add<TitleScene>("title", mSession, mPlayerInput, mCanvas);
+    getScenes().add<TitleScene>("title", mSession, mPlayerInput, mCanvas, mSounds);
     getScenes().add<ControllerTestScene>("controllertest", mPlayerInput, mCanvas);
-    getScenes().add<TrainingScene>("training", mSession, mPlayerInput, mCanvas);
-    getScenes().add<StageScene>("arcade", mSession, mPlayerInput, mCanvas);
-    getScenes().add<SkirmishScene>("skirmish", mPlayerInput, mCanvas);
+    getScenes().add<TrainingScene>("training", mSession, mPlayerInput, mCanvas, mSounds);
+    getScenes().add<StageScene>("arcade", mSession, mPlayerInput, mCanvas, mSounds);
+    getScenes().add<SkirmishScene>("skirmish", mPlayerInput, mCanvas, mSounds);
     getScenes().switchTo("title", engine::SceneTransition{ 0.0f, 0.5f });
 }
 

@@ -46,6 +46,7 @@ moves:
   # Veliger spit: a slow projectile after a long windup
   veliger_spit:
     kind: special
+    sound: special_spit
     input: 236HS
     startup: 20
     active: 2

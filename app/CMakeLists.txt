@@ -4,6 +4,8 @@ endif()
 
 # Game logic with no drawing lives in its own library so the unit tests can link it without the rest of the game
 add_library(game_core STATIC
+    src/audio/SoundCues.cpp
+    src/audio/SoundSettings.cpp
     src/combat/Arena.cpp
     src/combat/MoveData.cpp
     src/fighters/EnemyAI.cpp
@@ -28,6 +30,7 @@ template_set_warnings(game_core)
 add_executable(app
     src/main.cpp
     src/Game.cpp
+    src/audio/SoundBank.cpp
     src/scenes/ControllerTestScene.cpp
     src/scenes/MenuScenes.cpp
     src/scenes/SkirmishScene.cpp
