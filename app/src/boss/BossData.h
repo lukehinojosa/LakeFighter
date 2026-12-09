@@ -12,6 +12,7 @@ struct BossData
     int restMin = 60; // Frames between one attack ending and the next starting
     int restMax = 110;
     float grabChance = 0.35f; // The rest are smacks
+    int wadeFrames = 0; // The researcher wading in from far out on the lake before the hands come
 
     int smackTelegraph = 60; // The shadow on the floor before the hand comes down
     int smackTrack = 40; // The shadow follows the player for this long, then holds still
@@ -36,11 +37,11 @@ struct BossData
     int phase2GrabWindup = 30;
     float phase2GrabSpeed = 5.0f;
 
-    int swipeWindup = 50; // Off screen, with the water rippling on the side it will come from
+    int swipeWindup = 50; // Ruggles, the researcher's dog, barking off screen on the side he will run in from
     float swipeSpeed = 7.0f;
     int swipeDamage = 120;
-    int swipePauseFrames = 45; // Stopped on the far side after overshooting
-    float swipeHighChance = 0.5f; // High swipes are crouched under, low ones jumped
+    int swipePauseFrames = 45; // Digging on the far side after overshooting
+    float swipeHighChance = 0.5f; // Leaps are crouched under, runs along the sand jumped
 
     int quadratEveryMin = 300; // Frames between quadrat frames dropping in phase 2
     int quadratEveryMax = 500;

@@ -18,9 +18,10 @@ enum class HandState
     Open, // Left open after a missed or escaped grab
     Staggered,
     Rising,
-    SwipeWindup, // Off screen at the side it will come from
-    SwipeAcross,
-    SwipePause, // Overshot to the far side, open to hits
+    SwipeWindup, // Ruggles barks off screen at the side he will run in from; the hand rests in the water
+    SwipeAcross, // Ruggles running or leaping across, at the hand's place
+    SwipePause, // Ruggles digging on the far side, open to hits
+    SwipeLeave, // Ruggles running off, before the hand comes back
     Withdrawn // Pulled up off screen: between phases, or the fight is over
 };
 
@@ -119,6 +120,16 @@ public:
 
     // The hand holding the player in the bag, or -1, with how far they've mashed toward getting out
     int getHoldingHand() const;
+    float getPlayerX() const;
+
+    // Where the researcher stands, and how far out on the lake he is: 1 when the fight starts, 0 at the shore, and
+    // back out to 1 once he's beaten
+    float getResearcherX() const { return mResearcherX; }
+    float getResearcherDistance() const;
+    bool isResearcherLeaving() const; // Beaten, and wading away with his back to the beach
+    bool isWadingIn() const { return mWade > 0; }
+    static constexpr int LEAVE_DELAY = 45; // Frames he stands dazed before turning to go
+    static constexpr int LEAVE_FRAMES = 100;
     float getEscapeProgress() const;
 
     // Counts hits landed on the hands, so a display can notice a new one
@@ -186,6 +197,9 @@ private:
     int mPhaseTicks = 0;
     int mTransition = 0;
     float mPhase2Centre = 0.0f; // Where the researcher stands after repositioning
+    float mResearcherX = 0.0f;
+    int mWade = 0;
+    int mDefeatFrames = 0;
     Quadrat mQuadrat;
     int mQuadratTimer = 0;
     bool mQuadratRolled = false;

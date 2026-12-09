@@ -4,6 +4,7 @@
 // New York side, the open lake, and a beach of sand and rock where the fights happen. Drawn in canvas pixels.
 namespace LakeBackdrop
 {
+    constexpr int HORIZON_Y = 104; // Canvas row where the far shore meets the water
     constexpr int SHORE_Y = 160; // Canvas row where the water meets the beach
     constexpr int FEET_Y = 198; // Canvas row the fighters stand on, where the beach scrolls at the camera's speed
 

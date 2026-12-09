@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "boss/Researcher.h"
 #include "boss/TransectBoss.h"
 #include "combat/Arena.h"
 #include "combat/MoveData.h"
@@ -523,4 +524,79 @@ TEST_CASE("Beating the boss drops the clipboard onto the sand")
     fight.run(120);
     CHECK(fight.boss->getClipboard().landed);
     CHECK(fight.boss->getHand(0).state == HandState::Withdrawn);
+}
+
+TEST_CASE("The researcher stands between his hands, watches the player, and makes faces at what happens")
+{
+    Fight fight(300.0f);
+    fight.begin();
+    ResearcherPose pose = researcherPoseFor(*fight.boss);
+    CHECK(pose.x == doctest::Approx((fight.boss->getHand(0).homeX + fight.boss->getHand(1).homeX) / 2));
+    CHECK(pose.look > 0.0f);
+    CHECK(pose.face == ResearcherFace::Smile);
+
+    fight.boss->getHand(1).sinceHit = 0;
+    CHECK(researcherPoseFor(*fight.boss).face == ResearcherFace::Ouch);
+    fight.boss->getHand(1).sinceHit = 1000;
+
+    fight.boss->startSmack(0);
+    pose = researcherPoseFor(*fight.boss);
+    CHECK(pose.face == ResearcherFace::Focused);
+    CHECK(pose.lean < 0.0f);
+}
+
+TEST_CASE("The researcher wades in from far out before his hands come, and stays put once at the shore")
+{
+    Fight fight;
+    fight.data.wadeFrames = 90;
+    fight.boss = std::make_unique<TransectBoss>(fight.arena, fight.player, fight.data, 0.0f, 384.0f, 3);
+    fight.boss->start();
+    CHECK(fight.boss->getResearcherDistance() == doctest::Approx(1.0f));
+    fight.run(45);
+    CHECK(fight.boss->getResearcherDistance() == doctest::Approx(0.5f));
+    CHECK(fight.boss->getHand(0).state == HandState::Withdrawn);
+    CHECK(fight.boss->getHand(1).state == HandState::Withdrawn);
+    CHECK(fight.boss->getHurtbox(0).right <= fight.boss->getHurtbox(0).left);
+
+    fight.run(45);
+    CHECK(fight.boss->getResearcherDistance() == 0.0f);
+    CHECK(fight.boss->getHand(0).state != HandState::Withdrawn);
+    CHECK(fight.boss->getHand(0).y > 200.0f); // Reaching down from above
+    CHECK(fight.boss->getResearcherX() == doctest::Approx(192.0f));
+}
+
+TEST_CASE("Ruggles digs on the far side, then runs off, and only then does the hand come back")
+{
+    Fight fight(150.0f);
+    fight.begin();
+    fight.boss->startSwipe(0, false);
+    CHECK(researcherPoseFor(*fight.boss).watchingRuggles);
+    CHECK(researcherPoseFor(*fight.boss).leftArmResting);
+    REQUIRE(fight.runUntil(0, HandState::SwipePause));
+    CHECK(fight.boss->getHand(0).x > 300.0f);
+    REQUIRE(fight.runUntil(0, HandState::SwipeLeave));
+    CHECK(fight.boss->getHurtbox(0).right <= fight.boss->getHurtbox(0).left);
+    REQUIRE(fight.runUntil(0, HandState::Hover));
+    CHECK(fight.boss->getHand(0).x == doctest::Approx(fight.boss->getHand(0).homeX).epsilon(0.05));
+    CHECK(fight.boss->getHand(0).y > 200.0f); // Coming back down from above
+    CHECK_FALSE(researcherPoseFor(*fight.boss).watchingRuggles);
+}
+
+TEST_CASE("Once beaten, the researcher stands dazed, then turns and wades back out")
+{
+    Fight fight;
+    fight.data.health = 40;
+    fight.data.phase2At = 0.0f;
+    fight.begin();
+    fight.boss->tick(pressing(Button::LS));
+    fight.run(4);
+    REQUIRE(fight.boss->isDefeated());
+    CHECK(fight.boss->getResearcherDistance() == 0.0f);
+    CHECK_FALSE(researcherPoseFor(*fight.boss).facingAway);
+    fight.run(TransectBoss::LEAVE_DELAY + TransectBoss::LEAVE_FRAMES / 2);
+    CHECK(researcherPoseFor(*fight.boss).facingAway);
+    CHECK(fight.boss->getResearcherDistance() > 0.3f);
+    fight.run(TransectBoss::LEAVE_FRAMES);
+    CHECK(fight.boss->getResearcherDistance() == 1.0f);
+    CHECK(TransectBoss::LEAVE_DELAY + TransectBoss::LEAVE_FRAMES <= StageDirector::BOSS_DOWN_FRAMES);
 }

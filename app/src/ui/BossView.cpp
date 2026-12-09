@@ -5,16 +5,17 @@
 
 #include <raylib.h>
 
+#include "../boss/Researcher.h"
 #include "FighterView.h"
 #include "Hud.h"
+#include "LakeBackdrop.h"
 #include "PixelCanvas.h"
+#include "ResearcherView.h"
 
 namespace
 {
     const Color kGlove{ 96, 150, 220, 255 };
     const Color kGloveDark{ 52, 88, 150, 255 };
-    const Color kSleeve{ 150, 132, 92, 255 };
-    const Color kSleeveDark{ 104, 90, 60, 255 };
     const Color kBag{ 230, 236, 242, 150 };
     const Color kBagEdge{ 250, 252, 255, 220 };
     const Color kStagger{ 250, 150, 60, 255 };
@@ -29,11 +30,6 @@ namespace
         StageView view;
         view.cameraX = std::round(cameraX);
         return view;
-    }
-
-    float screenCentreX(const TransectBoss& boss)
-    {
-        return (boss.getHand(0).homeX + boss.getHand(1).homeX) / 2;
     }
 
     // Upright, fingers hanging down toward the floor; spread opens them for a grab
@@ -120,24 +116,32 @@ namespace
     }
 
     // Rings spreading in the water at the edge the swipe will come from, at the height it will come in
-    void drawSwipeRipples(const BossHand& hand, const StageView& view)
+    // Ruggles barking just off screen: dust kicked up at the height he will come in at, and the way he will run
+    void drawRugglesComing(const BossHand& hand, const StageView& view)
     {
         int edgeX = hand.side < 0 ? 0 : PixelCanvas::WIDTH;
+        int inward = hand.side < 0 ? 1 : -1;
         float height = hand.swipeHigh ? TransectBoss::SWIPE_HIGH_Y : 0.0f;
         int y = (int)view.toScreen(0.0f, height + TransectBoss::SWIPE_HEIGHT / 2).y;
-        for (int ring = 0; ring < 3; ++ring)
+        for (int puff = 0; puff < 4; ++puff)
         {
-            float radius = (float)((hand.frames + ring * 12) % 36) + 4.0f;
-            Color ripple = Fade(Color{ 220, 240, 255, 255 }, 1.0f - radius / 44.0f);
-            DrawEllipseLines(edgeX, y, radius, radius * 0.45f, ripple);
-            DrawEllipseLines(edgeX, y, radius + 1.0f, radius * 0.45f + 1.0f, ripple);
+            float life = (float)((hand.frames * 2 + puff * 9) % 36) / 36.0f;
+            int px = edgeX + inward * (2 + (int)(life * 16.0f));
+            int py = y + 6 - (int)(life * 10.0f) + (puff % 2) * 4;
+            float radius = 3.0f + life * 4.0f;
+            DrawCircle(px, py, radius, Fade(Color{ 214, 190, 150, 255 }, 0.7f * (1.0f - life)));
         }
-        int inward = hand.side < 0 ? 1 : -1;
+
+        const char* bark = "WOOF!";
+        int barkWidth = MeasureText(bark, 10);
+        int jolt = (hand.frames / 5) % 2;
+        int barkX = hand.side < 0 ? 4 + jolt : PixelCanvas::WIDTH - 4 - barkWidth - jolt;
+        drawShadowText(bark, barkX, y - 22, kHudWarning);
+
         if ((hand.frames / 6) % 2 == 0)
         {
-            // An arrow pointing the way the swipe will travel
-            float tip = (float)(edgeX + inward * 22);
-            float back = (float)(edgeX + inward * 14);
+            float tip = (float)(edgeX + inward * 26);
+            float back = (float)(edgeX + inward * 18);
             Vector2 a{ tip, (float)y };
             Vector2 b{ back, (float)y - 5.0f };
             Vector2 c{ back, (float)y + 5.0f };
@@ -150,11 +154,18 @@ namespace
                 DrawTriangle(a, c, b, kHudWarning);
             }
         }
-        for (int drop = 0; drop < 3; ++drop)
+    }
+
+    // Sand thrown back from where Ruggles digs
+    void drawDigging(Vector2 bottom, int facing, int frames)
+    {
+        DrawEllipse((int)bottom.x + facing * 18, (int)bottom.y, 9.0f, 3.0f, Color{ 150, 116, 74, 255 });
+        for (int clod = 0; clod < 5; ++clod)
         {
-            int dx = 4 + ((hand.frames * 3 + drop * 7) % 14);
-            int dy = ((hand.frames * 2 + drop * 11) % 16) - 8;
-            DrawRectangle(edgeX + inward * dx, y + dy, 2, 2, Fade(RAYWHITE, 0.8f));
+            float life = (float)((frames * 3 + clod * 7) % 20) / 20.0f;
+            float dx = -(float)facing * (6.0f + life * 26.0f + (float)clod * 2.0f);
+            float dy = -life * 22.0f + life * life * 26.0f;
+            DrawRectangle((int)(bottom.x + (float)facing * 16.0f + dx), (int)(bottom.y - 4.0f + dy), 2, 2, Color{ 196, 160, 110, 255 });
         }
     }
 
@@ -231,7 +242,7 @@ namespace
     }
 }
 
-void drawBossBehind(const TransectBoss& boss, float cameraX, int)
+void drawBossBehind(const TransectBoss& boss, float cameraX, int uiTick)
 {
     StageView view = viewFor(cameraX);
 
@@ -243,6 +254,9 @@ void drawBossBehind(const TransectBoss& boss, float cameraX, int)
     {
         DrawRectangle(x, tapeY, 1, 2, Color{ 60, 50, 30, 255 });
     }
+
+    ResearcherPose pose = researcherPoseFor(boss);
+    ResearcherShoulders shoulders = drawResearcher(pose, view.toScreen(pose.x, 0.0f).x, uiTick);
 
     for (int index = 0; index < TransectBoss::HAND_COUNT; ++index)
     {
@@ -257,15 +271,17 @@ void drawBossBehind(const TransectBoss& boss, float cameraX, int)
         }
         if (hand.state == HandState::SwipeWindup)
         {
-            drawSwipeRipples(hand, view);
+            drawRugglesComing(hand, view);
         }
 
-        // The arm runs up off the top of the screen toward the researcher's shoulder
-        Vector2 shoulder = view.toScreen(screenCentreX(boss) + (float)hand.side * 46.0f, 250.0f);
-        float wristY = hand.y + (hand.state == HandState::Holding ? 64.0f : 28.0f);
-        Vector2 wrist = view.toScreen(hand.x, wristY);
-        DrawLineEx(shoulder, wrist, 13.0f, kSleeveDark);
-        DrawLineEx(shoulder, wrist, 10.0f, kSleeve);
+        // The arm reaches from his shoulder to the hand, unless it's resting in the water at his side
+        bool resting = hand.side < 0 ? pose.leftArmResting : pose.rightArmResting;
+        if (!resting)
+        {
+            Vector2 shoulder = hand.side < 0 ? shoulders.left : shoulders.right;
+            float wristY = hand.y + (hand.state == HandState::Holding ? 64.0f : 28.0f);
+            drawResearcherArm(shoulder, view.toScreen(hand.x, wristY));
+        }
     }
 
     // The shadow of a quadrat about to land
@@ -306,10 +322,22 @@ void drawBossHands(const TransectBoss& boss, float cameraX, int uiTick, bool sho
             }
             break;
         case HandState::GrabSweep:
-        case HandState::SwipeAcross:
-        case HandState::SwipePause:
             drawReachingHand(bottom, hand.sweepDirection, flash);
             break;
+        case HandState::SwipeAcross:
+        case HandState::SwipeLeave:
+            drawRuggles(bottom, hand.sweepDirection, hand.swipeHigh && hand.state == HandState::SwipeAcross ? RugglesMove::Leap : RugglesMove::Run, uiTick, flash);
+            break;
+        case HandState::SwipePause:
+            if (hand.y <= 0.0f)
+            {
+                drawDigging(bottom, hand.sweepDirection, uiTick);
+            }
+            drawRuggles(bottom, hand.sweepDirection, hand.y > 0.0f ? RugglesMove::Leap : RugglesMove::Dig, uiTick, flash);
+            break;
+        case HandState::SwipeWindup:
+        case HandState::Withdrawn:
+            break; // Off screen
         case HandState::Open:
             drawReachingHand(bottom, hand.sweepDirection, flash);
             break;

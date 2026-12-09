@@ -48,6 +48,7 @@ namespace
         BossData boss;
         readOptional(node, "health", boss.health);
         readOptional(node, "stagger", boss.staggerMax);
+        readOptional(node, "wade_in", boss.wadeFrames);
         readOptional(node, "stagger_frames", boss.staggerFrames);
         readOptional(node, "grab_chance", boss.grabChance);
         if (const YAML::Node rest = node["rest"])

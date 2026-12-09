@@ -2,7 +2,8 @@
 
 #include "../boss/TransectBoss.h"
 
-// The arms reaching down from above the screen, shadows of coming smacks and quadrats, and ripples of coming swipes.
+// The researcher standing in the lake with his arms reaching to the hands, shadows of coming smacks and quadrats,
+// and ripples of coming swipes.
 // Drawn before the fighters, so the player stands in front of the arms.
 void drawBossBehind(const TransectBoss& boss, float cameraX, int uiTick);
 

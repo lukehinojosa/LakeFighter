@@ -100,11 +100,11 @@ The researcher wades in the shallows behind the beach, mostly cut off by the top
 | **Smack** | Shadow grows on the floor under the hand for about 1 second | Walk or dash out of the shadow | The hand stays flat on the floor briefly after impact. Best time to combo it. |
 | **Grab** | Hand lowers to floor level on one side, fingers open | Jump over it, or hit it with Undertow Rise as it closes | Missed grab leaves the hand open while it pulls back. |
 
-### Phase 2 (stage 4b): Swipe and Grab
+### Phase 2 (stage 4b): Ruggles and Grab
 
 | Attack | Telegraph | How to avoid | Punish window |
 | --- | --- | --- | --- |
-| **Swipe** | Hand winds up off-screen; the water ripples on the side it will enter from. Low swipe (jump it) or high swipe (crouch under it). | Read the height and jump or crouch | The hand overshoots and pauses on the far side. |
+| **Ruggles rush** | The researcher's dog Ruggles barks off-screen on the side he will run in from, while the researcher turns to watch. A low run (jump it) or a leap (crouch under it). | Read the height and jump or crouch | Ruggles stops and digs on the far side, then runs off. |
 | **Grab** (faster) | Shorter windup; sometimes both hands at once from opposite sides | Jump between them, or knock one away to open a gap | Same as phase 1 but shorter. |
 
 Phase 2 also drops a quadrat frame onto the arena now and then as a hazard that blocks movement.

@@ -12,7 +12,7 @@ namespace
 {
     const int W = PixelCanvas::WIDTH;
     const int H = PixelCanvas::HEIGHT;
-    const int HORIZON_Y = 104; // Where the far shore meets the water
+    using LakeBackdrop::HORIZON_Y;
     const float SECTION_WIDTH = 224.0f; // Length of each stretch of sand or rock
 
     std::uint32_t hash(int x, int y)

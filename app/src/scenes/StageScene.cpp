@@ -441,10 +441,20 @@ void StageScene::drawHints() const
 {
     const std::vector<std::string>* pHints = &mDirector->getScreen().hints;
     int frame = mDirector->getScreenFrames();
-    if (mDirector->isBossStage() && mDirector->getBoss().getPhase() == 2)
+    if (mDirector->isBossStage())
     {
-        pHints = &mDirector->getBoss().getData().phase2Hints;
-        frame = mDirector->getBoss().getPhaseTicks();
+        // Hints wait until the researcher has waded in, and in phase 2 until the banner has gone
+        const TransectBoss& boss = mDirector->getBoss();
+        frame -= boss.getData().wadeFrames;
+        if (boss.getPhase() == 2)
+        {
+            pHints = &boss.getData().phase2Hints;
+            frame = boss.getPhaseTicks() - boss.getData().phase2TransitionFrames;
+        }
+        if (frame < 0)
+        {
+            return;
+        }
     }
     const std::vector<std::string>& hints = *pHints;
     int index = frame / kHintFrames;
@@ -525,7 +535,7 @@ void StageScene::drawEnding() const
     drawShadowTextCentred("SHORE DEFENDED", 18, kHudHighlight, 20);
     if (frame > 30)
     {
-        drawShadowTextCentred("The researcher wades back out to the boat.", 44, kHudText);
+        drawShadowTextCentred("The researcher and Ruggles head back out to the boat.", 44, kHudText);
         drawShadowTextCentred("The Burlington shore is clear, for now.", 56, kHudText);
     }
     if (frame < 70)
@@ -573,7 +583,7 @@ void StageScene::drawOverlay() const
     case Phase::BossFight:
         if (mDirector->getBoss().isChangingPhase())
         {
-            drawShadowTextCentred("THE RESEARCHER WADES OVER", 70, kHudWarning, 20);
+            drawShadowTextCentred("HERE COMES RUGGLES!", 70, kHudWarning, 20);
         }
         else
         {
@@ -583,7 +593,7 @@ void StageScene::drawOverlay() const
     case Phase::BossDown:
         if (mDirector->getPhaseFrames() > 30)
         {
-            drawShadowTextCentred("THE HANDS PULL BACK", 70, kHudHighlight, 20);
+            drawShadowTextCentred("THE RESEARCHER RETREATS", 70, kHudHighlight, 20);
         }
         break;
     case Phase::Moving:

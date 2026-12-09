@@ -19,6 +19,7 @@ namespace
     const float kPhase2Spread = 100.0f; // How far each hand hovers from the researcher in phase 2
     const float kSwipeStart = 40.0f; // A swipe starts this far past the edge of the screen
     const float kSwipeStop = 40.0f; // and overshoots to this far inside the other edge
+    const float kWadeSpeed = 0.5f; // How fast the researcher wades to a new spot
     const float kQuadratInset = 70.0f; // Quadrats land at least this far inside the screen
     const float kQuadratDropY = 220.0f;
 
@@ -49,6 +50,7 @@ namespace
         case HandState::SwipeWindup:
         case HandState::SwipeAcross:
         case HandState::SwipePause:
+        case HandState::SwipeLeave:
             return true;
         default:
             return false;
@@ -68,6 +70,28 @@ void TransectBoss::start()
     mPhase = 1;
     mPhaseStartHealth = mData.health;
     retryPhase();
+    mWade = std::max(0, mData.wadeFrames);
+    if (mWade > 0)
+    {
+        for (BossHand& hand : mHands)
+        {
+            enter(hand, HandState::Withdrawn); // They wait in the water until he reaches the shore
+        }
+    }
+}
+
+float TransectBoss::getResearcherDistance() const
+{
+    if (isDefeated())
+    {
+        return std::clamp((float)(mDefeatFrames - LEAVE_DELAY) / (float)LEAVE_FRAMES, 0.0f, 1.0f);
+    }
+    return mData.wadeFrames > 0 ? (float)mWade / (float)mData.wadeFrames : 0.0f;
+}
+
+bool TransectBoss::isResearcherLeaving() const
+{
+    return isDefeated() && mDefeatFrames > LEAVE_DELAY;
 }
 
 void TransectBoss::retryPhase()
@@ -88,7 +112,10 @@ void TransectBoss::retryPhase()
         mHands[index] = BossHand{};
         mHands[index].side = index == 0 ? -1 : 1;
     }
+    mWade = 0;
+    mDefeatFrames = 0;
     setHomes();
+    mResearcherX = (mHands[0].homeX + mHands[1].homeX) / 2;
     for (BossHand& hand : mHands)
     {
         hand.x = hand.homeX;
@@ -208,6 +235,11 @@ bool TransectBoss::touchesPlayer(const Rect& area) const
     return false;
 }
 
+float TransectBoss::getPlayerX() const
+{
+    return mArena.getFighter(mPlayerSlot).getX();
+}
+
 Fighter& TransectBoss::player()
 {
     return mArena.getFighter(mPlayerSlot);
@@ -277,6 +309,7 @@ Rect TransectBoss::getHurtbox(int index) const
     {
     case HandState::Withdrawn:
     case HandState::SwipeWindup:
+    case HandState::SwipeLeave:
         return Rect{};
     case HandState::SmackFlat:
     case HandState::GrabSweep:
@@ -353,6 +386,19 @@ void TransectBoss::tick(const InputFrame& input)
         return;
     }
 
+    if (isDefeated())
+    {
+        ++mDefeatFrames;
+    }
+    approach(mResearcherX, (mHands[0].homeX + mHands[1].homeX) / 2, kWadeSpeed);
+    if (mWade > 0 && --mWade == 0)
+    {
+        for (BossHand& hand : mHands)
+        {
+            hand.x = hand.homeX;
+            enter(hand, HandState::Rising);
+        }
+    }
     if (mTransition > 0)
     {
         updateTransition();
@@ -702,12 +748,26 @@ void TransectBoss::updateHand(BossHand& hand)
     }
 
     case HandState::SwipePause:
-        approach(hand.y, 0.0f, 3.0f); // Sinks to the sand where it can be hit
+        approach(hand.y, 0.0f, 3.0f); // Lands from a leap and digs where he stopped
         if (hand.frames >= mData.swipePauseFrames)
         {
+            enter(hand, HandState::SwipeLeave);
+        }
+        break;
+
+    case HandState::SwipeLeave:
+    {
+        hand.x += (float)hand.sweepDirection * mData.swipeSpeed;
+        bool gone = hand.sweepDirection > 0 ? hand.x >= mRight + kSwipeStart : hand.x <= mLeft - kSwipeStart;
+        if (gone)
+        {
+            // The researcher's hand comes back from above while Ruggles is off chasing something else
+            hand.x = hand.homeX;
+            hand.y = kEntranceY;
             enter(hand, HandState::Rising);
         }
         break;
+    }
 
     case HandState::Withdrawn:
         approach(hand.y, kEntranceY, 3.0f);
@@ -876,6 +936,12 @@ void TransectBoss::damageHand(BossHand& hand, const HitData& hit)
     if (hand.state == HandState::GrabSweep && hit.knockdown)
     {
         enter(hand, HandState::Open); // Knocked aside before it closes
+    }
+    bool ruggles = hand.state == HandState::SwipeAcross || hand.state == HandState::SwipePause;
+    if (ruggles && hand.stagger >= mData.staggerMax)
+    {
+        enter(hand, HandState::SwipeLeave); // Ruggles runs off rather than lying dazed
+        return;
     }
     if (hand.stagger >= mData.staggerMax && hand.state != HandState::Staggered)
     {
