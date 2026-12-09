@@ -1,0 +1,21 @@
+# The credits that roll over the party at the end of the game, from top to bottom. Headings are highlighted.
+
+credits:
+  - heading: A game by
+    lines: [Luke Hinojosa]
+  - heading: Starring
+    lines: [Lampsilis, the Eastern Lampmussel]
+  - heading: With
+    lines: [The Strikers, The Veligers, The Lashers, The Spitters, The Colonies]
+  - heading: The Rival
+    lines: [Dreissena]
+  - heading: And
+    lines: [The Researcher's Hands]
+  - heading: Dancing tonight, the natives of Lake Champlain
+    lines: [Eastern Lampmussel, Pink Heelsplitter, Eastern Floater, Pocketbook, Eastern Elliptio, Black Sandshell, Fragile Papershell, Fluted-shell, Giant Floater]
+  - heading: Special appearance
+    lines: [Champ]
+  - heading: Built with
+    lines: [raylib, Dear ImGui, yaml-cpp]
+  - heading: On the water
+    lines: ["Clean, drain and dry your boat,", "and the party never has to stop."]

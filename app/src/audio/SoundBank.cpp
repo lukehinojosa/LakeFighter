@@ -112,6 +112,11 @@ void SoundBank::playMusicFor(MusicMood mood)
     }
 }
 
+float SoundBank::getEndingSeconds() const
+{
+    return mAudio.getCurrentMusic() == mSettings.ending ? mAudio.getMusicSeconds() : -1.0f;
+}
+
 void SoundBank::update(float dt)
 {
     mFade.update(dt, mSettings.duckedMusic);

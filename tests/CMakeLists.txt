@@ -18,7 +18,7 @@ target_link_libraries(tests PRIVATE core net cyclone cyclone2d ai engine doctest
 template_set_warnings(tests)
 
 if(TARGET game_core)
-    target_sources(tests PRIVATE InputTests.cpp MotionTests.cpp CombatTests.cpp SpecialTests.cpp MenuTests.cpp EncounterTests.cpp StageTests.cpp EnemyTests.cpp RivalTests.cpp BossTests.cpp SoundTests.cpp)
+    target_sources(tests PRIVATE InputTests.cpp MotionTests.cpp CombatTests.cpp SpecialTests.cpp MenuTests.cpp EncounterTests.cpp StageTests.cpp EnemyTests.cpp RivalTests.cpp BossTests.cpp SoundTests.cpp EndingTests.cpp)
     target_link_libraries(tests PRIVATE game_core)
     target_compile_definitions(tests PRIVATE LAKE_CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../app/config"
         LAKE_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../app/assets")

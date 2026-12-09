@@ -87,6 +87,13 @@ void TitleScene::buildMainMenu()
             switchTo("controllertest", engine::SceneTransition::fade(0.4f));
         }
     });
+    mMenu.addAction("Credits", [this]() {
+        if (!mLeaving)
+        {
+            mLeaving = true;
+            switchTo("party", engine::SceneTransition::fade(1.2f));
+        }
+    });
 #ifndef __EMSCRIPTEN__
     mMenu.addAction("Quit", [this]() { requestQuit(); });
 #endif

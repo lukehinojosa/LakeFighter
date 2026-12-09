@@ -11,6 +11,7 @@
 
 #include "scenes/ControllerTestScene.h"
 #include "scenes/MenuScenes.h"
+#include "scenes/PartyScene.h"
 #include "scenes/SkirmishScene.h"
 #include "scenes/StageScene.h"
 #include "scenes/TrainingScene.h"
@@ -46,6 +47,7 @@ void Game::onInit()
     getScenes().add<ControllerTestScene>("controllertest", mPlayerInput, mCanvas);
     getScenes().add<TrainingScene>("training", mSession, mPlayerInput, mCanvas, mSounds);
     getScenes().add<StageScene>("arcade", mSession, mPlayerInput, mCanvas, mSounds);
+    getScenes().add<PartyScene>("party", mPlayerInput, mCanvas, mSounds);
     getScenes().add<SkirmishScene>("skirmish", mPlayerInput, mCanvas, mSounds);
     getScenes().switchTo("title", engine::SceneTransition{ 0.0f, 0.5f });
 }

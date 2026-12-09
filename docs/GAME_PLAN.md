@@ -111,7 +111,7 @@ Phase 2 also drops a quadrat frame onto the arena now and then as a hazard that 
 
 ### Win
 
-At zero health the researcher drops their clipboard, the hands withdraw, and the ending shows the total zebra mussels collected across the run.
+At zero health the researcher drops their clipboard, the hands withdraw, and the ending shows the total zebra mussels collected across the run. From there, the view sinks to the bottom of the lake, where its native mussels dance to the victory music while the credits roll.
 
 ## 5. Controls and controller support
 

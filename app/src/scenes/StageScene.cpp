@@ -1,6 +1,7 @@
 #include "StageScene.h"
 
 #include <algorithm>
+#include <any>
 #include <cctype>
 #include <cmath>
 
@@ -12,6 +13,7 @@
 #include "../ui/BossView.h"
 #include "../ui/Hud.h"
 #include "../ui/LakeBackdrop.h"
+#include "PartyScene.h"
 
 namespace
 {
@@ -195,7 +197,16 @@ void StageScene::openResults()
 {
     bool won = mDirector && mDirector->getPhase() == Phase::Complete;
     openMenu(MenuMode::Results, won ? 160.0f : 112.0f);
-    mMenu.addAction("Play again", [this]() { restart(); });
+    if (won)
+    {
+        mMenu.addAction("Join the party", [this]() {
+            switchTo("party", std::any(PartyResult{ mDirector->getScore(), mDirector->getTotalCollected() }), engine::SceneTransition::fade(2.0f));
+        });
+    }
+    else
+    {
+        mMenu.addAction("Play again", [this]() { restart(); });
+    }
     mMenu.addAction("Back to title", [this]() { switchTo("title", engine::SceneTransition::fade(0.6f)); });
 }
 

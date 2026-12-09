@@ -8,6 +8,8 @@ add_library(game_core STATIC
     src/audio/SoundSettings.cpp
     src/combat/Arena.cpp
     src/combat/MoveData.cpp
+    src/ending/Credits.cpp
+    src/ending/Dance.cpp
     src/fighters/EnemyAI.cpp
     src/fighters/Fighter.cpp
     src/input/Bindings.cpp
@@ -33,6 +35,7 @@ add_executable(app
     src/audio/SoundBank.cpp
     src/scenes/ControllerTestScene.cpp
     src/scenes/MenuScenes.cpp
+    src/scenes/PartyScene.cpp
     src/scenes/SkirmishScene.cpp
     src/scenes/StageScene.cpp
     src/scenes/TrainingScene.cpp
@@ -43,6 +46,7 @@ add_executable(app
     src/ui/InputDisplay.cpp
     src/ui/LakeBackdrop.cpp
     src/ui/MenuView.cpp
+    src/ui/PartyView.cpp
     src/ui/PixelCanvas.cpp
 )
 target_link_libraries(app PRIVATE engine game_core)

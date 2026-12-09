@@ -317,6 +317,12 @@ namespace engine
         }
     }
 
+    float AudioManager::getMusicSeconds() const
+    {
+        auto it = mMusic.find(mCurrentMusic);
+        return mReady && it != mMusic.end() ? GetMusicTimePlayed(it->second) : -1.0f;
+    }
+
     void AudioManager::setMasterVolume(float volume)
     {
         mMasterVolume = std::clamp(volume, 0.0f, 1.0f);

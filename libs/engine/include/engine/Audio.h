@@ -61,6 +61,9 @@ namespace engine
         void setMusicVolume(float volume);
         const std::string& getCurrentMusic() const { return mCurrentMusic; }
 
+        // Seconds into the current music, or below 0 when there is none or it has an intro
+        float getMusicSeconds() const;
+
         void setMasterVolume(float volume);
         float getMasterVolume() const { return mMasterVolume; }
 

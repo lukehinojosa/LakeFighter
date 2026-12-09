@@ -35,6 +35,9 @@ public:
     // Whichever suits, with the battle's cutting straight in
     void playMusicFor(MusicMood mood);
 
+    // Seconds into the ending's music, or below 0 when something else is playing
+    float getEndingSeconds() const;
+
     // Call every frame, to ease the music under jingles
     void update(float dt);
 
