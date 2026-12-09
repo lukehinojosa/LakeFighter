@@ -3,6 +3,7 @@
 #include <array>
 
 #include "input/InputDevice.h"
+#include "settings/PlayerSettings.h"
 #include "versus/VersusMatch.h"
 
 // Who plays a versus match and how, handed to the versus scene when it opens
@@ -21,4 +22,5 @@ struct Session
     int arcadeStage = 0; // Where the next arcade run starts, picked on the title's stage select
     int players = 1; // Two or four once the seats on the multiplayer screen are taken
     std::array<InputDevice, 4> devices{}; // What each player is using, while several play
+    PlayerSettings settings; // Volumes and such from the settings screen, loaded at start
 };

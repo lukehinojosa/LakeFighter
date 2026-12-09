@@ -39,6 +39,9 @@ public:
     float getEndingSeconds() const;
     float getBackgroundSeconds() const; // Same, for the background music
 
+    // The player's own levels from 0 to 1, on top of the mix in sounds.yaml
+    void setVolumes(float master, float music, float effects);
+
     // Call every frame, to ease the music under jingles
     void update(float dt);
 
@@ -47,5 +50,7 @@ private:
     SoundSettings mSettings;
     std::map<std::string, double> mLastPlayed;
     MusicFade mFade;
+    float mMusicLevel = 1.0f;
+    float mEffectsLevel = 1.0f;
     std::string mTrack; // What should be playing, once any fade is done
 };

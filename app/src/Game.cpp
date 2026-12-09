@@ -15,6 +15,8 @@
 #include "scenes/OnlineScene.h"
 #include "scenes/VersusScene.h"
 #include "scenes/PartyScene.h"
+#include "scenes/InputTestScene.h"
+#include "scenes/SettingsScene.h"
 #include "scenes/SkirmishScene.h"
 #include "scenes/StageScene.h"
 #include "scenes/TrainingScene.h"
@@ -52,11 +54,15 @@ void Game::onInit()
 #endif
 
     mSounds.load();
+    mSession.settings = PlayerSettings::load();
+    mSounds.setVolumes(mSession.settings.masterLevel(), mSession.settings.musicLevel(), mSession.settings.effectsLevel());
     mSounds.playBackground();
     mCanvas.load();
     installTouchSurface();
     getScenes().add<TitleScene>("title", mSession, mPlayerInput, mCanvas, mSounds);
     getScenes().add<ControllerTestScene>("controllertest", mPlayerInput, mCanvas);
+    getScenes().add<SettingsScene>("settings", mSession, mPlayerInput, mCanvas, mSounds);
+    getScenes().add<InputTestScene>("inputtest", mSession, mInputs, mCanvas, mSounds);
     getScenes().add<TrainingScene>("training", mSession, mPlayerInput, mCanvas, mSounds);
     getScenes().add<StageScene>("arcade", mSession, mPlayerInput, mSecondInput, mCanvas, mSounds);
     getScenes().add<MultiplayerScene>("multiplayer", mSession, mInputs, mCanvas, mSounds);

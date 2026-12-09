@@ -60,7 +60,11 @@ void SoundBank::play(const std::string& name)
     mLastPlayed[name] = now;
     const SoundSetting& setting = found->second;
     float pitch = 1.0f + setting.vary * (float)GetRandomValue(-100, 100) / 100.0f;
-    mAudio.playSound(name, mSettings.volume * setting.volume, pitch);
+    if (mEffectsLevel <= 0.0f)
+    {
+        return;
+    }
+    mAudio.playSound(name, mSettings.volume * setting.volume * mEffectsLevel, pitch);
     mFade.duck(setting.duck);
 }
 
@@ -133,8 +137,15 @@ void SoundBank::update(float dt)
     auto found = mSettings.music.find(mAudio.getCurrentMusic());
     if (found != mSettings.music.end())
     {
-        mAudio.setMusicVolume(found->second.volume * mFade.getLevel());
+        mAudio.setMusicVolume(found->second.volume * mFade.getLevel() * mMusicLevel);
     }
+}
+
+void SoundBank::setVolumes(float master, float music, float effects)
+{
+    mAudio.setMasterVolume(master);
+    mMusicLevel = music;
+    mEffectsLevel = effects;
 }
 
 void SoundBank::playMenu(Menu& menu)

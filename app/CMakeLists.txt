@@ -32,6 +32,7 @@ add_library(game_core STATIC
     src/ui/TitleIntro.cpp
     src/versus/VersusMatch.cpp
     src/online/Lobby.cpp
+    src/settings/PlayerSettings.cpp
     src/online/MatchNet.cpp
     src/online/RollbackSession.cpp
 )
@@ -49,6 +50,8 @@ add_executable(app
     src/scenes/MenuScenes.cpp
     src/scenes/MultiplayerScene.cpp
     src/scenes/OnlineScene.cpp
+    src/scenes/InputTestScene.cpp
+    src/scenes/SettingsScene.cpp
     src/online/OnlineHub.cpp
     src/online/OnlineRoom.cpp
     src/scenes/PartyScene.cpp

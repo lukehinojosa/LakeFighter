@@ -183,7 +183,7 @@ void ControllerTestScene::onUpdate(double, double)
     if (leave && !mLeaving)
     {
         mLeaving = true;
-        switchTo("title", engine::SceneTransition::fade(0.4f));
+        switchTo("settings", engine::SceneTransition::fade(0.4f));
     }
 }
 

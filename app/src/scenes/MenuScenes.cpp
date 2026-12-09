@@ -121,11 +121,11 @@ void TitleScene::buildMainMenu()
             switchTo("training", kFade);
         }
     });
-    mMenu.addAction("Controller test", [this]() {
+    mMenu.addAction("Settings", [this]() {
         if (!mLeaving)
         {
             mLeaving = true;
-            switchTo("controllertest", engine::SceneTransition::fade(0.4f));
+            switchTo("settings", engine::SceneTransition::fade(0.4f));
         }
     });
     mMenu.addAction("Credits", [this]() {
