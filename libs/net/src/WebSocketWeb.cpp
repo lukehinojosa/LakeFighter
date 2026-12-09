@@ -30,7 +30,7 @@ namespace
     }
 }
 
-EM_JS(void, jsSocketOpen, (int id, const char* url), {
+EM_JS(void, jsSocketOpen, (int id, const char* url, const char* protocol), {
     if (!Module.templateSockets)
     {
         Module.templateSockets = {};
@@ -38,7 +38,8 @@ EM_JS(void, jsSocketOpen, (int id, const char* url), {
     let ws;
     try
     {
-        ws = new WebSocket(UTF8ToString(url));
+        const wanted = UTF8ToString(protocol);
+        ws = wanted ? new WebSocket(UTF8ToString(url), wanted) : new WebSocket(UTF8ToString(url));
     }
     catch (e)
     {
@@ -156,12 +157,12 @@ namespace net
         close();
     }
 
-    void WebSocket::open(const std::string& url)
+    void WebSocket::open(const std::string& url, const std::string& protocol)
     {
         close();
         mpImpl->id = gNextID++;
         gSockets[mpImpl->id] = mpImpl.get();
-        jsSocketOpen(mpImpl->id, url.c_str());
+        jsSocketOpen(mpImpl->id, url.c_str(), protocol.c_str());
     }
 
     void WebSocket::close()

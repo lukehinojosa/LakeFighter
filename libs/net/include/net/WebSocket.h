@@ -35,8 +35,9 @@ namespace net
         WebSocket(const WebSocket&) = delete;
         WebSocket& operator=(const WebSocket&) = delete;
 
-        // ws:// or wss://; OPENED or FAILED arrives later through pollEvent
-        void open(const std::string& url);
+        // ws:// or wss://; OPENED or FAILED arrives later through pollEvent. A protocol, such as "mqtt", is asked
+        // of the server when the server insists on one.
+        void open(const std::string& url, const std::string& protocol = "");
         void close();
         bool isOpen() const;
 

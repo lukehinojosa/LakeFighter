@@ -366,3 +366,133 @@ TEST_CASE("A shared keyboard splits so the two halves never share a key")
     CHECK(contains(right.keys[(int)Button::LS], KEY_KP_4));
     CHECK(contains(right.keys[(int)Button::LS], KEY_I));
 }
+
+namespace
+{
+    // Buttons and directions that change every few frames, the same on every run, so fights go somewhere
+    std::vector<InputFrame> scriptedInputs(int frame, int players)
+    {
+        std::vector<InputFrame> inputs(players);
+        for (int player = 0; player < players; ++player)
+        {
+            unsigned seed = (unsigned)(frame / 7) * 2654435761u + (unsigned)player * 40503u;
+            seed ^= seed >> 13;
+            InputFrame& input = inputs[player];
+            input.direction = 1 + (int)(seed % 9);
+            if (frame % 7 == 0)
+            {
+                Button button = (Button)((seed >> 4) % 6);
+                input.held = maskOf(button);
+                input.pressed = maskOf(button);
+            }
+        }
+        return inputs;
+    }
+
+    CharacterData loadLampsilis()
+    {
+        CharacterData data;
+        std::string error = loadCharacterFile(std::string(LAKE_CONFIG_DIR) + "/characters/lampsilis.yaml", data);
+        INFO(error);
+        REQUIRE(error.empty());
+        return data;
+    }
+}
+
+TEST_CASE("A saved match replays exactly the same from where it was saved")
+{
+    CharacterData lampsilis = loadLampsilis();
+    MatchRules rules;
+    rules.mode = MatchRules::Mode::Lives;
+    rules.lives = 2;
+    VersusMatch match(std::vector<const CharacterData*>(4, &lampsilis), { 0, 0, 1, 1 }, rules);
+    for (int frame = 0; frame < 400; ++frame)
+    {
+        match.tick(scriptedInputs(frame, 4));
+    }
+    VersusMatch saved = match;
+    std::vector<std::uint32_t> first;
+    for (int frame = 400; frame < 1000; ++frame)
+    {
+        match.tick(scriptedInputs(frame, 4));
+        first.push_back(match.checksum());
+    }
+    match = saved;
+    for (int frame = 400; frame < 1000; ++frame)
+    {
+        match.tick(scriptedInputs(frame, 4));
+        REQUIRE(match.checksum() == first[frame - 400]);
+    }
+}
+
+TEST_CASE("A snapshot puts another copy of the match in the same state")
+{
+    CharacterData lampsilis = loadLampsilis();
+    VersusMatch host(lampsilis, lampsilis);
+    VersusMatch guest(lampsilis, lampsilis);
+    for (int frame = 0; frame < 600; ++frame)
+    {
+        host.tick(scriptedInputs(frame, 2));
+    }
+    CHECK(host.checksum() != guest.checksum());
+    REQUIRE(guest.loadState(host.saveState()));
+    CHECK(guest.checksum() == host.checksum());
+    for (int frame = 600; frame < 900; ++frame)
+    {
+        host.tick(scriptedInputs(frame, 2));
+        guest.tick(scriptedInputs(frame, 2));
+    }
+    CHECK(guest.checksum() == host.checksum());
+
+    std::vector<std::uint8_t> broken = host.saveState();
+    broken.pop_back();
+    CHECK_FALSE(guest.loadState(broken));
+}
+
+TEST_CASE("Two on two with lives: knocked out players come back until their lives run out")
+{
+    CharacterData hitter = loadCharacter(kHitter);
+    MatchRules rules;
+    rules.mode = MatchRules::Mode::Lives;
+    rules.lives = 2;
+    rules.seconds = 0;
+    VersusMatch match(std::vector<const CharacterData*>(4, &hitter), { 0, 1, 0, 1 }, rules);
+    Arena& arena = match.getArena();
+    CHECK(match.getSecondsLeft() == -1);
+    CHECK(arena.getFighter(0).getX() < arena.getFighter(1).getX());
+    CHECK(arena.getFighter(2).getX() < arena.getFighter(0).getX()); // Partners side by side, the first nearest the middle
+    for (int step = 0; step < 1000 && match.getPhase() != VersusMatch::Phase::Fighting; ++step)
+    {
+        match.tick(std::vector<InputFrame>{});
+    }
+
+    arena.getFighter(1).setHealth(0);
+    match.tick(std::vector<InputFrame>{});
+    CHECK(match.getLives(1) == 1);
+    CHECK(match.getRespawnFrames(1) > 0);
+    for (int step = 0; step < VersusMatch::RESPAWN_FRAMES; ++step)
+    {
+        match.tick(std::vector<InputFrame>{});
+    }
+    CHECK(arena.getFighter(1).getHealth() == arena.getFighter(1).getMaxHealth());
+
+    arena.getFighter(1).setHealth(0);
+    arena.getFighter(3).setHealth(0);
+    match.tick(std::vector<InputFrame>{});
+    CHECK(match.isOut(1));
+    CHECK(match.getPhase() == VersusMatch::Phase::Fighting); // P4 still has a life
+    for (int step = 0; step < VersusMatch::RESPAWN_FRAMES; ++step)
+    {
+        match.tick(std::vector<InputFrame>{});
+    }
+    arena.getFighter(3).setHealth(0);
+    match.tick(std::vector<InputFrame>{});
+    CHECK(match.getPhase() == VersusMatch::Phase::RoundOver);
+    CHECK(match.getRoundWinner() == 0);
+    for (int step = 0; step < VersusMatch::ROUND_OVER_FRAMES; ++step)
+    {
+        match.tick(std::vector<InputFrame>{});
+    }
+    CHECK(match.getPhase() == VersusMatch::Phase::MatchOver);
+    CHECK(match.getMatchWinner() == 0);
+}

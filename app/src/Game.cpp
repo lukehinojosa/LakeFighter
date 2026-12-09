@@ -12,6 +12,7 @@
 #include "scenes/ControllerTestScene.h"
 #include "scenes/MenuScenes.h"
 #include "scenes/MultiplayerScene.h"
+#include "scenes/OnlineScene.h"
 #include "scenes/VersusScene.h"
 #include "scenes/PartyScene.h"
 #include "scenes/SkirmishScene.h"
@@ -20,9 +21,14 @@
 #include "input/TouchSurface.h"
 #include "ui/TouchView.h"
 
-Game::Game(engine::GameConfig config) : engine::Game(std::move(config)), mPlayerInput(getInput()), mSecondInput(getInput()), mSounds(getAudio())
+Game::Game(engine::GameConfig config)
+    : engine::Game(std::move(config)), mPlayerInput(getInput()), mSecondInput(getInput()), mThirdInput(getInput()), mFourthInput(getInput()),
+      mInputs{ &mPlayerInput, &mSecondInput, &mThirdInput, &mFourthInput }, mSounds(getAudio())
 {
-    mSecondInput.setDevice(InputDevice{ InputDevice::Kind::Gamepad, -1 }); // Nothing until a seat is taken
+    for (int player = 1; player < 4; ++player)
+    {
+        mInputs[player]->setDevice(InputDevice{ InputDevice::Kind::Gamepad, -1 }); // Nothing until a seat is taken
+    }
 }
 
 void Game::onInit()
@@ -53,8 +59,9 @@ void Game::onInit()
     getScenes().add<ControllerTestScene>("controllertest", mPlayerInput, mCanvas);
     getScenes().add<TrainingScene>("training", mSession, mPlayerInput, mCanvas, mSounds);
     getScenes().add<StageScene>("arcade", mSession, mPlayerInput, mSecondInput, mCanvas, mSounds);
-    getScenes().add<MultiplayerScene>("multiplayer", mSession, mPlayerInput, mSecondInput, mCanvas, mSounds);
-    getScenes().add<VersusScene>("versus", mPlayerInput, mSecondInput, mCanvas, mSounds);
+    getScenes().add<MultiplayerScene>("multiplayer", mSession, mInputs, mCanvas, mSounds);
+    getScenes().add<VersusScene>("versus", mInputs, mCanvas, mSounds);
+    getScenes().add<OnlineScene>("online", mSession, mInputs, mCanvas, mSounds);
     getScenes().add<PartyScene>("party", mPlayerInput, mCanvas, mSounds);
     getScenes().add<SkirmishScene>("skirmish", mPlayerInput, mCanvas, mSounds);
     getScenes().switchTo("title", engine::SceneTransition{ 0.0f, 0.5f });
@@ -68,16 +75,20 @@ void Game::onShutdown()
 void Game::onBeginFrame(double frameDt)
 {
     mSounds.update((float)frameDt);
-    if (mSession.players < 2 && mSecondInput.getDevice() != InputDevice{ InputDevice::Kind::Gamepad, -1 })
+    for (int player = 0; player < 4; ++player)
     {
-        mSecondInput.setDevice(InputDevice{ InputDevice::Kind::Gamepad, -1 });
+        if (player >= mSession.players && player > 0 && mInputs[player]->getDevice() != InputDevice{ InputDevice::Kind::Gamepad, -1 })
+        {
+            mInputs[player]->setDevice(InputDevice{ InputDevice::Kind::Gamepad, -1 });
+        }
+        mInputs[player]->beginFrame();
     }
-    mPlayerInput.beginFrame();
-    mSecondInput.beginFrame();
 }
 
 void Game::onDraw2D()
 {
-    drawTouchControls(mPlayerInput.getTouch());
-    drawTouchControls(mSecondInput.getTouch());
+    for (PlayerInput* pInput : mInputs)
+    {
+        drawTouchControls(pInput->getTouch());
+    }
 }

@@ -1,7 +1,6 @@
 #include "VersusScene.h"
 
 #include <algorithm>
-#include <cmath>
 #include <string>
 
 #include <raylib.h>
@@ -9,9 +8,8 @@
 #include <core/Config.h>
 #include <engine/SceneManager.h>
 
-#include "../ui/FighterView.h"
 #include "../ui/Hud.h"
-#include "../ui/LakeBackdrop.h"
+#include "../ui/VersusView.h"
 
 namespace
 {
@@ -22,23 +20,31 @@ namespace
 void VersusScene::onLoad()
 {
     mLoadError = loadCharacterFile(core::Config::findFile("characters/lampsilis.yaml"), mPlayerData);
-    if (mLoadError.empty())
-    {
-        mMatch = std::make_unique<VersusMatch>(mPlayerData, mPlayerData);
-    }
 }
 
 void VersusScene::onEnter()
 {
-    mInput.takeGamepadLost();
-    mSecondInput.takeGamepadLost();
+    mSetup = getParameter<VersusSetup>(VersusSetup{});
+    mSetup.players = std::clamp(mSetup.players, 2, VersusMatch::MAX_PLAYERS);
+    if (mLoadError.empty())
+    {
+        std::vector<const CharacterData*> players(mSetup.players, &mPlayerData);
+        std::vector<int> teams(mSetup.teams.begin(), mSetup.teams.begin() + mSetup.players);
+        mMatch = std::make_unique<VersusMatch>(players, teams, mSetup.rules);
+    }
+    for (int player = 0; player < mSetup.players; ++player)
+    {
+        mInputs[player]->takeGamepadLost();
+    }
     restart();
 }
 
 void VersusScene::onResume()
 {
-    mInput.resetTicks();
-    mSecondInput.resetTicks();
+    for (PlayerInput* pInput : mInputs)
+    {
+        pInput->resetTicks();
+    }
 }
 
 void VersusScene::restart()
@@ -50,28 +56,42 @@ void VersusScene::restart()
         mSounds.play("round_start");
     }
     mCues.reset();
-    mInput.resetTicks();
-    mSecondInput.resetTicks();
+    onResume();
     mTicks = 0;
     mMenuMode = MenuMode::None;
 }
 
 MenuInput VersusScene::menuInput() const
 {
-    MenuInput input = mInput.getMenuInput();
-    const MenuInput& second = mSecondInput.getMenuInput();
-    input.up = input.up || second.up;
-    input.down = input.down || second.down;
-    input.left = input.left || second.left;
-    input.right = input.right || second.right;
-    input.confirm = input.confirm || second.confirm;
-    input.back = input.back || second.back;
+    MenuInput input;
+    for (int player = 0; player < mSetup.players; ++player)
+    {
+        const MenuInput& one = mInputs[player]->getMenuInput();
+        input.up = input.up || one.up;
+        input.down = input.down || one.down;
+        input.left = input.left || one.left;
+        input.right = input.right || one.right;
+        input.confirm = input.confirm || one.confirm;
+        input.back = input.back || one.back;
+    }
     return input;
 }
 
 bool VersusScene::startPressed() const
 {
-    return mInput.pressedThisFrame(Button::Start) || mSecondInput.pressedThisFrame(Button::Start);
+    for (int player = 0; player < mSetup.players; ++player)
+    {
+        if (mInputs[player]->pressedThisFrame(Button::Start))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void VersusScene::changeSides()
+{
+    switchTo("multiplayer", std::any(std::string(mSetup.players > 2 ? "seats4" : "seats2")), kFade);
 }
 
 void VersusScene::openPause(const char* reason)
@@ -86,7 +106,7 @@ void VersusScene::openPause(const char* reason)
     mMenuLayout.width = 140.0f;
     mMenu.addAction("Resume", [this]() { closeMenu(); });
     mMenu.addAction("Restart match", [this]() { restart(); });
-    mMenu.addAction("Change sides", [this]() { switchTo("multiplayer", kFade); });
+    mMenu.addAction("Change sides", [this]() { changeSides(); });
     mMenu.addAction("Back to title", [this]() { switchTo("title", kFade); });
 }
 
@@ -99,15 +119,14 @@ void VersusScene::openResults()
     mMenuLayout.top = 120.0f;
     mMenuLayout.width = 140.0f;
     mMenu.addAction("Rematch", [this]() { restart(); });
-    mMenu.addAction("Change sides", [this]() { switchTo("multiplayer", kFade); });
+    mMenu.addAction("Change sides", [this]() { changeSides(); });
     mMenu.addAction("Back to title", [this]() { switchTo("title", kFade); });
 }
 
 void VersusScene::closeMenu()
 {
     mMenuMode = MenuMode::None;
-    mInput.resetTicks(); // The button that closed the menu shouldn't also attack
-    mSecondInput.resetTicks();
+    onResume(); // The button that closed the menu shouldn't also attack
 }
 
 void VersusScene::onFixedUpdate(double)
@@ -116,16 +135,19 @@ void VersusScene::onFixedUpdate(double)
     {
         return;
     }
-    mInput.sampleTick();
-    mSecondInput.sampleTick();
     ++mTicks;
     bool fighting = mMatch->getPhase() == Phase::Fighting;
-    if (fighting)
+    std::vector<InputFrame> inputs(mSetup.players);
+    for (int player = 0; player < mSetup.players; ++player)
     {
-        mInput.markFighting();
-        mSecondInput.markFighting();
+        mInputs[player]->sampleTick();
+        if (fighting)
+        {
+            mInputs[player]->markFighting();
+            inputs[player] = mInputs[player]->getCurrent();
+        }
     }
-    mMatch->tick(fighting ? mInput.getCurrent() : InputFrame{}, fighting ? mSecondInput.getCurrent() : InputFrame{});
+    mMatch->tick(inputs);
     mCues.watch(mMatch->getArena());
     mSounds.play(mCues.take());
     mSounds.playMusicFor(MusicMood::Battle);
@@ -169,11 +191,16 @@ void VersusScene::onUpdate(double, double)
     if (mMenuMode == MenuMode::Results)
     {
         mMenu.update(menuInput());
-        handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse, mInput.getTouch());
+        handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse, mInputs[0]->getTouch());
         mSounds.playMenu(mMenu);
         return;
     }
-    if (mInput.takeGamepadLost() || mSecondInput.takeGamepadLost())
+    bool lost = false;
+    for (int player = 0; player < mSetup.players; ++player)
+    {
+        lost = mInputs[player]->takeGamepadLost() || lost;
+    }
+    if (lost)
     {
         openPause("Controller disconnected");
         return;
@@ -188,7 +215,7 @@ void VersusScene::onUpdate(double, double)
             return;
         }
         mMenu.update(input);
-        handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse, mInput.getTouch());
+        handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse, mInputs[0]->getTouch());
         mSounds.playMenu(mMenu);
         return;
     }
@@ -201,14 +228,15 @@ void VersusScene::onUpdate(double, double)
 void VersusScene::onRenderOffscreen()
 {
     mCanvas.begin();
-    drawWorld();
     if (mMatch)
     {
-        drawHud();
-        drawRoundText();
+        drawVersusWorld(*mMatch, (int)mTicks);
+        drawVersusHud(*mMatch, (int)mTicks);
+        drawVersusText(*mMatch);
     }
     else
     {
+        ClearBackground(Color{ 20, 14, 34, 255 });
         drawShadowText("Couldn't load Lampsilis:", 8, 8, kHudWarning);
         drawShadowTextWrapped(mLoadError, 8, 22, PixelCanvas::WIDTH - 16, kHudWarning);
     }
@@ -231,115 +259,4 @@ void VersusScene::onRenderOffscreen()
 void VersusScene::onDraw2D()
 {
     mCanvas.present();
-}
-
-void VersusScene::drawWorld() const
-{
-    float stageWidth = mMatch ? mMatch->getArena().getSettings().stageWidth : 1536.0f;
-    float focus = stageWidth / 2;
-    if (mMatch)
-    {
-        focus = (mMatch->getArena().getFighter(0).getX() + mMatch->getArena().getFighter(1).getX()) / 2;
-    }
-    StageView view = StageView::follow(focus, stageWidth, PixelCanvas::WIDTH);
-    LakeBackdrop::draw(view.cameraX, (float)getTime());
-    if (!mMatch)
-    {
-        return;
-    }
-    const Arena& arena = mMatch->getArena();
-    int freeze = arena.getSuperFreeze();
-    if (freeze > 0)
-    {
-        DrawRectangle(0, 0, PixelCanvas::WIDTH, PixelCanvas::HEIGHT, Fade(Color{ 10, 6, 30, 255 }, 0.55f));
-    }
-    int hitstop = arena.getHitstop();
-    for (int player = 1; player >= 0; --player)
-    {
-        const Fighter& fighter = arena.getFighter(player);
-        FighterState state = fighter.getState();
-        bool reacting = state == FighterState::Hitstun || state == FighterState::Blockstun || state == FighterState::AirHit;
-        float shake = (hitstop > 0 && reacting) ? ((hitstop % 2 == 0) ? 1.0f : -1.0f) : 0.0f;
-        drawFighter(fighter, view, playerLook(player), shake);
-    }
-    for (const Arena::Projectile& projectile : arena.getProjectiles())
-    {
-        drawProjectile(projectile, view, (int)mTicks);
-    }
-    if (freeze > 0)
-    {
-        drawLureFlash(arena.getFighter(arena.getFreezeOwner()), view, (int)mTicks);
-    }
-    for (int player = 0; player < 2; ++player)
-    {
-        drawPlayerTag(arena.getFighter(player), view, player);
-    }
-}
-
-void VersusScene::drawHud() const
-{
-    // Health bars facing each other across the top, round wins under them, and the timer between
-    const Arena& arena = mMatch->getArena();
-    const float barWidth = 160.0f;
-    const float meterWidth = 72.0f;
-    float rightX = PixelCanvas::WIDTH - 8.0f - barWidth;
-    for (int player = 0; player < 2; ++player)
-    {
-        const Fighter& fighter = arena.getFighter(player);
-        bool left = player == 0;
-        drawHealthBar(left ? 8.0f : rightX, 6.0f, barWidth, (float)fighter.getHealth() / fighter.getMaxHealth(), left, left ? "P1" : "P2");
-        float meterX = left ? 8.0f : PixelCanvas::WIDTH - 8.0f - meterWidth;
-        drawMeterBar(meterX, PixelCanvas::HEIGHT - 8.0f, meterWidth, fighter.getMeter(), !left, (int)mTicks);
-        for (int round = 0; round < VersusMatch::ROUNDS_TO_WIN; ++round)
-        {
-            int pip = left ? 8 + (int)barWidth - 6 - round * 9 : (int)rightX + round * 9;
-            DrawRectangle(pip - 1, 16, 8, 6, kHudShadow);
-            DrawRectangle(pip, 17, 6, 4, round < mMatch->getWins(player) ? playerColor(player) : Color{ 70, 60, 90, 255 });
-        }
-    }
-    int seconds = mMatch->getSecondsLeft();
-    drawShadowTextCentred(std::to_string(seconds), 4, seconds <= 10 ? kHudWarning : kHudText, 20);
-}
-
-void VersusScene::drawRoundText() const
-{
-    int frame = mMatch->getPhaseFrames();
-    Phase phase = mMatch->getPhase();
-    if (phase == Phase::RoundIntro)
-    {
-        int need = VersusMatch::ROUNDS_TO_WIN - 1;
-        bool final = mMatch->getWins(0) == need && mMatch->getWins(1) == need;
-        if (frame < VersusMatch::ROUND_INTRO_FRAMES - 30)
-        {
-            drawShadowTextCentred(final ? "FINAL ROUND" : TextFormat("ROUND %d", mMatch->getRound()), 76, kHudHighlight, 20);
-        }
-        else
-        {
-            drawShadowTextCentred("FIGHT!", 76, kHudWarning, 20);
-        }
-        return;
-    }
-    if (phase == Phase::Fighting && frame < 30)
-    {
-        drawShadowTextCentred("FIGHT!", 76, Fade(kHudWarning, 1.0f - frame / 30.0f), 20);
-        return;
-    }
-    if (phase == Phase::RoundOver || phase == Phase::MatchOver)
-    {
-        int winner = phase == Phase::MatchOver ? mMatch->getMatchWinner() : mMatch->getRoundWinner();
-        const char* top = mMatch->wasTimeUp() ? "TIME" : "K.O.";
-        if (phase == Phase::RoundOver)
-        {
-            drawShadowTextCentred(top, 64, kHudWarning, 20);
-        }
-        if (winner == VersusMatch::DRAW)
-        {
-            drawShadowTextCentred("DRAW", 90, kHudText, 20);
-        }
-        else
-        {
-            const char* line = phase == Phase::MatchOver ? (winner == 0 ? "P1 WINS THE MATCH" : "P2 WINS THE MATCH") : (winner == 0 ? "P1 WINS" : "P2 WINS");
-            drawShadowTextCentred(line, phase == Phase::MatchOver ? 76 : 90, playerColor(winner), 20);
-        }
-    }
 }

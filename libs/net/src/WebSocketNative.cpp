@@ -31,10 +31,15 @@ namespace net
         close();
     }
 
-    void WebSocket::open(const std::string& url)
+    void WebSocket::open(const std::string& url, const std::string& protocol)
     {
         close();
-        mpImpl->socket = std::make_shared<rtc::WebSocket>();
+        rtc::WebSocket::Configuration config;
+        if (!protocol.empty())
+        {
+            config.protocols = { protocol };
+        }
+        mpImpl->socket = std::make_shared<rtc::WebSocket>(config);
 
         // Weak captures: libdatachannel calls these from its own thread, possibly after we are gone
         std::weak_ptr<Impl> weakImpl = mpImpl;

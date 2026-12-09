@@ -22,6 +22,9 @@ if(TEMPLATE_NET_RELAY)
         src/WebSocketNative.cpp
         src/WebSocketWeb.cpp
         src/RelayClient.cpp
+        src/PeerLinkNative.cpp
+        src/PeerLinkWeb.cpp
+        src/Rendezvous.cpp
     )
     target_link_libraries(net_relay PUBLIC net PRIVATE nlohmann_json::nlohmann_json)
     target_compile_definitions(net_relay PUBLIC TEMPLATE_HAS_RELAY)

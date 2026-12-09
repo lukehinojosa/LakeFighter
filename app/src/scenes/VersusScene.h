@@ -4,6 +4,7 @@
 
 #include <engine/Scene.h>
 
+#include "../Session.h"
 #include "../audio/SoundBank.h"
 #include "../audio/SoundCues.h"
 #include "../input/PlayerInput.h"
@@ -12,12 +13,12 @@
 #include "../ui/PixelCanvas.h"
 #include "../versus/VersusMatch.h"
 
-// Two players head to head on the beach, P1 on the left and P2 on the right, first to three rounds
+// A local versus match on one device: one on one or two on two, set up by the VersusSetup it opens with
 class VersusScene : public engine::Scene
 {
 public:
-    VersusScene(PlayerInput& input, PlayerInput& secondInput, PixelCanvas& canvas, SoundBank& sounds)
-        : mInput(input), mSecondInput(secondInput), mCanvas(canvas), mSounds(sounds)
+    VersusScene(PlayerInputs& inputs, PixelCanvas& canvas, SoundBank& sounds)
+        : mInputs(inputs), mCanvas(canvas), mSounds(sounds)
     {
     }
 
@@ -43,18 +44,16 @@ private:
     void openPause(const char* reason);
     void openResults();
     void closeMenu();
-    void drawWorld() const;
-    void drawHud() const;
-    void drawRoundText() const;
+    void changeSides();
 
-    PlayerInput& mInput;
-    PlayerInput& mSecondInput;
+    PlayerInputs& mInputs;
     PixelCanvas& mCanvas;
     SoundBank& mSounds;
     SoundCues mCues;
 
     CharacterData mPlayerData;
     std::string mLoadError;
+    VersusSetup mSetup;
     std::unique_ptr<VersusMatch> mMatch;
     VersusMatch::Phase mSeenPhase = VersusMatch::Phase::RoundIntro;
     long long mTicks = 0;

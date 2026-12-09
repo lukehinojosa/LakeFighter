@@ -1,9 +1,11 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <vector>
 
 #include "../combat/MoveData.h"
+#include "../combat/StateVisit.h"
 #include "../input/InputBuffer.h"
 #include "../input/InputTypes.h"
 
@@ -161,6 +163,11 @@ public:
     int getComboDamage() const { return mComboDamage; }
     const CharacterData& getData() const { return mData; }
 
+    // Every field that changes as the fighter plays, for rollback checksums and snapshots
+    template<typename V>
+    void visitState(V& v);
+    std::uint32_t checksum() const;
+
 private:
     void enter(FighterState state);
     void returnToNeutral();
@@ -250,3 +257,56 @@ private:
     int mArmorFlash = 0;
     FighterRequests mRequests;
 };
+
+template<typename V>
+void Fighter::visitState(V& v)
+{
+    v.value(mX);
+    v.value(mY);
+    v.value(mVelX);
+    v.value(mVelY);
+    v.value(mFacing);
+    v.value(mState);
+    v.value(mStateFrame);
+    v.value(mHealth);
+    state::visitInput(v, mInput);
+    v.value(mTick);
+    v.value(mPrevRelative);
+    v.value(mLastForwardTap);
+    v.value(mLastBackTap);
+    v.value(mDashRequest);
+    v.value(mDashRequestFrames);
+    v.value(mBufferedAttack);
+    v.value(mBufferFrames);
+    mHistory.visitState(v);
+    state::visitMoves(v, mPendingCommands, mData);
+    v.value(mCommandFrames);
+    v.value(mEarlyButtons);
+    v.value(mEarlyAgo);
+    v.value(mThrowFrames);
+    v.value(mBackThrow);
+    v.move(mGrabMove, mData);
+    v.move(mMove, mData);
+    v.value(mMovesStarted);
+    v.value(mMoveConnected);
+    v.value(mGroupsDone);
+    v.value(mLaunched);
+    v.value(mLandingFrames);
+    v.value(mCrouching);
+    v.value(mAirAttackUsed);
+    v.value(mAttackInAir);
+    v.value(mDashDir);
+    v.value(mStun);
+    v.value(mPushRemaining);
+    v.value(mLastSlide);
+    v.value(mGuardPose);
+    v.value(mActionableThisStep);
+    v.value(mComboHits);
+    v.value(mComboDamage);
+    v.value(mMeter);
+    v.value(mProjectileActive);
+    v.value(mArmorUsed);
+    v.value(mArmorFlash);
+    v.move(mRequests.pProjectile, mData);
+    v.value(mRequests.superFreeze);
+}

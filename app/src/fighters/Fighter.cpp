@@ -81,6 +81,13 @@ const char* stateName(FighterState state)
     }
 }
 
+std::uint32_t Fighter::checksum() const
+{
+    state::Hasher hasher;
+    const_cast<Fighter*>(this)->visitState(hasher); // The hasher only reads
+    return hasher.get();
+}
+
 Fighter::Fighter(const CharacterData& data, float x, int facing) : mData(data)
 {
     reset(x, facing);

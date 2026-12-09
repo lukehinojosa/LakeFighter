@@ -157,23 +157,28 @@ Rectangle StageView::toScreen(const Rect& rect) const
 
 const FighterLook& playerLook(int player)
 {
-    static const FighterLook kFirst{ Color{ 178, 150, 72, 255 }, Color{ 70, 105, 45, 255 }, false };
-    static const FighterLook kSecond{ Color{ 112, 140, 76, 255 }, Color{ 40, 66, 34, 255 }, false };
-    return player == 1 ? kSecond : kFirst;
+    static const FighterLook kLooks[4] = {
+        { Color{ 178, 150, 72, 255 }, Color{ 70, 105, 45, 255 }, false },
+        { Color{ 112, 140, 76, 255 }, Color{ 40, 66, 34, 255 }, false },
+        { Color{ 118, 134, 168, 255 }, Color{ 46, 58, 92, 255 }, false },
+        { Color{ 186, 118, 104, 255 }, Color{ 96, 48, 44, 255 }, false },
+    };
+    return kLooks[(player % 4 + 4) % 4];
 }
 
 Color playerColor(int player)
 {
-    return player == 1 ? Color{ 150, 230, 120, 255 } : Color{ 255, 200, 90, 255 };
+    static const Color kColors[4] = { Color{ 255, 200, 90, 255 }, Color{ 150, 230, 120, 255 }, Color{ 140, 190, 255, 255 }, Color{ 255, 150, 140, 255 } };
+    return kColors[(player % 4 + 4) % 4];
 }
 
-void drawPlayerTag(const Fighter& fighter, const StageView& view, int player)
+void drawPlayerTag(const Fighter& fighter, const StageView& view, int player, const char* pLabel)
 {
     if (fighter.isDefeated())
     {
         return;
     }
-    const char* label = player == 1 ? "P2" : "P1";
+    const char* label = pLabel != nullptr ? pLabel : TextFormat("P%d", player + 1);
     Vector2 top = view.toScreen(fighter.getX(), fighter.getY() + fighter.getData().hurtStanding.h + 6.0f);
     int x = (int)top.x - MeasureText(label, 10) / 2;
     int y = (int)top.y - 10;

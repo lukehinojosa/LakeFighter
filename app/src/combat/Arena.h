@@ -1,11 +1,13 @@
 #pragma once
 
 #include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "../fighters/Fighter.h"
+#include "CopyPtr.h"
 
 // Fighters on a stage, each on a team: moves them each step, keeps them apart and on screen, and resolves hits,
 // blocks and hitstop between fighters of different teams. Fighters live in numbered slots that stay put, so a
@@ -149,10 +151,16 @@ public:
     // Counts every throw broken by a tech, so a display can notice a new one
     int getThrowTechs() const { return mThrowTechs; }
 
+    // Everything the next step depends on, for rollback checksums and snapshots. Reading a snapshot back needs the
+    // same fighters in the same slots; what happened in the last step (strikes and contacts) isn't included.
+    template<typename V>
+    void visitState(V& v);
+    std::uint32_t checksum() const;
+
 private:
     struct Slot
     {
-        std::unique_ptr<Fighter> pFighter;
+        CopyPtr<Fighter> pFighter; // Copied with the arena, so a whole fight can be saved and restored for rollback
         int team = 0;
         int lastAttacker = -1;
         float before = 0.0f; // Position at the start of the step
@@ -225,3 +233,73 @@ private:
     int mAttackerReady = -1;
     int mDefenderReady = -1;
 };
+
+template<typename V>
+void Arena::visitState(V& v)
+{
+    for (Slot& slot : mSlots)
+    {
+        bool present = slot.pFighter != nullptr;
+        v.value(present);
+        if (present && slot.pFighter != nullptr)
+        {
+            slot.pFighter->visitState(v);
+        }
+        v.value(slot.team);
+        v.value(slot.lastAttacker);
+        v.value(slot.before);
+        v.value(slot.choosesTarget);
+        v.value(slot.hasFocus);
+        v.value(slot.focusX);
+        v.value(slot.target);
+        v.value(slot.turnFrames);
+    }
+    v.value(mLeft);
+    v.value(mRight);
+    v.value(mHitstop);
+    v.value(mFreeze);
+    v.value(mFreezeOwner);
+    if constexpr (V::READING)
+    {
+        std::size_t size = 0;
+        v.count(size);
+        mProjectiles.assign(size, Projectile{});
+    }
+    else
+    {
+        v.count(mProjectiles.size());
+    }
+    for (Projectile& projectile : mProjectiles)
+    {
+        v.value(projectile.owner);
+        v.value(projectile.team);
+        v.value(projectile.x);
+        v.value(projectile.y);
+        v.value(projectile.facing);
+        v.value(projectile.age);
+        if (isActive(projectile.owner))
+        {
+            v.move(projectile.pMove, getFighter(projectile.owner).getData());
+        }
+        state::visitHit(v, projectile.hit);
+    }
+    v.value(mStep);
+    v.value(mGrab.active);
+    v.value(mGrab.attacker);
+    v.value(mGrab.defender);
+    v.value(mGrab.frames);
+    state::visitHit(v, mGrab.hit);
+    v.value(mThrowTechs);
+    v.value(mHasFocus);
+    v.value(mFocusX);
+    v.value(mAdvantage.valid);
+    v.value(mAdvantage.blocked);
+    v.value(mAdvantage.frames);
+    v.value(mTracking);
+    v.value(mTrackAttacker);
+    v.value(mTrackDefender);
+    v.value(mTrackBlocked);
+    v.value(mTrackFrames);
+    v.value(mAttackerReady);
+    v.value(mDefenderReady);
+}

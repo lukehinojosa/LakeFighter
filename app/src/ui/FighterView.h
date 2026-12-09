@@ -33,8 +33,8 @@ struct FighterLook
 const FighterLook& playerLook(int player);
 Color playerColor(int player); // For their tags and labels
 
-// "P1" or "P2" bobbing over a player's head, in their colour
-void drawPlayerTag(const Fighter& fighter, const StageView& view, int player);
+// "P1" to "P4", or the given label, over a player's head in their colour
+void drawPlayerTag(const Fighter& fighter, const StageView& view, int player, const char* pLabel = nullptr);
 
 // shake nudges the body sideways, for the freeze frames of a hit
 void drawFighter(const Fighter& fighter, const StageView& view, const FighterLook& look, float shake);

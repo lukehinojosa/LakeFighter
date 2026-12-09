@@ -18,6 +18,21 @@ public:
     // 0 is the newest frame; anything older than what's stored reads as neutral with nothing held
     const InputFrame& get(int framesAgo) const;
 
+    // Every field, for checksums and snapshots of a fighter (see combat/StateVisit.h)
+    template<typename V>
+    void visitState(V& v)
+    {
+        for (InputFrame& frame : mFrames)
+        {
+            v.value(frame.direction);
+            v.value(frame.held);
+            v.value(frame.pressed);
+            v.value(frame.released);
+        }
+        v.value(mNewest);
+        v.value(mCount);
+    }
+
 private:
     std::array<InputFrame, CAPACITY> mFrames{};
     int mNewest = -1;

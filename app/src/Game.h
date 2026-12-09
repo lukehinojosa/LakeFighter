@@ -22,7 +22,10 @@ private:
 
     Session mSession;
     PlayerInput mPlayerInput;
-    PlayerInput mSecondInput; // Only read while two play
+    PlayerInput mSecondInput; // The others are only read while several play
+    PlayerInput mThirdInput;
+    PlayerInput mFourthInput;
+    PlayerInputs mInputs;
     PixelCanvas mCanvas;
     SoundBank mSounds;
 };

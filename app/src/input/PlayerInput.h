@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <utility>
 
 #include <engine/InputSystem.h>
@@ -13,6 +14,11 @@
 
 // One player's controls: keyboard, one controller and the touch screen, read through their bindings. Gameplay reads it once per
 // fixed step through sampleTick(); menus read it once per frame.
+class PlayerInput;
+
+// Every player's input on this machine, P1 first
+using PlayerInputs = std::array<PlayerInput*, 4>;
+
 class PlayerInput
 {
 public:

@@ -22,6 +22,13 @@ Arena::Arena(Settings settings) : mSettings(settings), mLeft(0.0f), mRight(setti
 {
 }
 
+std::uint32_t Arena::checksum() const
+{
+    state::Hasher hasher;
+    const_cast<Arena*>(this)->visitState(hasher); // The hasher only reads
+    return hasher.get();
+}
+
 // Separate from the defaulted form because GCC can't use Settings' defaults inside Arena's own declaration
 Arena::Arena(const CharacterData& first, const CharacterData& second) : Arena(first, second, Settings{})
 {
