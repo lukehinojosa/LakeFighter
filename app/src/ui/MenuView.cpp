@@ -299,6 +299,7 @@ std::vector<CommandRow> buildCommandRows(const CharacterData& data, const std::v
             }
             CommandRow row;
             row.name = names[button];
+            row.moves = { pMove->name };
             row.stanceDirection = stance == 1 ? 2 : 0;
             row.buttons = buttonText(maskOf((Button)button), bindings, style);
             std::string notes;
@@ -369,6 +370,7 @@ std::vector<CommandRow> buildCommandRows(const CharacterData& data, const std::v
             pRow = &list.back();
         }
         pRow->command.buttons |= pMove->command.buttons;
+        pRow->moves.push_back(pMove->name);
     }
     for (std::vector<CommandRow>* pList : { &specials, &supers })
     {
@@ -390,6 +392,13 @@ std::vector<CommandRow> buildCommandRows(const CharacterData& data, const std::v
     throwRow.buttons = buttonText(maskOf(Button::Throw), bindings, style) + "  or  " + buttonText(maskOf(Button::LS), bindings, style) +
                        " + " + buttonText(maskOf(Button::LF), bindings, style);
     throwRow.notes = "up close";
+    for (const auto& [name, move] : data.moves)
+    {
+        if (move.kind == MoveKind::Throw && throwRow.moves.empty())
+        {
+            throwRow.moves = { name };
+        }
+    }
     rows.push_back(throwRow);
     CommandRow backThrow;
     backThrow.name = "Back throw";

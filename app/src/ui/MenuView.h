@@ -50,6 +50,7 @@ struct CommandRow
     std::string buttons;
     std::string notes; // Short reminders such as "low" or "cancels"
     bool highlight = false;
+    std::vector<std::string> moves; // The moves this row stands for, its light, medium and heavy versions for a special
 };
 
 // Normals first, then specials, the super and throws, with buttons named for the keyboard or the controller

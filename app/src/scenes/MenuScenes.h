@@ -23,7 +23,16 @@ private:
     {
         None,
         Main,
-        Stages
+        Stages,
+        Training
+    };
+
+    // Which list the menu is showing
+    enum class Page
+    {
+        Main,
+        Stages,
+        Training
     };
 
     void onLoad() override;
@@ -35,6 +44,8 @@ private:
 
     void buildMainMenu();
     void buildStageMenu();
+    void buildTrainingMenu();
+    void leaveFor(const char* scene);
     void startArcade(int stage);
     float introSeconds() const;
 
@@ -46,7 +57,7 @@ private:
     MenuLayout mLayout;
     Vector2 mLastMouse{};
     bool mLeaving = false;
-    bool mInStageMenu = false;
+    Page mPage = Page::Main;
     MenuSwitch mMenuSwitch = MenuSwitch::None;
     std::vector<std::string> mStageNames; // Read from the stage files when the stage select opens
     int mTick = 0;

@@ -11,6 +11,7 @@ add_library(game_core STATIC
     src/ending/Credits.cpp
     src/ending/Dance.cpp
     src/fighters/EnemyAI.cpp
+    src/fighters/SenseiAI.cpp
     src/fighters/Fighter.cpp
     src/fighters/FighterPose.cpp
     src/input/Bindings.cpp
@@ -51,6 +52,7 @@ add_executable(app
     src/scenes/MultiplayerScene.cpp
     src/scenes/OnlineScene.cpp
     src/scenes/InputTestScene.cpp
+    src/scenes/DojoScene.cpp
     src/scenes/SettingsScene.cpp
     src/online/OnlineHub.cpp
     src/online/OnlineRoom.cpp
@@ -66,6 +68,7 @@ add_executable(app
     src/ui/VersusView.cpp
     src/ui/InputDisplay.cpp
     src/ui/LakeBackdrop.cpp
+    src/ui/DojoBackdrop.cpp
     src/ui/MenuView.cpp
     src/ui/PartyView.cpp
     src/ui/PixelCanvas.cpp

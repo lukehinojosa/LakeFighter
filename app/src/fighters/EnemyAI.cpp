@@ -297,6 +297,11 @@ void EnemyAI::queueDash(const Fighter& me)
 
 void EnemyAI::queueMove(const Fighter& me, const std::string& moveName)
 {
+    scriptMove(me, moveName, mScript);
+}
+
+void scriptMove(const Fighter& me, const std::string& moveName, std::deque<InputFrame>& script)
+{
     const MoveData* pMove = me.getData().findMove(moveName);
     if (pMove == nullptr)
     {
@@ -311,7 +316,7 @@ void EnemyAI::queueMove(const Fighter& me, const std::string& moveName)
         {
             for (int frame = 0; frame < kChargeFrames; ++frame)
             {
-                mScript.push_back(hold(absolute(command.chargeDirection, facing)));
+                script.push_back(hold(absolute(command.chargeDirection, facing)));
             }
         }
         ButtonMask button = command.buttons & (ButtonMask)(~command.buttons + 1); // The first button it accepts
@@ -319,14 +324,14 @@ void EnemyAI::queueMove(const Fighter& me, const std::string& moveName)
         {
             int direction = absolute(command.motion[step], facing);
             bool last = step + 1 == command.motion.size();
-            mScript.push_back(hold(direction));
-            mScript.push_back(last ? press(direction, button) : hold(direction));
+            script.push_back(hold(direction));
+            script.push_back(last ? press(direction, button) : hold(direction));
         }
         return;
     }
     if (pMove->kind == MoveKind::Throw)
     {
-        mScript.push_back(press(5, maskOf(Button::LS) | maskOf(Button::LF)));
+        script.push_back(press(5, maskOf(Button::LS) | maskOf(Button::LF)));
         return;
     }
     ButtonMask button = buttonFromName(moveName);
@@ -338,16 +343,16 @@ void EnemyAI::queueMove(const Fighter& me, const std::string& moveName)
     {
         for (int frame = 0; frame <= me.getData().prejump; ++frame)
         {
-            mScript.push_back(hold(absolute(9, facing)));
+            script.push_back(hold(absolute(9, facing)));
         }
         for (int frame = 0; frame < kAttackAfterTakeoff; ++frame)
         {
-            mScript.push_back(hold(5));
+            script.push_back(hold(5));
         }
-        mScript.push_back(press(5, button));
+        script.push_back(press(5, button));
         return;
     }
-    mScript.push_back(press(startsWith(moveName, "crouch_") ? 2 : 5, button));
+    script.push_back(press(startsWith(moveName, "crouch_") ? 2 : 5, button));
 }
 
 void EnemyAI::queueHop(const Fighter& me, bool forward)

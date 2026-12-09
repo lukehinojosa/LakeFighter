@@ -15,6 +15,7 @@
 #include "scenes/OnlineScene.h"
 #include "scenes/VersusScene.h"
 #include "scenes/PartyScene.h"
+#include "scenes/DojoScene.h"
 #include "scenes/InputTestScene.h"
 #include "scenes/SettingsScene.h"
 #include "scenes/SkirmishScene.h"
@@ -61,6 +62,7 @@ void Game::onInit()
     installTouchSurface();
     getScenes().add<TitleScene>("title", mSession, mPlayerInput, mCanvas, mSounds);
     getScenes().add<ControllerTestScene>("controllertest", mPlayerInput, mCanvas);
+    getScenes().add<DojoScene>("dojo", mSession, mPlayerInput, mCanvas, mSounds);
     getScenes().add<SettingsScene>("settings", mSession, mPlayerInput, mCanvas, mSounds);
     getScenes().add<InputTestScene>("inputtest", mSession, mInputs, mCanvas, mSounds);
     getScenes().add<TrainingScene>("training", mSession, mPlayerInput, mCanvas, mSounds);

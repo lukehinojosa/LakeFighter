@@ -68,7 +68,7 @@ void TitleScene::startArcade(int stage)
 
 void TitleScene::buildStageMenu()
 {
-    mInStageMenu = true;
+    mPage = Page::Stages;
     mStageNames.clear();
     const std::vector<std::string>& files = arcadeStageFiles();
     for (int index = 0; index < (int)files.size(); ++index)
@@ -91,10 +91,31 @@ void TitleScene::buildStageMenu()
     mMenu.addAction("Back", [this]() { mMenuSwitch = MenuSwitch::Main; });
 }
 
+void TitleScene::leaveFor(const char* scene)
+{
+    if (!mLeaving)
+    {
+        mLeaving = true;
+        switchTo(scene, kFade);
+    }
+}
+
+void TitleScene::buildTrainingMenu()
+{
+    mPage = Page::Training;
+    mLayout.top = 76.0f;
+    mLayout.width = 112.0f;
+    mMenu.clear();
+    mMenu.addAction("Skirmish", [this]() { leaveFor("skirmish"); });
+    mMenu.addAction("Dummy", [this]() { leaveFor("training"); });
+    mMenu.addAction("Dojo", [this]() { leaveFor("dojo"); });
+    mMenu.addAction("Back", [this]() { mMenuSwitch = MenuSwitch::Main; });
+}
+
 void TitleScene::buildMainMenu()
 {
-    int selected = mInStageMenu ? 1 : 0; // Coming back from the stage select keeps it highlighted
-    mInStageMenu = false;
+    int selected = mPage == Page::Stages ? 1 : (mPage == Page::Training ? 3 : 0); // Coming back keeps the submenu highlighted
+    mPage = Page::Main;
     mLayout.top = 76.0f;
     mLayout.width = 112.0f;
     mMenu.clear();
@@ -107,20 +128,7 @@ void TitleScene::buildMainMenu()
             switchTo("multiplayer", kFade);
         }
     });
-    mMenu.addAction("Skirmish", [this]() {
-        if (!mLeaving)
-        {
-            mLeaving = true;
-            switchTo("skirmish", kFade);
-        }
-    });
-    mMenu.addAction("Training", [this]() {
-        if (!mLeaving)
-        {
-            mLeaving = true;
-            switchTo("training", kFade);
-        }
-    });
+    mMenu.addAction("Training", [this]() { mMenuSwitch = MenuSwitch::Training; });
     mMenu.addAction("Settings", [this]() {
         if (!mLeaving)
         {
@@ -157,7 +165,7 @@ void TitleScene::onUpdate(double, double)
         }
         return; // The menu waits until its card is in place
     }
-    input.back = input.back && mInStageMenu;
+    input.back = input.back && mPage != Page::Main;
     if (mMenu.update(input) == Menu::Result::Back)
     {
         mSounds.play("menu_back");
@@ -174,6 +182,10 @@ void TitleScene::onUpdate(double, double)
     else if (mMenuSwitch == MenuSwitch::Stages)
     {
         buildStageMenu();
+    }
+    else if (mMenuSwitch == MenuSwitch::Training)
+    {
+        buildTrainingMenu();
     }
     if (mMenuSwitch != MenuSwitch::None)
     {
@@ -209,7 +221,7 @@ void TitleScene::onRenderOffscreen()
     {
         MenuLayout layout = mLayout;
         layout.top += std::round(pose.cardOffset);
-        drawMenu(mMenu, mInStageMenu ? "STAGE SELECT" : "MAIN MENU", layout, mTick);
+        drawMenu(mMenu, mPage == Page::Stages ? "STAGE SELECT" : (mPage == Page::Training ? "TRAINING" : "MAIN MENU"), layout, mTick);
     }
 
     PadStyle style = mInput.getPadStyle();

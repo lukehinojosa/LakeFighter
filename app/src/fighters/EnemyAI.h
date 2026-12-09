@@ -9,6 +9,9 @@ class Arena;
 class Fighter;
 struct MoveData;
 
+// Adds the inputs that start a move to a script, such as a quarter circle then the button, for a fighter facing its way
+void scriptMove(const Fighter& me, const std::string& moveName, std::deque<InputFrame>& script);
+
 // How sharp an enemy is; stages pick a tier, and harder tiers react faster and guard more
 struct AiTier
 {
