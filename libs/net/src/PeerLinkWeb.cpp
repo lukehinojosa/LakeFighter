@@ -75,6 +75,20 @@ EM_JS(void, jsPeerStart, (int id), {
                 return found.length ? [...new Set(found)].join('+') : 'none';
             };
             const detail = ' (this side: ' + kinds(pc.localDescription) + ', theirs: ' + kinds(pc.remoteDescription) + ')';
+            console.warn('Lake Fighter peer link failed' + detail);
+            pc.getStats().then((stats) => {
+                const all = new Map();
+                stats.forEach((entry) => all.set(entry.id, entry));
+                const describe = (candidate) => candidate ? candidate.candidateType + ' ' + candidate.protocol : '?';
+                stats.forEach((entry) => {
+                    if (entry.type === 'candidate-pair')
+                    {
+                        console.warn('  pair ' + describe(all.get(entry.localCandidateId)) + ' -> ' + describe(all.get(entry.remoteCandidateId)) + ': ' +
+                                     entry.state + ', checks sent ' + (entry.requestsSent || 0) + ', answered ' + (entry.responsesReceived || 0) +
+                                     ', heard ' + (entry.requestsReceived || 0));
+                    }
+                });
+            }).catch(() => {});
             call('net_peer_on_failed', ['number', 'string'], [id, "Couldn't reach the other player" + detail]);
         }
         else if (pc.connectionState === 'closed' || pc.connectionState === 'disconnected')

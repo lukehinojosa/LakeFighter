@@ -49,6 +49,25 @@ namespace
     const int kAwaitLimit = 600;
     const char* const kTimeNames[] = { "60", "99", "120", "180", "300", "None" };
 
+    const int kNoticeWidth = PixelCanvas::WIDTH - 32;
+
+    // How many lines drawShadowTextWrapped breaks text into
+    int wrappedLines(const std::string& text, int maxWidth)
+    {
+        int lines = 1;
+        std::string line;
+        for (char c : text)
+        {
+            if (!line.empty() && MeasureText((line + c).c_str(), 10) > maxWidth)
+            {
+                ++lines;
+                line.clear();
+            }
+            line += c;
+        }
+        return lines;
+    }
+
     int gridLeft()
     {
         return (PixelCanvas::WIDTH - kCodeColumns * kCellWidth) / 2;
@@ -587,7 +606,7 @@ void OnlineScene::notice(const std::string& text)
         return;
     }
     mNotice = text;
-    mNoticeFrames = 200;
+    mNoticeFrames = 200 + 4 * (int)text.size(); // Long ones stay up long enough to read
 }
 
 MenuInput OnlineScene::menuInput() const
@@ -1204,10 +1223,12 @@ void OnlineScene::onRenderOffscreen()
     }
     if (mNoticeFrames > 0 && !mNotice.empty())
     {
-        int width = MeasureText(mNotice.c_str(), 10) + 16;
-        Rectangle box{ (float)(PixelCanvas::WIDTH - width) / 2, 182.0f, (float)width, 16.0f };
+        int textWidth = std::min(MeasureText(mNotice.c_str(), 10), kNoticeWidth);
+        int lines = wrappedLines(mNotice, kNoticeWidth);
+        float height = 4.0f + 12.0f * (float)lines;
+        Rectangle box{ (float)(PixelCanvas::WIDTH - textWidth - 16) / 2, 198.0f - height, (float)textWidth + 16, height };
         drawPanel(box);
-        drawShadowText(mNotice, (int)box.x + 8, (int)box.y + 4, kHudHighlight);
+        drawShadowTextWrapped(mNotice, (int)box.x + 8, (int)box.y + 3, kNoticeWidth, kHudHighlight);
     }
     mCanvas.end();
 }
