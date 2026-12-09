@@ -129,9 +129,14 @@ void OnlineHub::hostHeard(const std::string& from, const std::string& text)
     {
         return;
     }
-    if (findById(from) != nullptr)
+    if (Link* pKnown = findById(from))
     {
-        return; // Already answering; their repeats are crossing ours
+        if (!pKnown->open && !pKnown->answer.empty() && mNow - pKnown->answeredAt > kOfferEvery)
+        {
+            pKnown->answeredAt = mNow; // Still offering, so our answer never reached them
+            mRendezvous.send(from, json{ { "t", "answer" }, { "sdp", pKnown->answer } }.dump());
+        }
+        return;
     }
     int open = (int)mLinks.size();
     if (!mAccepting || open >= MAX_GUESTS)
@@ -215,6 +220,8 @@ void OnlineHub::update(double now)
             {
                 if (mHost)
                 {
+                    link.answer = event.text;
+                    link.answeredAt = now;
                     mRendezvous.send(link.id, json{ { "t", "answer" }, { "sdp", event.text } }.dump());
                 }
                 else
@@ -249,6 +256,7 @@ void OnlineHub::update(double now)
         if (!link.open && !gone && mHost && now - link.startedAt > kLinkTimeout)
         {
             gone = true; // An offer whose link never opened
+            why = link.answer.empty() ? "no answer was made" : "the direct connection timed out";
         }
         if (!gone)
         {
@@ -270,6 +278,13 @@ void OnlineHub::update(double now)
             left.type = EventType::Left;
             left.device = device;
             mEvents.push_back(std::move(left));
+        }
+        else
+        {
+            Event failed;
+            failed.type = EventType::GuestFailed;
+            failed.reason = why;
+            mEvents.push_back(std::move(failed));
         }
     }
 

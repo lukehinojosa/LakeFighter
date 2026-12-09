@@ -588,6 +588,19 @@ std::string resumeLabel(PadStyle style)
     return backLabel(style) + " or " + startLabel(style);
 }
 
+int TouchScroller::rows(const TouchControls& touch, const PixelCanvas& canvas, float rowHeight)
+{
+    if (touch.getDragY() == 0.0f)
+    {
+        return 0;
+    }
+    float moved = canvas.toCanvas(Vector2{ 0.0f, touch.getDragY() }).y - canvas.toCanvas(Vector2{ 0.0f, 0.0f }).y;
+    mCarry -= moved / rowHeight; // Dragging up brings the rows below into view
+    int whole = (int)mCarry;
+    mCarry -= (float)whole;
+    return whole;
+}
+
 int scrollCommandList(int scroll, const MenuInput& input, int rowCount)
 {
     scroll += (input.down ? 1 : 0) - (input.up ? 1 : 0) + (input.right ? COMMAND_LIST_ROWS : 0) - (input.left ? COMMAND_LIST_ROWS : 0);
@@ -616,6 +629,15 @@ void drawCommandListPage(const std::vector<CommandRow>& rows, int scroll, PadSty
     DrawText(toward, towardX, (int)panel.y + 5, 10, muted);
     DrawRectangle((int)panel.x + 6, (int)panel.y + 17, (int)panel.width - 12, 1, Color{ 90, 74, 120, 255 });
     drawCommandRows(rows, Rectangle{ panel.x + 12, panel.y + 22, panel.width - 20, COMMAND_LIST_ROWS * 12.0f }, scroll, COMMAND_LIST_ROWS);
-    std::string hint = std::string(style == PadStyle::Keyboard ? "Up/Down or wheel: scroll   " : "Up/Down: scroll   ") + backLabel(style) + ": back";
+    std::string scrollHint = "Up/Down: scroll   ";
+    if (style == PadStyle::Keyboard)
+    {
+        scrollHint = "Up/Down or wheel: scroll   ";
+    }
+    else if (style == PadStyle::Touch)
+    {
+        scrollHint = "Drag: scroll   ";
+    }
+    std::string hint = scrollHint + backLabel(style) + ": back";
     drawCentredLabel(hint, PixelCanvas::HEIGHT - 14, Color{ 255, 240, 214, 255 });
 }

@@ -19,7 +19,8 @@ public:
         Joined, // Host: a guest's link opened. Guest: ours to the host did.
         Left, // A link closed or gave up
         Message,
-        Failed // Guest: the lobby couldn't be reached, with why
+        Failed, // Guest: the lobby couldn't be reached, with why
+        GuestFailed // Host: someone's link never opened, with why
     };
 
     struct Event
@@ -66,6 +67,8 @@ private:
         int device = 0;
         bool open = false;
         double startedAt = 0.0;
+        std::string answer; // Host: sent again while their offers keep coming, in case a relay lost it
+        double answeredAt = 0.0;
     };
 
     Link* findById(const std::string& id);

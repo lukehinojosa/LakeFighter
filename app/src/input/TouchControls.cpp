@@ -91,6 +91,7 @@ void TouchControls::update(const std::vector<TouchPoint>& touches, float width, 
         arrange(width, height);
     }
     mTapped = false;
+    mDragY = 0.0f;
 
     // Fingers that lifted: a quick one that stayed put is a tap
     for (auto finger = mFingers.begin(); finger != mFingers.end();)
@@ -125,7 +126,7 @@ void TouchControls::update(const std::vector<TouchPoint>& touches, float width, 
         auto finger = std::find_if(mFingers.begin(), mFingers.end(), [&](const Finger& known) { return known.id == touch.id; });
         if (finger == mFingers.end())
         {
-            Finger fresh{ touch.id, touch.x, touch.y };
+            Finger fresh{ touch.id, touch.x, touch.y, touch.y };
             if (padAt(touch.x, touch.y) >= 0)
             {
                 fresh.onControl = true;
@@ -153,6 +154,14 @@ void TouchControls::update(const std::vector<TouchPoint>& touches, float width, 
         }
         if (!finger->onControl)
         {
+            if (finger->wandered)
+            {
+                if (mDragY == 0.0f)
+                {
+                    mDragY = touch.y - finger->lastY; // One finger drags at a time, from where it was put down
+                }
+                finger->lastY = touch.y;
+            }
             continue;
         }
         int pad = padAt(touch.x, touch.y); // Sliding a thumb from one button onto the next presses the next

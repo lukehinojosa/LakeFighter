@@ -51,6 +51,9 @@ public:
     float getTapX() const { return mTapX; }
     float getTapY() const { return mTapY; }
 
+    // How far a finger away from the controls was dragged down this frame, in window pixels (negative is up)
+    float getDragY() const { return mDragY; }
+
     const std::vector<Pad>& getPads() const { return mPads; }
     float getStickX() const { return mStickX; } // Where the stick's base is, which follows the thumb while it's down
     float getStickY() const { return mStickY; }
@@ -65,6 +68,7 @@ private:
         int id = 0;
         float startX = 0.0f;
         float startY = 0.0f;
+        float lastY = 0.0f;
         int frames = 0;
         bool wandered = false;
         bool onControl = false;
@@ -96,4 +100,5 @@ private:
     bool mTapped = false;
     float mTapX = 0.0f;
     float mTapY = 0.0f;
+    float mDragY = 0.0f;
 };

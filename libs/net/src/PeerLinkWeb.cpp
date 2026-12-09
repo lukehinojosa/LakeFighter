@@ -69,7 +69,13 @@ EM_JS(void, jsPeerStart, (int id), {
     pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'failed')
         {
-            call('net_peer_on_failed', ['number', 'string'], [id, "Couldn't reach the other player"]);
+            // Which kinds of address each side offered, so a blocked network can be told apart from a strict one
+            const kinds = (description) => {
+                const found = description ? (description.sdp.match(/ typ [a-z]+/g) || []).map((s) => s.slice(5)) : [];
+                return found.length ? [...new Set(found)].join('+') : 'none';
+            };
+            const detail = ' (this side: ' + kinds(pc.localDescription) + ', theirs: ' + kinds(pc.remoteDescription) + ')';
+            call('net_peer_on_failed', ['number', 'string'], [id, "Couldn't reach the other player" + detail]);
         }
         else if (pc.connectionState === 'closed' || pc.connectionState === 'disconnected')
         {

@@ -243,3 +243,24 @@ TEST_CASE("Touch controls: a stick under the left thumb, buttons on the right, a
     touch.hide();
     CHECK_FALSE(touch.isVisible());
 }
+
+TEST_CASE("Dragging a finger away from the touch controls reports how far it moved, and isn't a tap")
+{
+    using Layout = TouchControls::Layout;
+    TouchControls touch;
+    float width = 800.0f;
+    float height = 450.0f;
+    touch.update({ { 1, 400.0f, 200.0f } }, width, height, Layout::Menu);
+    CHECK(touch.getDragY() == 0.0f);
+    touch.update({ { 1, 400.0f, 202.0f } }, width, height, Layout::Menu);
+    CHECK(touch.getDragY() == 0.0f); // A wobble too small to be a drag
+    touch.update({ { 1, 400.0f, 170.0f } }, width, height, Layout::Menu);
+    CHECK(touch.getDragY() == doctest::Approx(-30.0f)); // All the way from where it was put down
+    touch.update({ { 1, 400.0f, 160.0f } }, width, height, Layout::Menu);
+    CHECK(touch.getDragY() == doctest::Approx(-10.0f));
+    touch.update({ { 1, 400.0f, 160.0f } }, width, height, Layout::Menu);
+    CHECK(touch.getDragY() == 0.0f);
+    touch.update({}, width, height, Layout::Menu);
+    CHECK_FALSE(touch.wasTapped());
+    CHECK(touch.getDragY() == 0.0f);
+}

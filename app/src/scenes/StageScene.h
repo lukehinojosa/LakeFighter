@@ -90,6 +90,7 @@ private:
     CollectPopup mPopup;
     std::vector<CommandRow> mCommandRows;
     int mCommandScroll = 0;
+    TouchScroller mTouchScroll;
     std::unique_ptr<PlayLog> mPlayLog; // Only when playtest.log is on in game.yaml
     std::string mPlayLogPath;
 };

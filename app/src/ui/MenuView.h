@@ -60,6 +60,17 @@ std::vector<CommandRow> buildCommandRows(const CharacterData& data, const std::v
 // Draws `visibleRows` rows starting at `firstRow`, with a scroll bar when they don't all fit
 void drawCommandRows(const std::vector<CommandRow>& rows, Rectangle area, int firstRow, int visibleRows);
 
+// Turns a finger dragged up or down the screen into whole rows to scroll, keeping the leftover for the next frame
+class TouchScroller
+{
+public:
+    int rows(const TouchControls& touch, const PixelCanvas& canvas, float rowHeight);
+    void reset() { mCarry = 0.0f; }
+
+private:
+    float mCarry = 0.0f;
+};
+
 // The command list page of a pause menu. Up and down scroll a row, left and right a page, and so does the wheel.
 constexpr int COMMAND_LIST_ROWS = 12;
 int scrollCommandList(int scroll, const MenuInput& input, int rowCount);

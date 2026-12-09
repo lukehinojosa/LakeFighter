@@ -230,6 +230,7 @@ void StageScene::openCommands()
 {
     mMenuMode = MenuMode::Commands;
     mCommandScroll = 0;
+    mTouchScroll.reset();
     mCommandRows = buildCommandRows(mPlayerData, mDirector->getEncounter().getArena().getFighter(Encounter::PLAYER).getCommandMoves(),
                                     mInput.getBindings(), mInput.getPadStyle());
 }
@@ -311,7 +312,8 @@ void StageScene::onUpdate(double, double)
         }
         mCommandRows = buildCommandRows(mPlayerData, mDirector->getEncounter().getArena().getFighter(Encounter::PLAYER).getCommandMoves(),
                                         mInput.getBindings(), mInput.getPadStyle()); // The buttons follow the device in hand
-        mCommandScroll = scrollCommandList(mCommandScroll, input, (int)mCommandRows.size());
+        int dragged = mTouchScroll.rows(mInput.getTouch(), mCanvas, 12.0f);
+        mCommandScroll = scrollCommandList(mCommandScroll + dragged, input, (int)mCommandRows.size());
         return;
     }
     if (mMenuMode == MenuMode::Pause)

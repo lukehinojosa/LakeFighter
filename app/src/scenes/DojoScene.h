@@ -76,4 +76,5 @@ private:
     std::set<std::string> mChosen; // Row names, which stay the same when the rows are rebuilt for another device
     int mCursor = 0;
     int mScroll = 0;
+    TouchScroller mTouchScroll;
 };

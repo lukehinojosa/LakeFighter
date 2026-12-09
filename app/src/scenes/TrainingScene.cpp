@@ -572,6 +572,7 @@ void TrainingScene::showPage(PausePage page, int selected)
 
     case PausePage::Commands:
         mCommandScroll = 0;
+        mTouchScroll.reset();
         if (mArena)
         {
             mCommandRows = buildCommandRows(mData, mArena->getFighter(0).getCommandMoves(), mInput.getBindings(), mInput.getPadStyle());
@@ -603,7 +604,8 @@ void TrainingScene::updatePause()
         {
             mCommandRows = buildCommandRows(mData, mArena->getFighter(0).getCommandMoves(), mInput.getBindings(), mInput.getPadStyle());
         }
-        mCommandScroll = scrollCommandList(mCommandScroll, input, (int)mCommandRows.size());
+        int dragged = mTouchScroll.rows(mInput.getTouch(), mCanvas, 12.0f);
+        mCommandScroll = scrollCommandList(mCommandScroll + dragged, input, (int)mCommandRows.size());
         return;
     }
 

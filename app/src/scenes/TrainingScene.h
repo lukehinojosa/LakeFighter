@@ -103,6 +103,7 @@ private:
     int mUiTick = 0;
     std::vector<CommandRow> mCommandRows;
     int mCommandScroll = 0; // First command list row on screen
+    TouchScroller mTouchScroll;
 
     int mShownComboHits = 0;
     int mShownComboDamage = 0;

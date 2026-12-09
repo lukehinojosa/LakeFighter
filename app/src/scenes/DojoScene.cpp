@@ -175,9 +175,10 @@ void DojoScene::updateMoves()
         mSounds.play("menu_move");
     }
     float wheel = GetMouseWheelMove();
-    if (wheel != 0.0f)
+    int dragged = mTouchScroll.rows(mInput.getTouch(), mCanvas, 12.0f);
+    if (wheel != 0.0f || dragged != 0)
     {
-        mScroll = std::clamp(mScroll - (int)wheel, 0, std::max(0, (int)mRows.size() - VISIBLE_ROWS));
+        mScroll = std::clamp(mScroll - (int)wheel + dragged, 0, std::max(0, (int)mRows.size() - VISIBLE_ROWS));
     }
 
     // Pointing at a row moves the cursor there; clicking or tapping it picks it too

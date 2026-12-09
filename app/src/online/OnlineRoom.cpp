@@ -223,6 +223,9 @@ void OnlineRoom::handle(const OnlineHub::Event& event)
     case OnlineHub::EventType::Failed:
         failWith(event.reason);
         break;
+    case OnlineHub::EventType::GuestFailed:
+        mNotice = "Someone couldn't connect: " + event.reason;
+        break;
     case OnlineHub::EventType::Message:
         if (mPeers.count(event.device) > 0)
         {
