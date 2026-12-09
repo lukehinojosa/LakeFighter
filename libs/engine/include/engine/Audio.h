@@ -29,6 +29,9 @@ namespace engine
     // Builds a short sound effect in memory, so a game can make noise without shipping files. Free it with UnloadWave.
     Wave makeTone(const ToneSettings& settings);
 
+    // Copies frames from next onward into out, going back to loopStart at the end. Returns where to carry on from.
+    unsigned int readLooped(const short* pSamples, unsigned int frames, unsigned int channels, unsigned int loopStart, unsigned int next, std::vector<short>& out);
+
     // Owns sounds and music by name. Every call is a safe no-op when no audio device could be opened.
     class AudioManager
     {
@@ -50,8 +53,9 @@ namespace engine
         void stopSound(const std::string& name);
         bool hasSound(const std::string& name) const { return mSounds.contains(name); }
 
-        // Music streams from disk instead of loading whole, for long tracks
-        bool loadMusic(const std::string& name, const std::string& path);
+        // Music streams from disk instead of loading whole, for long tracks. With loopFrom, in seconds, everything
+        // before it plays only once and the rest loops; that kind is kept in memory.
+        bool loadMusic(const std::string& name, const std::string& path, float loopFrom = 0.0f);
         void playMusic(const std::string& name, bool loop = true);
         void stopMusic();
         void setMusicVolume(float volume);
@@ -72,10 +76,21 @@ namespace engine
             size_t next = 0;
         };
 
+        struct IntroMusic
+        {
+            Wave wave{};
+            AudioStream stream{};
+            unsigned int loopStart = 0; // In frames
+            unsigned int next = 0;
+        };
+
         bool addSoundSet(const std::string& name, Sound source, int voices);
+        void unloadMusic(const std::string& name);
+        void fillStream(IntroMusic& music);
 
         std::unordered_map<std::string, SoundSet> mSounds;
         std::unordered_map<std::string, Music> mMusic;
+        std::unordered_map<std::string, IntroMusic> mIntroMusic;
         std::string mCurrentMusic;
         float mMusicVolume = 1.0f;
         float mMasterVolume = 1.0f;

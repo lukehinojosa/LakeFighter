@@ -112,7 +112,6 @@ void StageScene::restart()
         mPopup.reset(mDirector->getEncounter());
     }
     mCues.reset();
-    mSounds.playBackground();
     mInput.resetTicks();
     mTicks = 0;
     mMenuMode = MenuMode::None;
@@ -132,17 +131,14 @@ void StageScene::onFixedUpdate(double)
     mPopup.tick(mDirector->getEncounter());
     mCues.watch(*mDirector);
     mSounds.play(mCues.take());
+    mSounds.playMusicFor(musicMoodFor(*mDirector));
 
     Phase after = mDirector->getPhase();
     if (after == before)
     {
         return;
     }
-    if (after == Phase::BossDown)
-    {
-        mSounds.playEnding();
-    }
-    else if (after == Phase::Continue)
+    if (after == Phase::Continue)
     {
         openContinue();
     }

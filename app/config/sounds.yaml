@@ -3,6 +3,7 @@
 # taste and press F5 in a fight to hear it.
 #   volume  0 to 2, for that sound (the first one is for all effects)
 #   vary    how far its pitch wanders each time, such as 0.05 for 5 percent up or down
+#   loop_from  for music: seconds in, where it loops back to, so what comes before plays only once
 #   duck    seconds the music drops under it, to the ducked_music level
 
 volume: 1.0
@@ -10,9 +11,11 @@ ducked_music: 0.35 # 0 to 1
 
 music:
   main: {volume: 1.0}
+  battle: {volume: 1.12, loop_from: 5.12}
   victory: {volume: 1.0}
 
 background: main # plays everywhere else
+battle: battle # plays against rivals and the last boss
 ending: victory # plays once the last boss is beaten
 
 sounds:

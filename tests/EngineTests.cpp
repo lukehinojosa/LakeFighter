@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <vector>
 
 #include <engine/Animation.h>
 #include <engine/Audio.h>
@@ -118,4 +119,14 @@ TEST_CASE("AudioManager without a device ignores every call")
     audio.playMusic("missing");
     audio.update();
     CHECK(audio.getCurrentMusic().empty());
+}
+
+TEST_CASE("Music with an intro plays it once, then loops the rest")
+{
+    const std::vector<short> samples = { 1, -1, 2, -2, 3, -3, 4, -4 }; // Four stereo frames
+    std::vector<short> out(12);
+    unsigned int next = engine::readLooped(samples.data(), 4, 2, 2, 0, out);
+    CHECK(out == std::vector<short>{ 1, -1, 2, -2, 3, -3, 4, -4, 3, -3, 4, -4 });
+    engine::readLooped(samples.data(), 4, 2, 2, next, out);
+    CHECK(out == std::vector<short>{ 3, -3, 4, -4, 3, -3, 4, -4, 3, -3, 4, -4 });
 }

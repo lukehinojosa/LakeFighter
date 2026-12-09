@@ -5,6 +5,15 @@
 
 #include "../stage/StageDirector.h"
 
+enum class MusicMood
+{
+    Background,
+    Battle, // A rival or the boss
+    Ending // The boss is beaten
+};
+
+MusicMood musicMoodFor(const StageDirector& director);
+
 // Watches the game after each step and names the sounds that step should make. Nothing here plays them, so the
 // simulation stays silent in tests.
 class SoundCues

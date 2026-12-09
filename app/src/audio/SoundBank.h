@@ -8,6 +8,7 @@
 
 #include "../ui/Menu.h"
 #include "MusicFade.h"
+#include "SoundCues.h"
 #include "SoundSettings.h"
 
 // The game's sound effects and music, set up by config/sounds.yaml. Plays them by name.
@@ -27,10 +28,12 @@ public:
     // Whatever the player just did in a menu
     void playMenu(Menu& menu);
 
-    // Fades to a track, which loops until another takes over. Asking for the one already playing lets it carry on.
-    void playMusic(const std::string& name);
+    // Fades to a track, or cuts to it, which loops until another takes over. Asking for the one already playing lets it carry on.
+    void playMusic(const std::string& name, bool cut = false);
     void playBackground();
-    void playEnding();
+
+    // Whichever suits, with the battle's cutting straight in
+    void playMusicFor(MusicMood mood);
 
     // Call every frame, to ease the music under jingles
     void update(float dt);

@@ -20,16 +20,19 @@ std::string loadSoundSettings(const std::string& path, SoundSettings& out)
         for (const auto& entry : root["music"])
         {
             std::string name = entry.first.as<std::string>();
-            float volume = entry.second["volume"].as<float>(1.0f);
-            if (volume < 0.0f || volume > 2.0f)
+            MusicSetting setting;
+            setting.volume = entry.second["volume"].as<float>(1.0f);
+            setting.loopFrom = entry.second["loop_from"].as<float>(0.0f);
+            if (setting.volume < 0.0f || setting.volume > 2.0f || setting.loopFrom < 0.0f)
             {
-                throw std::runtime_error(name + ": music volume must be 0 to 2");
+                throw std::runtime_error(name + ": music volume must be 0 to 2 and loop_from 0 or more");
             }
-            loaded.music[name] = volume;
+            loaded.music[name] = setting;
         }
         loaded.background = root["background"].as<std::string>("");
+        loaded.battle = root["battle"].as<std::string>("");
         loaded.ending = root["ending"].as<std::string>("");
-        for (const std::string& name : { loaded.background, loaded.ending })
+        for (const std::string& name : { loaded.background, loaded.battle, loaded.ending })
         {
             if (!name.empty() && loaded.music.count(name) == 0)
             {

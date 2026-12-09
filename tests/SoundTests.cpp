@@ -81,6 +81,7 @@ TEST_CASE("Every sound has a file, and every sound the game asks for exists")
         CHECK(std::filesystem::exists(kAssets + "/sounds/" + entry.first + ".wav"));
     }
     CHECK(settings.music.count(settings.background) == 1);
+    CHECK(settings.music.count(settings.battle) == 1);
     CHECK(settings.music.count(settings.ending) == 1);
     for (const auto& entry : settings.music)
     {
@@ -193,7 +194,7 @@ TEST_CASE("The stage's moments and the boss have sounds, and a reset starts over
     StageDirector director(player, stages, std::map<std::string, const CharacterData*>{});
     SoundCues cues;
     cues.watch(director);
-    CHECK(countOf(cues.take(), "stage_start") == 1);
+    CHECK(cues.take().empty()); // The battle music is its entrance
     director.tick(InputFrame{});
     cues.watch(director);
     CHECK(cues.take().empty());
@@ -210,10 +211,26 @@ TEST_CASE("The stage's moments and the boss have sounds, and a reset starts over
     }
     CHECK(fight);
     CHECK(slam);
-    cues.reset();
-    director.start();
-    cues.watch(director);
-    CHECK(countOf(cues.take(), "stage_start") == 1);
+
+    StageData shore;
+    REQUIRE(loadStageFile(kConfig + "/stages/stage1.yaml", shore).empty());
+    std::map<std::string, CharacterData> enemies;
+    std::map<std::string, const CharacterData*> lookup;
+    for (const char* name : { "striker", "veliger", "lasher", "spitter", "colony", "dreissena" })
+    {
+        enemies[name] = loadFighter(name);
+        lookup[name] = &enemies[name];
+    }
+    std::vector<StageData> shores = { shore };
+    StageDirector first(player, shores, lookup);
+    for (int i = 0; i < 2; ++i)
+    {
+        cues.reset();
+        first.start();
+        cues.watch(first);
+        CHECK(countOf(cues.take(), "stage_start") == 1);
+        CHECK(musicMoodFor(first) == MusicMood::Background);
+    }
 }
 
 TEST_CASE("Menus report moving and choosing once each")
@@ -285,6 +302,7 @@ TEST_CASE("Beating the boss leaves the jingles out for the ending music")
     SoundCues cues;
     std::vector<std::string> heard;
     bool bossDown = false;
+    CHECK(musicMoodFor(director) == MusicMood::Battle);
     for (int step = 0; step < 8000 && director.getPhase() != StageDirector::Phase::Complete; ++step)
     {
         director.getEncounter().getArena().getFighter(Encounter::PLAYER).setHealth(1000);
@@ -295,6 +313,7 @@ TEST_CASE("Beating the boss leaves the jingles out for the ending music")
         heard.insert(heard.end(), names.begin(), names.end());
     }
     CHECK(bossDown);
+    CHECK(musicMoodFor(director) == MusicMood::Ending);
     CHECK(director.getPhase() == StageDirector::Phase::Complete);
     CHECK(countOf(heard, "stage_clear") == 0);
     CHECK(countOf(heard, "victory") == 0);

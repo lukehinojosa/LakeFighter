@@ -23,7 +23,7 @@ void SoundBank::load()
     for (const auto& entry : mSettings.music)
     {
         std::string path = "assets/music/" + entry.first + ".ogg";
-        if (!mAudio.loadMusic(entry.first, path))
+        if (!mAudio.loadMusic(entry.first, path, entry.second.loopFrom))
         {
             TraceLog(LOG_WARNING, "SOUND: couldn't load %s", path.c_str());
         }
@@ -72,15 +72,16 @@ void SoundBank::play(const std::vector<std::string>& names)
     }
 }
 
-void SoundBank::playMusic(const std::string& name)
+void SoundBank::playMusic(const std::string& name, bool cut)
 {
     mTrack = name;
-    if (mAudio.getCurrentMusic().empty())
+    bool playing = mAudio.getCurrentMusic() == name;
+    if (mAudio.getCurrentMusic().empty() || (cut && !playing))
     {
         mAudio.playMusic(name);
         mFade.startTrack();
     }
-    else if (mAudio.getCurrentMusic() != name)
+    else if (!playing)
     {
         mFade.leaveTrack();
     }
@@ -95,9 +96,20 @@ void SoundBank::playBackground()
     playMusic(mSettings.background);
 }
 
-void SoundBank::playEnding()
+void SoundBank::playMusicFor(MusicMood mood)
 {
-    playMusic(mSettings.ending);
+    switch (mood)
+    {
+    case MusicMood::Background:
+        playBackground();
+        break;
+    case MusicMood::Battle:
+        playMusic(mSettings.battle, true);
+        break;
+    case MusicMood::Ending:
+        playMusic(mSettings.ending);
+        break;
+    }
 }
 
 void SoundBank::update(float dt)
@@ -111,7 +123,7 @@ void SoundBank::update(float dt)
     auto found = mSettings.music.find(mAudio.getCurrentMusic());
     if (found != mSettings.music.end())
     {
-        mAudio.setMusicVolume(found->second * mFade.getLevel());
+        mAudio.setMusicVolume(found->second.volume * mFade.getLevel());
     }
 }
 

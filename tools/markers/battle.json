@@ -1,0 +1,1586 @@
+{
+ "song": "battle",
+ "tempo": 187.5,
+ "settings": {
+  "volume": 1.6,
+  "music": 1.6,
+  "drop": 0.8,
+  "ring": 0.35,
+  "grit": 4,
+  "bright": 200,
+  "punch": 0.008,
+  "pump": 0.4,
+  "low": -5,
+  "lowest": -9,
+  "delay": 60
+ },
+ "markers": [
+  {
+   "step": 32,
+   "length": 6,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 3,
+   "section": "Slam",
+   "seconds": 2.56
+  },
+  {
+   "step": 48,
+   "length": 6,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 4,
+   "section": "Slam",
+   "seconds": 3.84
+  },
+  {
+   "step": 60,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 4,
+   "section": "Slam",
+   "seconds": 4.8
+  },
+  {
+   "step": 62,
+   "length": 1,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 4,
+   "section": "Slam",
+   "seconds": 4.96
+  },
+  {
+   "step": 63,
+   "length": 1,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 4,
+   "section": "Slam",
+   "seconds": 5.04
+  },
+  {
+   "step": 64,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 5,
+   "section": "Riff",
+   "seconds": 5.12
+  },
+  {
+   "step": 68,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 5,
+   "section": "Riff",
+   "seconds": 5.44
+  },
+  {
+   "step": 72,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 5,
+   "section": "Riff",
+   "seconds": 5.76
+  },
+  {
+   "step": 76,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 5,
+   "section": "Riff",
+   "seconds": 6.08
+  },
+  {
+   "step": 80,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 6,
+   "section": "Riff",
+   "seconds": 6.4
+  },
+  {
+   "step": 84,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 6,
+   "section": "Riff",
+   "seconds": 6.72
+  },
+  {
+   "step": 88,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 6,
+   "section": "Riff",
+   "seconds": 7.04
+  },
+  {
+   "step": 92,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 6,
+   "section": "Riff",
+   "seconds": 7.36
+  },
+  {
+   "step": 94,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 6,
+   "section": "Riff",
+   "seconds": 7.52
+  },
+  {
+   "step": 96,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 7,
+   "section": "Riff",
+   "seconds": 7.68
+  },
+  {
+   "step": 100,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 7,
+   "section": "Riff",
+   "seconds": 8.0
+  },
+  {
+   "step": 104,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 7,
+   "section": "Riff",
+   "seconds": 8.32
+  },
+  {
+   "step": 108,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 7,
+   "section": "Riff",
+   "seconds": 8.64
+  },
+  {
+   "step": 112,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 8,
+   "section": "Riff",
+   "seconds": 8.96
+  },
+  {
+   "step": 116,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 8,
+   "section": "Riff",
+   "seconds": 9.28
+  },
+  {
+   "step": 120,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 8,
+   "section": "Riff",
+   "seconds": 9.6
+  },
+  {
+   "step": 124,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 8,
+   "section": "Riff",
+   "seconds": 9.92
+  },
+  {
+   "step": 126,
+   "length": 1,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 8,
+   "section": "Riff",
+   "seconds": 10.08
+  },
+  {
+   "step": 127,
+   "length": 0.5,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 8,
+   "section": "Riff",
+   "seconds": 10.16
+  },
+  {
+   "step": 127.5,
+   "length": 0.5,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 8,
+   "section": "Riff",
+   "seconds": 10.2
+  },
+  {
+   "step": 128,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 9,
+   "section": "Clash",
+   "seconds": 10.24
+  },
+  {
+   "step": 132,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 9,
+   "section": "Clash",
+   "seconds": 10.56
+  },
+  {
+   "step": 136,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 9,
+   "section": "Clash",
+   "seconds": 10.88
+  },
+  {
+   "step": 140,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 9,
+   "section": "Clash",
+   "seconds": 11.2
+  },
+  {
+   "step": 144,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 10,
+   "section": "Clash",
+   "seconds": 11.52
+  },
+  {
+   "step": 148,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 10,
+   "section": "Clash",
+   "seconds": 11.84
+  },
+  {
+   "step": 152,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 10,
+   "section": "Clash",
+   "seconds": 12.16
+  },
+  {
+   "step": 154,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 10,
+   "section": "Clash",
+   "seconds": 12.32
+  },
+  {
+   "step": 156,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 10,
+   "section": "Clash",
+   "seconds": 12.48
+  },
+  {
+   "step": 160,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 11,
+   "section": "Clash",
+   "seconds": 12.8
+  },
+  {
+   "step": 164,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 11,
+   "section": "Clash",
+   "seconds": 13.12
+  },
+  {
+   "step": 168,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 11,
+   "section": "Clash",
+   "seconds": 13.44
+  },
+  {
+   "step": 172,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 11,
+   "section": "Clash",
+   "seconds": 13.76
+  },
+  {
+   "step": 176,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 12,
+   "section": "Clash",
+   "seconds": 14.08
+  },
+  {
+   "step": 180,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 12,
+   "section": "Clash",
+   "seconds": 14.4
+  },
+  {
+   "step": 184,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 12,
+   "section": "Clash",
+   "seconds": 14.72
+  },
+  {
+   "step": 188,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 12,
+   "section": "Clash",
+   "seconds": 15.04
+  },
+  {
+   "step": 190,
+   "length": 2,
+   "pitch": -2,
+   "note": "G1",
+   "bar": 12,
+   "section": "Clash",
+   "seconds": 15.2
+  },
+  {
+   "step": 192,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 13,
+   "section": "Clash",
+   "seconds": 15.36
+  },
+  {
+   "step": 196,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 13,
+   "section": "Clash",
+   "seconds": 15.68
+  },
+  {
+   "step": 200,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 13,
+   "section": "Clash",
+   "seconds": 16.0
+  },
+  {
+   "step": 204,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 13,
+   "section": "Clash",
+   "seconds": 16.32
+  },
+  {
+   "step": 208,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 14,
+   "section": "Clash",
+   "seconds": 16.64
+  },
+  {
+   "step": 212,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 14,
+   "section": "Clash",
+   "seconds": 16.96
+  },
+  {
+   "step": 216,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 14,
+   "section": "Clash",
+   "seconds": 17.28
+  },
+  {
+   "step": 218,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 14,
+   "section": "Clash",
+   "seconds": 17.44
+  },
+  {
+   "step": 220,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 14,
+   "section": "Clash",
+   "seconds": 17.6
+  },
+  {
+   "step": 224,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 15,
+   "section": "Clash",
+   "seconds": 17.92
+  },
+  {
+   "step": 228,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 15,
+   "section": "Clash",
+   "seconds": 18.24
+  },
+  {
+   "step": 232,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 15,
+   "section": "Clash",
+   "seconds": 18.56
+  },
+  {
+   "step": 236,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 15,
+   "section": "Clash",
+   "seconds": 18.88
+  },
+  {
+   "step": 240,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 16,
+   "section": "Clash",
+   "seconds": 19.2
+  },
+  {
+   "step": 244,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 16,
+   "section": "Clash",
+   "seconds": 19.52
+  },
+  {
+   "step": 248,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 16,
+   "section": "Clash",
+   "seconds": 19.84
+  },
+  {
+   "step": 252,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 16,
+   "section": "Clash",
+   "seconds": 20.16
+  },
+  {
+   "step": 254,
+   "length": 1,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 16,
+   "section": "Clash",
+   "seconds": 20.32
+  },
+  {
+   "step": 255,
+   "length": 0.5,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 16,
+   "section": "Clash",
+   "seconds": 20.4
+  },
+  {
+   "step": 255.5,
+   "length": 0.5,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 16,
+   "section": "Clash",
+   "seconds": 20.44
+  },
+  {
+   "step": 256,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 17,
+   "section": "Clash full",
+   "seconds": 20.48
+  },
+  {
+   "step": 260,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 17,
+   "section": "Clash full",
+   "seconds": 20.8
+  },
+  {
+   "step": 264,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 17,
+   "section": "Clash full",
+   "seconds": 21.12
+  },
+  {
+   "step": 268,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 17,
+   "section": "Clash full",
+   "seconds": 21.44
+  },
+  {
+   "step": 272,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 18,
+   "section": "Clash full",
+   "seconds": 21.76
+  },
+  {
+   "step": 276,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 18,
+   "section": "Clash full",
+   "seconds": 22.08
+  },
+  {
+   "step": 280,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 18,
+   "section": "Clash full",
+   "seconds": 22.4
+  },
+  {
+   "step": 284,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 18,
+   "section": "Clash full",
+   "seconds": 22.72
+  },
+  {
+   "step": 286,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 18,
+   "section": "Clash full",
+   "seconds": 22.88
+  },
+  {
+   "step": 288,
+   "length": 2,
+   "pitch": -4,
+   "note": "F1",
+   "bar": 19,
+   "section": "Clash full",
+   "seconds": 23.04
+  },
+  {
+   "step": 292,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 19,
+   "section": "Clash full",
+   "seconds": 23.36
+  },
+  {
+   "step": 296,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 19,
+   "section": "Clash full",
+   "seconds": 23.68
+  },
+  {
+   "step": 300,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 19,
+   "section": "Clash full",
+   "seconds": 24.0
+  },
+  {
+   "step": 304,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 20,
+   "section": "Clash full",
+   "seconds": 24.32
+  },
+  {
+   "step": 308,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 20,
+   "section": "Clash full",
+   "seconds": 24.64
+  },
+  {
+   "step": 312,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 20,
+   "section": "Clash full",
+   "seconds": 24.96
+  },
+  {
+   "step": 316,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 20,
+   "section": "Clash full",
+   "seconds": 25.28
+  },
+  {
+   "step": 318,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 20,
+   "section": "Clash full",
+   "seconds": 25.44
+  },
+  {
+   "step": 320,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 21,
+   "section": "Clash full",
+   "seconds": 25.6
+  },
+  {
+   "step": 324,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 21,
+   "section": "Clash full",
+   "seconds": 25.92
+  },
+  {
+   "step": 328,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 21,
+   "section": "Clash full",
+   "seconds": 26.24
+  },
+  {
+   "step": 332,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 21,
+   "section": "Clash full",
+   "seconds": 26.56
+  },
+  {
+   "step": 336,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 22,
+   "section": "Clash full",
+   "seconds": 26.88
+  },
+  {
+   "step": 340,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 22,
+   "section": "Clash full",
+   "seconds": 27.2
+  },
+  {
+   "step": 344,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 22,
+   "section": "Clash full",
+   "seconds": 27.52
+  },
+  {
+   "step": 346,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 22,
+   "section": "Clash full",
+   "seconds": 27.68
+  },
+  {
+   "step": 348,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 22,
+   "section": "Clash full",
+   "seconds": 27.84
+  },
+  {
+   "step": 352,
+   "length": 2,
+   "pitch": -4,
+   "note": "F1",
+   "bar": 23,
+   "section": "Clash full",
+   "seconds": 28.16
+  },
+  {
+   "step": 356,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 23,
+   "section": "Clash full",
+   "seconds": 28.48
+  },
+  {
+   "step": 360,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 23,
+   "section": "Clash full",
+   "seconds": 28.8
+  },
+  {
+   "step": 364,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 23,
+   "section": "Clash full",
+   "seconds": 29.12
+  },
+  {
+   "step": 368,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 24,
+   "section": "Clash full",
+   "seconds": 29.44
+  },
+  {
+   "step": 372,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 24,
+   "section": "Clash full",
+   "seconds": 29.76
+  },
+  {
+   "step": 376,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 24,
+   "section": "Clash full",
+   "seconds": 30.08
+  },
+  {
+   "step": 380,
+   "length": 4,
+   "pitch": -2,
+   "note": "G1",
+   "bar": 24,
+   "section": "Clash full",
+   "seconds": 30.4
+  },
+  {
+   "step": 384,
+   "length": 8,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 25,
+   "section": "Stalk",
+   "seconds": 30.72
+  },
+  {
+   "step": 444,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 28,
+   "section": "Stalk",
+   "seconds": 35.52
+  },
+  {
+   "step": 446,
+   "length": 1,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 28,
+   "section": "Stalk",
+   "seconds": 35.68
+  },
+  {
+   "step": 447,
+   "length": 1,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 28,
+   "section": "Stalk",
+   "seconds": 35.76
+  },
+  {
+   "step": 448,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 29,
+   "section": "Stalk",
+   "seconds": 35.84
+  },
+  {
+   "step": 452,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 29,
+   "section": "Stalk",
+   "seconds": 36.16
+  },
+  {
+   "step": 456,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 29,
+   "section": "Stalk",
+   "seconds": 36.48
+  },
+  {
+   "step": 460,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 29,
+   "section": "Stalk",
+   "seconds": 36.8
+  },
+  {
+   "step": 464,
+   "length": 2,
+   "pitch": -7,
+   "note": "D1",
+   "bar": 30,
+   "section": "Stalk",
+   "seconds": 37.12
+  },
+  {
+   "step": 468,
+   "length": 2,
+   "pitch": -7,
+   "note": "D1",
+   "bar": 30,
+   "section": "Stalk",
+   "seconds": 37.44
+  },
+  {
+   "step": 472,
+   "length": 2,
+   "pitch": -7,
+   "note": "D1",
+   "bar": 30,
+   "section": "Stalk",
+   "seconds": 37.76
+  },
+  {
+   "step": 476,
+   "length": 2,
+   "pitch": -7,
+   "note": "D1",
+   "bar": 30,
+   "section": "Stalk",
+   "seconds": 38.08
+  },
+  {
+   "step": 480,
+   "length": 2,
+   "pitch": 2,
+   "note": "B1",
+   "bar": 31,
+   "section": "Stalk",
+   "seconds": 38.4
+  },
+  {
+   "step": 484,
+   "length": 2,
+   "pitch": 2,
+   "note": "B1",
+   "bar": 31,
+   "section": "Stalk",
+   "seconds": 38.72
+  },
+  {
+   "step": 488,
+   "length": 2,
+   "pitch": 2,
+   "note": "B1",
+   "bar": 31,
+   "section": "Stalk",
+   "seconds": 39.04
+  },
+  {
+   "step": 492,
+   "length": 2,
+   "pitch": 2,
+   "note": "B1",
+   "bar": 31,
+   "section": "Stalk",
+   "seconds": 39.36
+  },
+  {
+   "step": 496,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 32,
+   "section": "Stalk",
+   "seconds": 39.68
+  },
+  {
+   "step": 500,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 32,
+   "section": "Stalk",
+   "seconds": 40.0
+  },
+  {
+   "step": 504,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 32,
+   "section": "Stalk",
+   "seconds": 40.32
+  },
+  {
+   "step": 508,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 32,
+   "section": "Stalk",
+   "seconds": 40.64
+  },
+  {
+   "step": 510,
+   "length": 1,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 32,
+   "section": "Stalk",
+   "seconds": 40.8
+  },
+  {
+   "step": 511,
+   "length": 0.5,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 32,
+   "section": "Stalk",
+   "seconds": 40.88
+  },
+  {
+   "step": 511.5,
+   "length": 0.5,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 32,
+   "section": "Stalk",
+   "seconds": 40.92
+  },
+  {
+   "step": 512,
+   "length": 6,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 33,
+   "section": "Dark hook",
+   "seconds": 40.96
+  },
+  {
+   "step": 528,
+   "length": 6,
+   "pitch": -2,
+   "note": "G1",
+   "bar": 34,
+   "section": "Dark hook",
+   "seconds": 42.24
+  },
+  {
+   "step": 538,
+   "length": 2,
+   "pitch": -2,
+   "note": "G1",
+   "bar": 34,
+   "section": "Dark hook",
+   "seconds": 43.04
+  },
+  {
+   "step": 544,
+   "length": 6,
+   "pitch": -4,
+   "note": "F1",
+   "bar": 35,
+   "section": "Dark hook",
+   "seconds": 43.52
+  },
+  {
+   "step": 560,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 36,
+   "section": "Dark hook",
+   "seconds": 44.8
+  },
+  {
+   "step": 564,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 36,
+   "section": "Dark hook",
+   "seconds": 45.12
+  },
+  {
+   "step": 568,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 36,
+   "section": "Dark hook",
+   "seconds": 45.44
+  },
+  {
+   "step": 572,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 36,
+   "section": "Dark hook",
+   "seconds": 45.76
+  },
+  {
+   "step": 576,
+   "length": 6,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 37,
+   "section": "Dark hook",
+   "seconds": 46.08
+  },
+  {
+   "step": 592,
+   "length": 6,
+   "pitch": -4,
+   "note": "F1",
+   "bar": 38,
+   "section": "Dark hook",
+   "seconds": 47.36
+  },
+  {
+   "step": 602,
+   "length": 2,
+   "pitch": -4,
+   "note": "F1",
+   "bar": 38,
+   "section": "Dark hook",
+   "seconds": 48.16
+  },
+  {
+   "step": 608,
+   "length": 6,
+   "pitch": -7,
+   "note": "D1",
+   "bar": 39,
+   "section": "Dark hook",
+   "seconds": 48.64
+  },
+  {
+   "step": 624,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 40,
+   "section": "Dark hook",
+   "seconds": 49.92
+  },
+  {
+   "step": 628,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 40,
+   "section": "Dark hook",
+   "seconds": 50.24
+  },
+  {
+   "step": 632,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 40,
+   "section": "Dark hook",
+   "seconds": 50.56
+  },
+  {
+   "step": 636,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 40,
+   "section": "Dark hook",
+   "seconds": 50.88
+  },
+  {
+   "step": 638,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 40,
+   "section": "Dark hook",
+   "seconds": 51.04
+  },
+  {
+   "step": 640,
+   "length": 8,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 41,
+   "section": "Riff",
+   "seconds": 51.2
+  },
+  {
+   "step": 696,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 44,
+   "section": "Riff",
+   "seconds": 55.68
+  },
+  {
+   "step": 700,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 44,
+   "section": "Riff",
+   "seconds": 56.0
+  },
+  {
+   "step": 702,
+   "length": 1,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 44,
+   "section": "Riff",
+   "seconds": 56.16
+  },
+  {
+   "step": 703,
+   "length": 1,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 44,
+   "section": "Riff",
+   "seconds": 56.24
+  },
+  {
+   "step": 704,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 45,
+   "section": "Clash full",
+   "seconds": 56.32
+  },
+  {
+   "step": 708,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 45,
+   "section": "Clash full",
+   "seconds": 56.64
+  },
+  {
+   "step": 712,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 45,
+   "section": "Clash full",
+   "seconds": 56.96
+  },
+  {
+   "step": 716,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 45,
+   "section": "Clash full",
+   "seconds": 57.28
+  },
+  {
+   "step": 720,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 46,
+   "section": "Clash full",
+   "seconds": 57.6
+  },
+  {
+   "step": 724,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 46,
+   "section": "Clash full",
+   "seconds": 57.92
+  },
+  {
+   "step": 728,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 46,
+   "section": "Clash full",
+   "seconds": 58.24
+  },
+  {
+   "step": 732,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 46,
+   "section": "Clash full",
+   "seconds": 58.56
+  },
+  {
+   "step": 734,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 46,
+   "section": "Clash full",
+   "seconds": 58.72
+  },
+  {
+   "step": 736,
+   "length": 2,
+   "pitch": -4,
+   "note": "F1",
+   "bar": 47,
+   "section": "Clash full",
+   "seconds": 58.88
+  },
+  {
+   "step": 740,
+   "length": 2,
+   "pitch": -4,
+   "note": "F1",
+   "bar": 47,
+   "section": "Clash full",
+   "seconds": 59.2
+  },
+  {
+   "step": 744,
+   "length": 2,
+   "pitch": -4,
+   "note": "F1",
+   "bar": 47,
+   "section": "Clash full",
+   "seconds": 59.52
+  },
+  {
+   "step": 748,
+   "length": 2,
+   "pitch": -4,
+   "note": "F1",
+   "bar": 47,
+   "section": "Clash full",
+   "seconds": 59.84
+  },
+  {
+   "step": 752,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 48,
+   "section": "Clash full",
+   "seconds": 60.16
+  },
+  {
+   "step": 756,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 48,
+   "section": "Clash full",
+   "seconds": 60.48
+  },
+  {
+   "step": 760,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 48,
+   "section": "Clash full",
+   "seconds": 60.8
+  },
+  {
+   "step": 764,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 48,
+   "section": "Clash full",
+   "seconds": 61.12
+  },
+  {
+   "step": 766,
+   "length": 2,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 48,
+   "section": "Clash full",
+   "seconds": 61.28
+  },
+  {
+   "step": 768,
+   "length": 4,
+   "pitch": -4,
+   "note": "F1",
+   "bar": 49,
+   "section": "Clash full",
+   "seconds": 61.44
+  },
+  {
+   "step": 776,
+   "length": 4,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 49,
+   "section": "Clash full",
+   "seconds": 62.08
+  },
+  {
+   "step": 784,
+   "length": 4,
+   "pitch": -2,
+   "note": "G1",
+   "bar": 50,
+   "section": "Clash full",
+   "seconds": 62.72
+  },
+  {
+   "step": 792,
+   "length": 4,
+   "pitch": 0,
+   "note": "A1",
+   "bar": 50,
+   "section": "Clash full",
+   "seconds": 63.36
+  },
+  {
+   "step": 800,
+   "length": 4,
+   "pitch": -4,
+   "note": "F1",
+   "bar": 51,
+   "section": "Clash full",
+   "seconds": 64.0
+  },
+  {
+   "step": 808,
+   "length": 4,
+   "pitch": 1,
+   "note": "A#1",
+   "bar": 51,
+   "section": "Clash full",
+   "seconds": 64.64
+  },
+  {
+   "step": 816,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 52,
+   "section": "Clash full",
+   "seconds": 65.28
+  },
+  {
+   "step": 820,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 52,
+   "section": "Clash full",
+   "seconds": 65.6
+  },
+  {
+   "step": 824,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 52,
+   "section": "Clash full",
+   "seconds": 65.92
+  },
+  {
+   "step": 828,
+   "length": 2,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 52,
+   "section": "Clash full",
+   "seconds": 66.24
+  },
+  {
+   "step": 830,
+   "length": 1,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 52,
+   "section": "Clash full",
+   "seconds": 66.4
+  },
+  {
+   "step": 831,
+   "length": 0.5,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 52,
+   "section": "Clash full",
+   "seconds": 66.48
+  },
+  {
+   "step": 831.5,
+   "length": 0.5,
+   "pitch": -5,
+   "note": "E1",
+   "bar": 52,
+   "section": "Clash full",
+   "seconds": 66.52
+  }
+ ],
+ "notes": []
+}

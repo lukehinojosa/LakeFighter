@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thump Marker</title>
+<style>
+:root { color-scheme: dark; --bg: #0c1420; --panel: #142133; --line: #2a3d57; --text: #e6eef8; --dim: #93a7c0; --thump: #ff8a3d; --bad: #ff4d5e; --note: #ffd84d; --play: #5fd4ff; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+main { max-width: 1200px; margin: auto; display: grid; gap: 12px; }
+h1 { font-size: 20px; margin: 0; }
+p { margin: 0; color: var(--dim); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+button, select, input[type=text] { font: inherit; color: var(--text); background: #1d2e45; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; min-height: 36px; }
+button:hover { background: #28405f; }
+button[aria-pressed=true] { background: #1c5773; border-color: var(--play); }
+:focus-visible { outline: 2px solid var(--play); outline-offset: 2px; }
+.tap { flex: 1 1 180px; min-height: 64px; font-size: 17px; font-weight: 600; background: #5a2f14; border-color: var(--thump); touch-action: none; user-select: none; }
+.tap.down { background: var(--thump); color: #1a0d04; }
+canvas { display: block; width: 100%; border-radius: 6px; background: #0a111b; touch-action: none; }
+.roll { display: flex; gap: 4px; }
+#keys { flex: 0 0 38px; width: 38px; height: 400px; }
+#detail { flex: 1; min-width: 0; height: 400px; cursor: crosshair; }
+#overview { height: 64px; cursor: pointer; margin-top: 8px; }
+.knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+label.knob { display: grid; gap: 2px; }
+.knob span { display: flex; justify-content: space-between; }
+.knob small { color: var(--dim); }
+input[type=range] { width: 100%; accent-color: var(--thump); }
+kbd { background: #22364f; border-radius: 4px; padding: 1px 6px; font-size: 13px; }
+#saved { margin-left: auto; color: var(--dim); }
+#saved.bad { color: var(--bad); font-weight: 600; }
+#time { font-variant-numeric: tabular-nums; min-width: 150px; }
+ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+li { display: flex; gap: 8px; align-items: center; }
+li input { flex: 1; min-width: 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row"><h1>Thump Marker</h1><label class="row">Song <select id="song"></select></label><span id="saved" role="status">Loading the song...</span></div>
+  <p>Press <kbd>Space</kbd> to play, then tap <kbd>T</kbd> for a thump, <kbd>G</kbd> for a deeper one or <kbd>B</kbd> for the deepest. Hold the key for a longer thump. Press <kbd>N</kbd> to leave me a note.</p>
+
+  <div class="row">
+    <button id="play">Play</button>
+    <button id="restart">From the start</button>
+    <label class="row">Repeat <select id="section"></select></label>
+    <label class="row">Speed <select id="speed"><option value="1">Full</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
+    <label class="row">Snap to <select id="snap"><option value="0.5">32nds</option><option value="1" selected>Sixteenths</option><option value="2">Eighths</option><option value="4">Beats</option><option value="1.3333333333">Triplets</option><option value="0">Nothing</option></select></label>
+    <label class="row">Show <select id="zoom"><option value="4">4 bars</option><option value="2">2 bars</option><option value="1">1 bar</option></select></label>
+    <span id="time"></span>
+  </div>
+
+  <div class="row">
+    <button class="tap" data-key="t">Thump (T)</button>
+    <button class="tap" data-key="g">Deeper (G)</button>
+    <button class="tap" data-key="b">Deepest (B)</button>
+    <button id="addNote">Add a note (N)</button>
+  </div>
+
+  <div class="panel">
+    <div class="roll"><canvas id="keys" aria-hidden="true"></canvas><canvas id="detail" aria-label="A few bars of the song. Lower down is a deeper note. Click to add a thump, drag to move it or change its pitch, drag its right edge to change its length, right-click to remove it."></canvas></div>
+    <canvas id="overview" aria-label="The whole song. Click to jump."></canvas>
+    <div class="row" style="margin-top:10px">
+      <button id="undo">Undo</button>
+      <button id="remove">Remove selected</button>
+      <button id="fill">Repeat this bar through its section</button>
+      <button id="clearSection">Clear this section</button>
+      <button id="clear">Clear all</button>
+      <button id="allUp">All up a half step</button>
+      <button id="allDown">All down a half step</button>
+    </div>
+    <p style="margin-top:8px">Each row is a note, and lower is deeper. Blue rows are in tune with the chord playing there. Click to add, drag to move or change pitch, drag the right edge to lengthen, right-click to remove. <kbd>&uarr;</kbd> and <kbd>&darr;</kbd> change the selected one by a half step.</p>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="margin-bottom:10px"><strong>Shape the thump</strong><button id="try">Hear it (H)</button><button id="reset">Reset</button></div>
+    <div class="knobs" id="knobs"></div>
+  </div>
+
+  <div class="panel">
+    <strong>Notes for Claude</strong>
+    <ul id="notes" style="margin-top:8px"></ul>
+  </div>
+</main>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const KNOBS = {
+  volume: ["Thump volume", 0, 3, 0.05, 1.6, "how loud"],
+  music: ["Music volume", 0, 3, 0.05, 1.6, "only here, not in the game"],
+  drop: ["Drop", 0, 4, 0.1, 1, "how far it falls onto its note"],
+  ring: ["Ring", 0.05, 1.2, 0.05, 0.4, "how long it lasts"],
+  grit: ["Grit", 1, 20, 0.5, 4, "distortion, audible on small speakers"],
+  bright: ["Brightness", 100, 2000, 50, 450, "muffled to open"],
+  punch: ["Punch", 0.001, 0.05, 0.001, 0.008, "hard to soft start"],
+  pump: ["Pump", 0, 0.9, 0.05, 0.4, "how much the music dips"],
+  low: ["Deeper key (G)", -12, -1, 1, -5, "half steps below a normal thump"],
+  lowest: ["Deepest key (B)", -12, -1, 1, -9, "half steps below a normal thump"],
+  delay: ["Tap timing (ms)", 0, 300, 5, 60, "raise if taps land late"],
+};
+let viewBars = 4;
+const AHEAD = 0.15;
+const NORMAL = 33; // The A that an ordinary thump plays
+const RANGE = 12; // Half steps either way
+const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const QUIETEST = 32; // Hertz, below which most speakers play nothing
+
+let song, audio, buffer, source, musicGain, thumpIn, shaper, tone, thumpGain, peaks = [];
+let step, total, playing = false, startedAt = 0, startedFrom = 0, rate = 1, loop = [0, 0], scheduledTo = 0, cursor = 0;
+let markers = [], notes = [], undoStack = [], selected = null, drag = null, held = null, nextId = 1, saveTimer = 0;
+const settings = Object.fromEntries(Object.entries(KNOBS).map(([k, v]) => [k, v[4]]));
+
+const bar = () => Math.min(song.roots.length - 1, Math.max(0, Math.floor(cursor / (16 * step) + 1e-6)));
+const sectionAt = b => song.sections.find(s => b >= s.bar && b < s.bar + s.bars);
+
+function setUpAudio()
+{
+  audio = new AudioContext({ latencyHint: "interactive" });
+  const limiter = new DynamicsCompressorNode(audio, { threshold: -3, knee: 2, ratio: 20, attack: 0.002, release: 0.1 });
+  limiter.connect(audio.destination);
+  musicGain = new GainNode(audio);
+  musicGain.connect(limiter);
+  thumpGain = new GainNode(audio);
+  tone = new BiquadFilterNode(audio, { type: "lowpass", Q: 0.5 });
+  shaper = new WaveShaperNode(audio, { oversample: "4x" });
+  thumpIn = new GainNode(audio);
+  thumpIn.connect(shaper).connect(tone).connect(thumpGain).connect(limiter);
+  applySettings();
+}
+
+function applySettings()
+{
+  if (!audio)
+  {
+    return;
+  }
+  const curve = new Float32Array(1025);
+  for (let i = 0; i < curve.length; i++)
+  {
+    curve[i] = Math.tanh(settings.grit * (i / 512 - 1));
+  }
+  shaper.curve = curve;
+  tone.frequency.value = settings.bright;
+  thumpGain.gain.value = settings.volume;
+  musicGain.gain.cancelScheduledValues(audio.currentTime);
+  musicGain.gain.value = settings.music;
+}
+
+const hertz = pitch => 440 * 2 ** ((NORMAL + pitch - 69) / 12);
+const noteName = pitch => NAMES[(NORMAL + pitch) % 12] + (Math.floor((NORMAL + pitch) / 12) - 1);
+
+function thump(when, seconds, pitch)
+{
+  const note = hertz(pitch);
+  const osc = new OscillatorNode(audio);
+  const gain = new GainNode(audio, { gain: 0 });
+  osc.connect(gain).connect(thumpIn);
+  const end = when + Math.max(0.03, seconds);
+  osc.frequency.setValueAtTime(note * (1 + settings.drop), when);
+  osc.frequency.setTargetAtTime(note, when, 0.035);
+  gain.gain.setValueAtTime(0, when);
+  gain.gain.linearRampToValueAtTime(0.6, when + settings.punch);
+  gain.gain.setTargetAtTime(0, when + settings.punch, settings.ring);
+  gain.gain.setTargetAtTime(0, end, 0.008);
+  osc.start(when);
+  osc.stop(end + 0.15);
+  const dip = settings.music * (1 - settings.pump);
+  musicGain.gain.setTargetAtTime(dip, when, 0.004);
+  musicGain.gain.setTargetAtTime(settings.music, when + 0.04, 0.08);
+}
+
+// How far into the song a moment of playing is, allowing for repeats
+function place(elapsed)
+{
+  const at = startedFrom + elapsed;
+  const length = loop[1] - loop[0];
+  return at < loop[1] ? at : loop[0] + (at - loop[0]) % length;
+}
+
+const elapsed = () => Math.max(0, (audio.currentTime - startedAt) * rate);
+
+async function play(from = cursor)
+{
+  if (!buffer)
+  {
+    return;
+  }
+  if (!audio)
+  {
+    setUpAudio();
+  }
+  await audio.resume();
+  stop();
+  if (from < loop[0] - 0.001 && $("section").value !== "all" || from >= loop[1] - 0.01)
+  {
+    from = $("section").value === "all" ? 0 : loop[0];
+  }
+  applySettings();
+  source = new AudioBufferSourceNode(audio, { buffer, playbackRate: rate, loop: true, loopStart: loop[0], loopEnd: loop[1] });
+  source.connect(musicGain);
+  startedAt = audio.currentTime + 0.05;
+  startedFrom = from;
+  scheduledTo = 0;
+  source.start(startedAt, from);
+  playing = true;
+  $("play").textContent = "Pause";
+}
+
+function stop()
+{
+  if (source)
+  {
+    source.stop();
+    source.disconnect();
+    source = null;
+  }
+  if (playing)
+  {
+    cursor = place(elapsed());
+  }
+  playing = false;
+  $("play").textContent = "Play";
+}
+
+// A thump stops where the next one starts
+function soundingLength(marker)
+{
+  const next = markers.find(m => m.step > marker.step + 0.01);
+  return next ? Math.min(marker.length, next.step - marker.step) : marker.length;
+}
+
+function schedule()
+{
+  if (!playing)
+  {
+    return;
+  }
+  const until = elapsed() + AHEAD * rate;
+  while (scheduledTo < until)
+  {
+    const from = place(scheduledTo);
+    const size = Math.min(until - scheduledTo, loop[1] - from);
+    if (size <= 1e-6)
+    {
+      scheduledTo += 1e-5;
+      continue;
+    }
+    for (const m of markers)
+    {
+      const at = m.step * step;
+      const when = startedAt + (scheduledTo + at - from) / rate;
+      if (at >= from - 1e-9 && at < from + size - 1e-9 && m !== held?.marker && !(m.quietUntil > when))
+      {
+        thump(Math.max(when, audio.currentTime), soundingLength(m) * step / rate, m.pitch);
+      }
+    }
+    scheduledTo += size;
+  }
+}
+setInterval(schedule, 30);
+
+const snapshot = () => JSON.stringify({ markers: markers.map(({ step, length, pitch }) => ({ step, length, pitch })), notes });
+
+function remember()
+{
+  undoStack.push(snapshot());
+  if (undoStack.length > 100)
+  {
+    undoStack.shift();
+  }
+}
+
+function restore(text)
+{
+  const data = JSON.parse(text);
+  markers = data.markers.map(m => ({ ...m, id: nextId++ }));
+  notes = data.notes;
+  selected = null;
+  showNotes();
+  changed();
+}
+
+function changed()
+{
+  markers.sort((a, b) => a.step - b.step);
+  $("saved").textContent = "Saving...";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 400);
+}
+
+async function save()
+{
+  const data = {
+    song: song.song, tempo: song.tempo, settings,
+    markers: markers.map(m => ({ step: +m.step.toFixed(3), length: +m.length.toFixed(3), pitch: m.pitch, note: noteName(m.pitch), bar: Math.floor(m.step / 16) + 1, section: sectionAt(Math.floor(m.step / 16))?.name, seconds: +(m.step * step).toFixed(3) })),
+    notes: notes.map(n => ({ ...n, section: sectionAt(Math.floor(n.seconds / step / 16))?.name })),
+  };
+  try
+  {
+    const reply = await fetch("/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+    if (!reply.ok)
+    {
+      throw new Error();
+    }
+    $("saved").className = "";
+    $("saved").textContent = `Saved: ${markers.length} thumps, ${notes.length} notes`;
+  }
+  catch
+  {
+    $("saved").className = "bad";
+    $("saved").textContent = "Not saved! Is the tool still running?";
+    saveTimer = setTimeout(save, 3000);
+  }
+}
+
+function snapped(value)
+{
+  const grid = +$("snap").value;
+  const top = song.roots.length * 16 - 0.25;
+  return Math.min(top, Math.max(0, grid ? Math.round(value / grid) * grid : value));
+}
+
+function addMarker(at, length, pitch)
+{
+  const same = markers.find(m => Math.abs(m.step - at) < 0.2);
+  if (same)
+  {
+    same.pitch = pitch;
+    return same;
+  }
+  const marker = { id: nextId++, step: at, length, pitch };
+  markers.push(marker);
+  return marker;
+}
+
+// Shorter when working in 32nds, so neighbors stay apart
+const newLength = () => $("snap").value === "0.5" ? 1 : 2;
+const pitchOf = key => ({ t: 0, g: settings.low, b: settings.lowest })[key];
+const tapButton = key => document.querySelector(`.tap[data-key="${key}"]`);
+
+async function tapDown(key)
+{
+  const pitch = pitchOf(key);
+  if (held || !buffer)
+  {
+    return;
+  }
+  if (!audio)
+  {
+    setUpAudio();
+  }
+  const now = performance.now();
+  if (!playing)
+  {
+    await audio.resume();
+    thump(audio.currentTime, 0.3, pitch);
+    return;
+  }
+  remember();
+  let at = place(Math.max(0, elapsed() - settings.delay / 1000 * rate));
+  let snappedStep = snapped(at / step);
+  if (snappedStep * step >= loop[1] - 1e-6)
+  {
+    snappedStep = loop[0] / step;
+  }
+  const marker = addMarker(snappedStep, newLength(), pitch);
+  marker.quietUntil = audio.currentTime + 0.5 * Math.min(1, (loop[1] - loop[0]) / rate);
+  held = { marker, now };
+  thump(audio.currentTime, 0.3, pitch);
+  tapButton(key).classList.add("down");
+}
+
+function tapUp()
+{
+  document.querySelectorAll(".tap").forEach(button => button.classList.remove("down"));
+  if (!held)
+  {
+    return;
+  }
+  const steps = (performance.now() - held.now) / 1000 * rate / step;
+  held.marker.length = Math.max(newLength(), Math.min(32, snapped(steps)));
+  selected = held.marker;
+  held = null;
+  changed();
+}
+
+function setPitch(marker, pitch)
+{
+  const limited = Math.max(-RANGE, Math.min(RANGE, pitch));
+  if (limited !== marker.pitch)
+  {
+    marker.pitch = limited;
+    if (audio && !playing)
+    {
+      thump(audio.currentTime, 0.3, limited);
+    }
+  }
+}
+
+function nudge(by)
+{
+  if (selected)
+  {
+    remember();
+    setPitch(selected, selected.pitch + by);
+    changed();
+  }
+}
+
+function remove(marker)
+{
+  remember();
+  markers = markers.filter(m => m !== marker);
+  selected = null;
+  changed();
+}
+
+function addNote()
+{
+  remember();
+  const note = { seconds: +cursor.toFixed(2), text: "" };
+  notes.push(note);
+  notes.sort((a, b) => a.seconds - b.seconds);
+  showNotes();
+  if (playing)
+  {
+    stop();
+  }
+  $("notes").querySelectorAll("input")[notes.indexOf(note)].focus();
+  changed();
+}
+
+const clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+
+function showNotes()
+{
+  $("notes").replaceChildren(...notes.map((note, i) => {
+    const item = document.createElement("li");
+    const go = Object.assign(document.createElement("button"), { textContent: clock(note.seconds), title: "Jump here" });
+    go.onclick = () => seek(note.seconds);
+    const text = Object.assign(document.createElement("input"), { type: "text", value: note.text, placeholder: "What should happen here?" });
+    text.setAttribute("aria-label", `Note at ${clock(note.seconds)}`);
+    text.oninput = () => { note.text = text.value; changed(); };
+    text.onkeydown = e => {
+      if (e.key === "Enter" || e.key === "Escape")
+      {
+        text.blur();
+      }
+    };
+    const gone = Object.assign(document.createElement("button"), { textContent: "Remove" });
+    gone.onclick = () => { remember(); notes.splice(i, 1); showNotes(); changed(); };
+    item.append(go, text, gone);
+    return item;
+  }));
+  if (!notes.length)
+  {
+    const item = document.createElement("li");
+    item.textContent = "None yet. Add one to describe anything taps can't, such as \"bigger here\".";
+    item.style.color = "var(--dim)";
+    $("notes").append(item);
+  }
+}
+
+function seek(seconds)
+{
+  const was = playing;
+  if (was)
+  {
+    stop();
+  }
+  cursor = Math.min(total - 0.01, Math.max(0, seconds));
+  if (cursor < loop[0] && $("section").value !== "all" || cursor >= loop[1])
+  {
+    $("section").value = "all";
+    chooseSection(false);
+  }
+  if (was)
+  {
+    play();
+  }
+}
+
+function chooseSection(jump = true)
+{
+  const value = $("section").value;
+  const picked = value === "all" ? null : song.sections[+value];
+  loop = picked ? [picked.bar * 16 * step, (picked.bar + picked.bars) * 16 * step] : [song.intro * 16 * step, total];
+  if (jump)
+  {
+    const was = playing;
+    stop();
+    cursor = picked ? loop[0] : 0;
+    if (was)
+    {
+      play();
+    }
+  }
+}
+
+const viewStart = () => Math.min(song.roots.length - viewBars, Math.floor(bar() / viewBars) * viewBars) * 16;
+let frozenView = null;
+const pitchY = (pitch, h) => 60 + (RANGE - pitch) / (2 * RANGE) * (h - 80);
+const pitchAt = (y, h) => Math.max(-RANGE, Math.min(RANGE, Math.round(RANGE - (y - 60) / (h - 80) * 2 * RANGE)));
+
+function fit(canvas)
+{
+  const scale = devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale))
+  {
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+  }
+  const g = canvas.getContext("2d");
+  g.setTransform(scale, 0, 0, scale, 0, 0);
+  g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
+
+function wave(g, w, h, from, to, color)
+{
+  g.fillStyle = color;
+  const span = (to - from) / total * peaks.length, first = from / total * peaks.length;
+  for (let x = 0; x < w; x++)
+  {
+    let best = 0;
+    for (let i = Math.floor(first + x / w * span); i <= first + (x + 1) / w * span && i < peaks.length; i++)
+    {
+      best = Math.max(best, peaks[i]);
+    }
+    g.fillRect(x, h / 2 - best * h * 0.45, 1, best * h * 0.9);
+  }
+}
+
+function draw()
+{
+  requestAnimationFrame(draw);
+  if (!buffer)
+  {
+    return;
+  }
+  if (playing)
+  {
+    cursor = place(elapsed());
+  }
+  const b = bar();
+  const chosen = selected ? `  |  selected: ${noteName(selected.pitch)}, ${hertz(selected.pitch).toFixed(0)} Hz${hertz(selected.pitch) < QUIETEST ? ", may be too deep to hear" : ""}` : "";
+  $("time").textContent = `${clock(cursor)}  ${sectionAt(b).name}, bar ${b - sectionAt(b).bar + 1}${chosen}`;
+
+  const left = frozenView ?? viewStart(), size = viewBars * 16;
+  let [g, w, h] = fit($("detail"));
+  wave(g, w, h, left * step, (left + size) * step, "#1d3350");
+  for (let i = 0; i <= size; i++)
+  {
+    g.fillStyle = i % 16 === 0 ? "#6d8db5" : i % 4 === 0 ? "#34506f" : "#18273a";
+    g.fillRect(i / size * w, i % 16 ? 22 : 0, 1, h);
+  }
+  if ($("snap").value === "0.5")
+  {
+    g.fillStyle = "rgb(140 180 230 / 22%)";
+    for (let i = 0; i < size; i++)
+    {
+      g.fillRect((i + 0.5) / size * w, 22, 1, h);
+    }
+  }
+  g.font = "13px system-ui";
+  g.textBaseline = "top";
+  for (let i = 0; i < viewBars; i++)
+  {
+    const at = left / 16 + i, part = sectionAt(at);
+    g.fillStyle = "#cfe0f5";
+    g.fillText(`${part.name} ${at - part.bar + 1}`, i * 16 / size * w + 6, 4);
+  }
+  const row = (h - 80) / (2 * RANGE);
+  for (let pitch = -RANGE; pitch <= RANGE; pitch++)
+  {
+    g.fillStyle = pitch === 0 ? "rgb(255 255 255 / 10%)" : "rgb(255 255 255 / 3%)";
+    if (pitch === 0 || NAMES[(NORMAL + pitch) % 12].length === 1)
+    {
+      g.fillRect(0, pitchY(pitch, h) - row / 2 + 0.5, w, row - 1);
+    }
+    for (let i = 0; i < viewBars; i++)
+    {
+      if ((song.roots[left / 16 + i] - NORMAL - pitch) % 12 === 0)
+      {
+        g.fillStyle = "rgb(95 212 255 / 22%)";
+        g.fillRect(i / viewBars * w, pitchY(pitch, h) - row / 2 + 0.5, w / viewBars, row - 1);
+      }
+    }
+  }
+  for (const m of markers)
+  {
+    if (m.step + m.length < left || m.step >= left + size)
+    {
+      continue;
+    }
+    const x = (m.step - left) / size * w, wide = m.length / size * w, y = pitchY(m.pitch, h);
+    g.fillStyle = hertz(m.pitch) < QUIETEST ? "#a97bff" : "#ff8a3d";
+    g.globalAlpha = 0.6;
+    g.fillRect(x, y - row / 2, wide, row);
+    g.globalAlpha = 1;
+    g.fillRect(x, y - row / 2, 4, row);
+    g.fillStyle = "#fff";
+    g.font = "11px system-ui";
+    if (wide > 24)
+    {
+      g.fillText(noteName(m.pitch), x + 7, y - 6);
+    }
+    if (m === selected)
+    {
+      g.strokeStyle = "#fff";
+      g.lineWidth = 2;
+      g.strokeRect(x, y - row / 2, Math.max(6, wide), row);
+    }
+  }
+  for (const n of notes)
+  {
+    const x = (n.seconds / step - left) / size * w;
+    if (x >= 0 && x < w)
+    {
+      g.fillStyle = "#ffd84d";
+      g.fillRect(x, 24, 2, h);
+      g.fillText(n.text.slice(0, 30) || "note", x + 6, 26);
+    }
+  }
+  g.fillStyle = "#5fd4ff";
+  g.fillRect((cursor / step - left) / size * w - 1, 0, 2, h);
+
+  [g, w, h] = fit($("keys"));
+  g.textBaseline = "middle";
+  for (let pitch = -RANGE; pitch <= RANGE; pitch++)
+  {
+    g.font = `${pitch === 0 ? "bold " : ""}11px system-ui`;
+    g.fillStyle = hertz(pitch) < QUIETEST ? "#a97bff" : pitch === 0 ? "#fff" : "#93a7c0";
+    g.fillText(noteName(pitch), 6, pitchY(pitch, h));
+  }
+
+  [g, w, h] = fit($("overview"));
+  g.textBaseline = "top";
+  wave(g, w, h, 0, total, "#2c4a70");
+  g.fillStyle = "rgb(95 212 255 / 12%)";
+  g.fillRect(left * step / total * w, 0, size * step / total * w, h);
+  for (const s of song.sections)
+  {
+    const x = s.bar * 16 * step / total * w;
+    g.fillStyle = "#6d8db5";
+    g.fillRect(x, 0, 1, h);
+    g.fillStyle = "#cfe0f5";
+    g.font = "12px system-ui";
+    g.fillText(s.bars > 2 ? s.name : s.name.slice(0, 4), x + 3, 2);
+  }
+  for (const m of markers)
+  {
+    g.fillStyle = m.pitch < 0 ? "#ff5a1f" : "#ffb37d";
+    g.fillRect(m.step * step / total * w, h - 18, 2, 16);
+  }
+  for (const n of notes)
+  {
+    g.fillStyle = "#ffd84d";
+    g.fillRect(n.seconds / total * w, 18, 3, h - 38);
+  }
+  g.fillStyle = "#5fd4ff";
+  g.fillRect(cursor / total * w - 1, 0, 2, h);
+}
+
+function under(e)
+{
+  const box = $("detail").getBoundingClientRect();
+  const perStep = box.width / (viewBars * 16);
+  const at = (frozenView ?? viewStart()) + (e.clientX - box.left) / perStep;
+  const y = e.clientY - box.top;
+  const marker = markers.findLast(m => Math.abs(y - pitchY(m.pitch, box.height)) < 8 && at >= m.step - Math.min(4 / perStep, 0.2) && at <= m.step + Math.max(m.length, 8 / perStep));
+  const edge = marker && at > marker.step + marker.length - Math.min(8 / perStep, marker.length / 3);
+  // In 32nds, leave room to click a new thump over the rest of a longer one
+  if (marker && !drag && !edge && $("snap").value === "0.5" && at >= marker.step + 0.5)
+  {
+    return { at, marker: undefined, edge: false, pitch: pitchAt(y, box.height) };
+  }
+  return { at, marker, edge, pitch: pitchAt(y, box.height) };
+}
+
+$("detail").onpointerdown = e => {
+  if (e.button !== 0 || !buffer)
+  {
+    return;
+  }
+  $("detail").setPointerCapture(e.pointerId);
+  let { at, marker, edge, pitch } = under(e);
+  frozenView = viewStart();
+  remember();
+  if (!marker)
+  {
+    const grid = +$("snap").value;
+    at = Math.max(0, grid ? Math.floor(at / grid + 1e-6) * grid : at);
+    marker = addMarker(at, newLength(), pitch);
+    edge = true;
+    if (audio && !playing)
+    {
+      thump(audio.currentTime, 0.3, marker.pitch);
+    }
+  }
+  selected = marker;
+  drag = { marker, edge, grabbed: pitch, pitch: marker.pitch, offset: at - marker.step, from: [e.clientX, e.clientY], moved: false };
+};
+
+$("detail").onpointermove = e => {
+  if (!drag)
+  {
+    $("detail").style.cursor = under(e).edge ? "ew-resize" : under(e).marker ? "grab" : "crosshair";
+    return;
+  }
+  if (!drag.moved && Math.hypot(e.clientX - drag.from[0], e.clientY - drag.from[1]) < 4)
+  {
+    return;
+  }
+  drag.moved = true;
+  const { at, pitch } = under(e);
+  if (drag.edge)
+  {
+    drag.marker.length = Math.max(0.5, snapped(at) - drag.marker.step);
+  }
+  else
+  {
+    drag.marker.step = snapped(at - drag.offset);
+    setPitch(drag.marker, drag.pitch + pitch - drag.grabbed);
+  }
+};
+
+$("detail").onpointerup = $("detail").onpointercancel = () => {
+  if (drag)
+  {
+    drag = null;
+    changed();
+  }
+  frozenView = null;
+};
+
+$("detail").oncontextmenu = e => {
+  e.preventDefault();
+  const { marker } = under(e);
+  if (marker)
+  {
+    remove(marker);
+  }
+};
+
+$("overview").onclick = e => {
+  const box = $("overview").getBoundingClientRect();
+  if (buffer)
+  {
+    seek((e.clientX - box.left) / box.width * total);
+  }
+};
+
+const toggle = () => playing ? stop() : play();
+$("play").onclick = toggle;
+$("restart").onclick = () => { stop(); cursor = $("section").value === "all" ? 0 : loop[0]; play(); };
+$("zoom").onchange = () => {
+  viewBars = +$("zoom").value;
+  $("zoom").blur();
+};
+$("snap").onchange = () => $("snap").blur();
+$("section").onchange = () => chooseSection();
+$("speed").onchange = () => {
+  const was = playing;
+  stop();
+  rate = +$("speed").value;
+  if (was)
+  {
+    play();
+  }
+};
+document.querySelectorAll(".tap").forEach(button => {
+  button.onpointerdown = e => {
+    button.setPointerCapture(e.pointerId);
+    tapDown(button.dataset.key);
+  };
+  button.onpointerup = button.onpointercancel = tapUp;
+});
+$("addNote").onclick = addNote;
+$("undo").onclick = () => undoStack.length && restore(undoStack.pop());
+$("remove").onclick = () => selected && remove(selected);
+$("clear").onclick = () => { remember(); markers = []; changed(); };
+
+
+function moveAll(by)
+{
+  if (markers.some(m => Math.abs(m.pitch + by) > RANGE))
+  {
+    return;
+  }
+  remember();
+  markers.forEach(m => { m.pitch += by; });
+  changed();
+}
+$("allUp").onclick = () => moveAll(1);
+$("allDown").onclick = () => moveAll(-1);
+
+$("clearSection").onclick = () => {
+  const part = sectionAt(bar());
+  remember();
+  markers = markers.filter(m => m.step < part.bar * 16 || m.step >= (part.bar + part.bars) * 16);
+  changed();
+};
+
+$("fill").onclick = () => {
+  const from = bar(), part = sectionAt(from);
+  remember();
+  const pattern = markers.filter(m => Math.floor(m.step / 16) === from);
+  markers = markers.filter(m => m.step < part.bar * 16 || m.step >= (part.bar + part.bars) * 16);
+  for (let b = part.bar; b < part.bar + part.bars; b++)
+  {
+    markers.push(...pattern.map(m => ({ ...m, id: nextId++, step: m.step + (b - from) * 16 })));
+  }
+  changed();
+};
+
+async function hear()
+{
+  if (!buffer)
+  {
+    return;
+  }
+  if (!audio)
+  {
+    setUpAudio();
+  }
+  await audio.resume();
+  applySettings();
+  thump(audio.currentTime, 0.5, 0);
+}
+$("try").onclick = hear;
+
+function showKnobs()
+{
+  $("knobs").replaceChildren(...Object.entries(KNOBS).map(([key, [name, min, max, by, , hint]]) => {
+    const label = document.createElement("label");
+    label.className = "knob";
+    label.innerHTML = `<span>${name}<output></output></span><input type="range" min="${min}" max="${max}" step="${by}"><small>${hint}</small>`;
+    const slider = label.querySelector("input"), out = label.querySelector("output");
+    slider.value = out.textContent = settings[key];
+    slider.oninput = () => { settings[key] = +slider.value; out.textContent = slider.value; applySettings(); };
+    slider.onchange = () => {
+      slider.blur();
+      if (!playing && !["music", "pump", "delay", "low", "lowest"].includes(key))
+      {
+        hear();
+      }
+      changed();
+    };
+    return label;
+  }));
+}
+$("reset").onclick = () => { Object.entries(KNOBS).forEach(([k, v]) => { settings[k] = v[4]; }); showKnobs(); applySettings(); changed(); };
+
+addEventListener("keydown", e => {
+  if (e.target.matches("input[type=text], select") || e.altKey || e.metaKey)
+  {
+    return;
+  }
+  const key = e.key.toLowerCase();
+  if (e.ctrlKey)
+  {
+    if (key === "z")
+    {
+      e.preventDefault();
+      $("undo").click();
+    }
+    return;
+  }
+  const action = { " ": toggle, t: () => tapDown("t"), g: () => tapDown("g"), b: () => tapDown("b"), n: addNote, h: hear, delete: () => $("remove").click(), backspace: () => $("remove").click(), home: () => seek(0), ...(e.target.matches("input") ? {} : { arrowup: () => nudge(1), arrowdown: () => nudge(-1) }) }[key];
+  if (action)
+  {
+    e.preventDefault();
+    if (!e.repeat || key.startsWith("arrow"))
+    {
+      action();
+    }
+  }
+});
+addEventListener("keyup", e => {
+  if (["t", "g", "b"].includes(e.key.toLowerCase()))
+  {
+    tapUp();
+  }
+  if (e.key === " " && e.target.matches("button"))
+  {
+    e.preventDefault(); // Space already played or paused
+  }
+});
+addEventListener("blur", tapUp);
+
+song = await (await fetch(`/song.json${location.search}`)).json();
+step = 60 / song.tempo / 4;
+$("song").append(...Object.entries(song.titles).map(([name, title]) => new Option(title, name, false, name === song.song)));
+$("song").onchange = async () => {
+  clearTimeout(saveTimer);
+  if ($("saved").textContent === "Saving...")
+  {
+    await save();
+  }
+  location.search = `song=${$("song").value}`;
+};
+document.title = `${song.titles[song.song]}: Thump Marker`;
+const bytes = await (await fetch(`/song.ogg${location.search}`)).arrayBuffer();
+buffer = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(bytes);
+total = song.roots.length * 16 * step;
+const samples = buffer.getChannelData(0);
+const chunk = Math.ceil(samples.length / 6000);
+let highest = 0;
+for (let i = 0; i < samples.length; i += chunk)
+{
+  let best = 0;
+  for (let j = i; j < Math.min(samples.length, i + chunk); j++)
+  {
+    best = Math.max(best, Math.abs(samples[j]));
+  }
+  peaks.push(best);
+  highest = Math.max(highest, best);
+}
+peaks = peaks.map(p => p / highest);
+$("section").append(new Option("Whole song", "all"), ...song.sections.map((s, i) => new Option(`${s.name} (${clock(s.bar * 16 * step)})`, i)));
+if (song.saved)
+{
+  Object.keys(KNOBS).forEach(k => { settings[k] = song.saved.settings?.[k] ?? settings[k]; });
+  markers = song.saved.markers.map(m => ({ step: m.step, length: m.length, pitch: m.pitch ?? (m.heavy ? settings.low : 0), id: nextId++ }));
+  notes = song.saved.notes.map(n => ({ seconds: n.seconds, text: n.text }));
+}
+chooseSection(false);
+showKnobs();
+showNotes();
+$("saved").textContent = song.saved ? `Loaded ${markers.length} thumps, ${notes.length} notes` : "Ready";
+draw();
+</script>
+</body>
+</html>

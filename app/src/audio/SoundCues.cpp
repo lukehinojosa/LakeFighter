@@ -48,6 +48,21 @@ namespace
     }
 }
 
+MusicMood musicMoodFor(const StageDirector& director)
+{
+    Phase phase = director.getPhase();
+    if (phase == Phase::GameOver)
+    {
+        return MusicMood::Background;
+    }
+    if (director.isBossStage())
+    {
+        bool beaten = phase == Phase::BossDown || phase == Phase::StageClear || phase == Phase::Complete;
+        return beaten ? MusicMood::Ending : MusicMood::Battle;
+    }
+    return director.isInDuel() ? MusicMood::Battle : MusicMood::Background;
+}
+
 void SoundCues::reset()
 {
     *this = SoundCues{};
@@ -265,8 +280,9 @@ void SoundCues::watchPhase(const StageDirector& director)
 {
     Phase phase = director.getPhase();
     bool changed = !mSeenPhase || phase != mPhase;
-    bool hasEndingMusic = director.isBossStage() && (phase == Phase::StageClear || phase == Phase::Complete);
-    if (changed && !hasEndingMusic)
+    // The boss stage's music makes its own entrances
+    bool hasJingle = !director.isBossStage() || (phase != Phase::Intro && phase != Phase::StageClear && phase != Phase::Complete);
+    if (changed && hasJingle)
     {
         add(phaseSound(phase));
     }
