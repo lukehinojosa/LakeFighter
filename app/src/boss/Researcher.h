@@ -22,6 +22,7 @@ struct ResearcherPose
     float look = 0.0f; // -1 to 1, toward the player, or toward Ruggles
     bool watchingRuggles = false; // Turns his head further, to follow the dog across
     bool facingAway = false; // Wading off after he is beaten
+    bool snorkelling = false; // At the party: mask and snorkel on, and no lake around his waist
     bool leftArmResting = false; // Hanging in the water at his side
     bool rightArmResting = false;
     ResearcherFace face = ResearcherFace::Smile;

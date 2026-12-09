@@ -10,9 +10,11 @@ credits:
   - heading: The Rival
     lines: [Dreissena]
   - heading: And
-    lines: [The Researcher's Hands]
+    lines: ["Erik Shonstrom, the Researcher", "Ruggles, his dog"]
   - heading: Dancing tonight, the natives of Lake Champlain
     lines: [Eastern Lampmussel, Pink Heelsplitter, Eastern Floater, Pocketbook, Eastern Elliptio, Black Sandshell, Fragile Papershell, Fluted-shell, Giant Floater]
+  - heading: Special guests
+    lines: [Erik Shonstrom, Ruggles]
   - heading: Special appearance
     lines: [Champ]
   - heading: Built with

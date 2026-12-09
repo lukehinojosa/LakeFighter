@@ -17,6 +17,10 @@ ResearcherShoulders drawResearcher(const ResearcherPose& pose, float screenX, in
 
 // A bare arm from the shoulder to the wrist, with the tee's short sleeve at the top
 void drawResearcherArm(Vector2 shoulder, Vector2 wrist);
+void drawResearcherHand(Vector2 wrist);
+
+// His legs below the waist, in khaki shorts, for when he is out of the water. step lifts one foot then the other.
+void drawResearcherLegs(float screenX, float step);
 
 enum class RugglesMove
 {

@@ -48,7 +48,7 @@ namespace
         fillEllipse(cx, cy, rx, ry, color);
     }
 
-    void drawTorso(int cx, int top, int lean)
+    void drawTorso(int cx, int top, int lean, bool inLake)
     {
         const int bottom = LakeBackdrop::SHORE_Y;
         int shoulderY = top + 10;
@@ -74,8 +74,11 @@ namespace
         DrawRectangle(left + 14, shoulderY - 6, right - left - 28, 2, kShirtLight); // Light catching the chest
 
         // Submerged from the waist: the lake over him, with ripples where it meets him
-        DrawRectangle(left - 2, bottom - 12, right - left + 4, 12, kWater);
-        DrawRectangle(left - 6, bottom - 12, right - left + 12, 1, kRipple);
+        if (inLake)
+        {
+            DrawRectangle(left - 2, bottom - 12, right - left + 4, 12, kWater);
+            DrawRectangle(left - 6, bottom - 12, right - left + 12, 1, kRipple);
+        }
     }
 
     void drawEyes(int hx, int ey, float look, ResearcherFace face, bool blink)
@@ -190,6 +193,29 @@ namespace
         return (h >> 16) % (unsigned int)every == 0;
     }
 
+    // A dive mask over his eyes, its strap round the back of his head, and a yellow snorkel up the side
+    void drawMask(int fx, int eyeY, int hx, int hy, int rx)
+    {
+        const Color frame{ 40, 44, 56, 255 };
+        const Color glass{ 170, 220, 240, 90 };
+        const Color snorkel{ 250, 200, 50, 255 };
+        DrawRectangle(hx - rx - 1, eyeY - 2, rx * 2 + 3, 4, frame);
+        DrawRectangle(fx - 19, eyeY - 8, 39, 16, frame);
+        DrawRectangle(fx - 17, eyeY - 6, 16, 12, glass);
+        DrawRectangle(fx + 2, eyeY - 6, 16, 12, glass);
+        DrawRectangle(fx - 15, eyeY - 5, 4, 1, Fade(RAYWHITE, 0.8f)); // Glints on the glass
+        DrawRectangle(fx + 4, eyeY - 5, 4, 1, Fade(RAYWHITE, 0.8f));
+        DrawRectangle(fx - 3, eyeY + 4, 7, 5, frame); // Over his nose
+
+        int tubeX = hx + rx + 4;
+        DrawRectangle(tubeX - 1, hy - 34, 6, 46, kOutline);
+        DrawRectangle(tubeX, hy - 33, 4, 44, snorkel);
+        DrawRectangle(tubeX - 2, hy - 36, 8, 4, kOutline);
+        DrawRectangle(tubeX - 1, hy - 35, 6, 2, Color{ 255, 120, 60, 255 });
+        DrawRectangle(fx + 6, hy + 10, tubeX - fx - 2, 5, kOutline); // Across to his mouth
+        DrawRectangle(fx + 7, hy + 11, tubeX - fx - 3, 3, snorkel);
+    }
+
     // turn slides the face toward one side within the head, so he looks left or right
     void drawHead(int hx, int hy, const ResearcherPose& pose, int uiTick, int turn)
     {
@@ -293,6 +319,12 @@ namespace
         int eyeY = hy - 6;
         drawEyes(fx, eyeY, pose.look, pose.face, blink);
 
+        if (pose.snorkelling)
+        {
+            drawMask(fx, eyeY, hx, hy, rx);
+            return;
+        }
+
         // Smile lines at the corners of his eyes
         if (pose.face == ResearcherFace::Smile || pose.face == ResearcherFace::Delighted)
         {
@@ -370,7 +402,7 @@ ResearcherShoulders drawResearcher(const ResearcherPose& pose, float screenX, in
     rlScalef(scale, scale, 1.0f);
     rlTranslatef((float)-cx, (float)-LakeBackdrop::SHORE_Y, 0.0f);
 
-    drawTorso(cx, torsoTop, lean);
+    drawTorso(cx, torsoTop, lean, !pose.snorkelling);
 
     Vector2 left{ (float)(cx - 44 + lean), (float)(torsoTop + 10) };
     Vector2 right{ (float)(cx + 44 + lean), (float)(torsoTop + 10) };
@@ -417,6 +449,40 @@ ResearcherShoulders drawResearcher(const ResearcherPose& pose, float screenX, in
     shoulders.left = place(left);
     shoulders.right = place(right);
     return shoulders;
+}
+
+void drawResearcherHand(Vector2 wrist)
+{
+    DrawCircleV(wrist, 9.0f, kOutline);
+    DrawCircleV(wrist, 7.5f, kSkin);
+    DrawCircleV(Vector2{ wrist.x - 2.0f, wrist.y - 2.0f }, 3.0f, Fade(RAYWHITE, 0.2f));
+}
+
+void drawResearcherLegs(float screenX, float step)
+{
+    const Color khaki{ 180, 154, 104, 255 };
+    const Color khakiDark{ 146, 122, 80, 255 };
+    const Color shoe{ 70, 74, 82, 255 };
+    int cx = (int)std::round(screenX);
+    const int waist = LakeBackdrop::SHORE_Y;
+    for (int side = -1; side <= 1; side += 2)
+    {
+        int lift = (int)std::round(std::max(0.0f, step * (float)side) * 8.0f);
+        int x = cx + side * 22 - 9;
+        int foot = waist + 74 - lift;
+        DrawRectangle(x - 1, waist + 28, 20, foot - waist - 28, kOutline);
+        DrawRectangle(x, waist + 28, 18, foot - waist - 28, kSkin);
+        DrawRectangle(x + (side < 0 ? 0 : 12), waist + 28, 6, foot - waist - 28, kSkinShade);
+        DrawRectangle(x - 4 + side * 3, foot - 1, 27, 11, kOutline);
+        DrawRectangle(x - 3 + side * 3, foot, 25, 9, shoe);
+        DrawRectangle(x - 3 + side * 3, foot + 6, 25, 3, RAYWHITE); // Sneaker soles
+    }
+    DrawRectangle(cx - 47, waist - 3, 95, 36, kOutline);
+    DrawRectangle(cx - 46, waist - 2, 93, 34, khaki);
+    DrawRectangle(cx - 1, waist + 12, 2, 20, kOutline); // Between the legs
+    DrawRectangle(cx - 46, waist - 2, 93, 4, khakiDark); // Belt line
+    DrawRectangle(cx - 30, waist + 6, 12, 1, khakiDark); // Pockets
+    DrawRectangle(cx + 18, waist + 6, 12, 1, khakiDark);
 }
 
 void drawResearcherArm(Vector2 shoulder, Vector2 wrist)

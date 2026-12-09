@@ -9,7 +9,9 @@
 #include <rlgl.h>
 
 #include "../ending/Dance.h"
+#include "LakeBackdrop.h"
 #include "PixelCanvas.h"
+#include "ResearcherView.h"
 
 namespace
 {
@@ -418,6 +420,67 @@ namespace
         }
     }
 
+    // The researcher, in a snorkel mask, dancing at the left edge clear of the credits, arms up on the big parts
+    void drawResearcherGuest(const PartyFrame& frame)
+    {
+        DancePose dance = danceAt(frame.beat, 0, frame.energy);
+        const float x = 34.0f;
+        const float scale = 0.55f;
+        DrawEllipse((int)x, 172, 30, 5, Fade(BLACK, 0.3f));
+
+        rlPushMatrix();
+        rlTranslatef(std::round(x + dance.x * 0.3f), std::round(126.0f - dance.lift * 0.3f), 0.0f);
+        rlScalef(scale, scale, 1.0f);
+        rlTranslatef(-x, (float)-LakeBackdrop::SHORE_Y, 0.0f);
+        drawResearcherLegs(x, std::sin((float)std::fmod(frame.beat, 4096.0) * PI) * frame.energy);
+
+        ResearcherPose pose;
+        pose.x = x;
+        pose.lean = std::clamp(dance.lean / 12.0f, -1.0f, 1.0f);
+        pose.look = std::clamp(0.6f + dance.lean / 15.0f, -1.0f, 1.0f); // Watching the dancers
+        pose.face = dance.mouth > 0.6f ? ResearcherFace::Delighted : ResearcherFace::Smile;
+        pose.snorkelling = true;
+        ResearcherShoulders shoulders = drawResearcher(pose, x, (int)(frame.time * 60.0f));
+        for (int side : { -1, 1 })
+        {
+            float raised = side < 0 ? dance.leftArm : dance.rightArm;
+            Vector2 from = side < 0 ? shoulders.left : shoulders.right;
+            Vector2 down{ from.x + side * 14.0f, from.y + 52.0f };
+            Vector2 up{ from.x + side * 22.0f, from.y - 50.0f };
+            Vector2 wrist{ down.x + (up.x - down.x) * raised, down.y + (up.y - down.y) * raised };
+            drawResearcherArm(from, wrist);
+            drawResearcherHand(wrist);
+        }
+        rlPopMatrix();
+
+        // Bubbles from the top of his snorkel
+        for (int bubble = 0; bubble < 4; ++bubble)
+        {
+            float rise = wrap(frame.time * 18.0f + bubble * 9.0f, 36.0f);
+            DrawCircleLines((int)(x + 18.0f + 2.0f * std::sin(frame.time * 3.0f + bubble)), (int)(50.0f - rise), 1.0f + bubble % 2, Fade(Color{ 200, 240, 250, 255 }, 0.7f * (1.0f - rise / 36.0f)));
+        }
+    }
+
+    // Ruggles galloping back and forth in front of everyone, leaping on the beat when the music is big
+    void drawRugglesGuest(const PartyFrame& frame)
+    {
+        const float speed = 60.0f;
+        const float lap = (float)W + 100.0f;
+        float along = wrap(frame.time * speed, lap * 2.0f);
+        int facing = along < lap ? 1 : -1;
+        float x = facing > 0 ? along - 50.0f : (float)W + 50.0f - (along - lap);
+        float hop = wrap((float)std::fmod(frame.beat, 4096.0), 2.0f) / 2.0f;
+        bool leaping = frame.energy > 0.7f;
+        float lift = leaping ? 22.0f * std::sin(hop * PI) : 0.0f;
+        float y = 213.0f;
+        DrawEllipse((int)x, (int)y, 16.0f - lift * 0.3f, 3.0f, Fade(BLACK, 0.35f));
+        rlPushMatrix();
+        rlTranslatef(std::round(x), std::round(y - lift), 0.0f);
+        rlScalef(0.8f, 0.8f, 1.0f);
+        drawRuggles(Vector2{ 0.0f, 0.0f }, facing, leaping && lift > 4.0f ? RugglesMove::Leap : RugglesMove::Run, (int)(frame.time * 60.0f), false);
+        rlPopMatrix();
+    }
+
     void drawDancer(const Dancer& dancer, int index, const PartyFrame& frame)
     {
         int fromLeft = (int)std::lround((dancer.x - kDancers[4].x) / 37.5f);
@@ -491,10 +554,12 @@ void drawParty(const PartyFrame& frame)
     drawWeeds(frame, false);
     drawBed(frame);
     drawSpots(frame);
+    drawResearcherGuest(frame);
     for (int index = 0; index < (int)std::size(kDancers); ++index)
     {
         drawDancer(kDancers[index], index, frame);
     }
+    drawRugglesGuest(frame);
     drawWeeds(frame, true);
     drawPearl(frame);
     drawBubbles(frame);
