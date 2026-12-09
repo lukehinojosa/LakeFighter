@@ -20,6 +20,8 @@ add_library(game_core STATIC
     src/input/InputTypes.cpp
     src/input/MotionParser.cpp
     src/input/PlayerInput.cpp
+    src/input/TouchControls.cpp
+    src/input/TouchSurface.cpp
     src/boss/Researcher.cpp
     src/boss/TransectBoss.cpp
     src/stage/Encounter.cpp
@@ -53,6 +55,7 @@ add_executable(app
     src/ui/PartyView.cpp
     src/ui/PixelCanvas.cpp
     src/ui/ResearcherView.cpp
+    src/ui/TouchView.cpp
 )
 target_link_libraries(app PRIVATE engine game_core)
 template_set_warnings(app)

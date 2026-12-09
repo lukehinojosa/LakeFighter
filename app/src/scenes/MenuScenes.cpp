@@ -139,7 +139,8 @@ void TitleScene::onUpdate(double, double)
     input.confirm = input.confirm || mInput.menuConfirmPressed(); // Start works here too
     if (mIntroPlaying)
     {
-        bool skip = input.up || input.down || input.left || input.right || input.confirm || input.back || IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+        bool skip = input.up || input.down || input.left || input.right || input.confirm || input.back || IsMouseButtonPressed(MOUSE_BUTTON_LEFT) ||
+                    mInput.getTouch().wasTapped();
         if (skip || introSeconds() >= TitleIntro::END)
         {
             mIntroPlaying = false;
@@ -153,7 +154,7 @@ void TitleScene::onUpdate(double, double)
         mSounds.play("menu_back");
         mMenuSwitch = MenuSwitch::Main;
     }
-    handleMenuMouse(mMenu, mLayout, mCanvas, mLastMouse);
+    handleMenuMouse(mMenu, mLayout, mCanvas, mLastMouse, mInput.getTouch());
     mSounds.playMenu(mMenu);
 
     // Rebuilt only after the menu is done with its items, since an action may be what asked

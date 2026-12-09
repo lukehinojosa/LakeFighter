@@ -98,6 +98,10 @@ void SkirmishScene::onFixedUpdate(double)
     }
     mInput.sampleTick();
     ++mTicks;
+    if (mPhase == Phase::Fighting)
+    {
+        mInput.markFighting();
+    }
     mEncounter->tick(mPhase == Phase::Fighting ? mInput.getCurrent() : InputFrame{});
     mPopup.tick(*mEncounter);
     mCues.watch(*mEncounter);
@@ -172,7 +176,7 @@ void SkirmishScene::onUpdate(double, double)
     if (mResultsShown)
     {
         mMenu.update(mInput.getMenuInput());
-        handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse);
+        handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse, mInput.getTouch());
         mSounds.playMenu(mMenu);
         return;
     }
@@ -191,7 +195,7 @@ void SkirmishScene::onUpdate(double, double)
             return;
         }
         mMenu.update(input);
-        handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse);
+        handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse, mInput.getTouch());
         mSounds.playMenu(mMenu);
         return;
     }
@@ -283,7 +287,7 @@ void SkirmishScene::drawOverlay() const
         {
             drawShadowTextCentred(mPauseReason, (int)mMenuLayout.top - 14, Color{ 255, 170, 110, 255 });
         }
-        std::string resume = style == PadStyle::Keyboard ? "Esc" : backLabel(style) + " or " + startLabel(style);
+        std::string resume = resumeLabel(style);
         drawCentredLabel(confirmLabel(style) + ": select   " + resume + ": resume", PixelCanvas::HEIGHT - 14, kHudText);
         return;
     }

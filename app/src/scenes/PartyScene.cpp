@@ -83,7 +83,7 @@ void PartyScene::followMusic(double frameDt)
 void PartyScene::onUpdate(double frameDt, double)
 {
     followMusic(frameDt);
-    bool leave = mInput.pressedThisFrame(Button::Start) || mInput.getMenuInput().back || (isDone() && mInput.menuConfirmPressed());
+    bool leave = mInput.pressedThisFrame(Button::Start) || mInput.getMenuInput().back || (isDone() && (mInput.menuConfirmPressed() || mInput.getTouch().wasTapped()));
     leave = leave || (isDone() && mInput.getMenuInput().confirm);
     if (leave && !mLeaving)
     {

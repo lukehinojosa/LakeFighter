@@ -90,6 +90,7 @@ void TrainingScene::onFixedUpdate(double)
     mStepRequested = false;
 
     mInput.sampleTick();
+    mInput.markFighting();
     mDisplay.record(mInput.getCurrent());
     ++mTicks;
     if (mLoadMessageFrames > 0)
@@ -481,8 +482,12 @@ void TrainingScene::drawTrainingOverlay() const
         DrawText(mLoadMessage.c_str(), centerX - MeasureText(mLoadMessage.c_str(), 18) / 2, bottom - 44, 18, Fade(RAYWHITE, mLoadMessageFrames / 120.0f));
     }
     int pad = mInput.getGamepad();
-    const char* const styles[4] = { "Keyboard", "Xbox", "PlayStation", "Switch" };
+    const char* const styles[5] = { "Keyboard", "Xbox", "PlayStation", "Switch", "Touch" };
     std::string device = pad >= 0 ? TextFormat("Controller: %s (%s)", GetGamepadName(pad), styles[(int)mInput.getPadStyle()]) : "Keyboard";
+    if (mInput.getTouch().isVisible())
+    {
+        device = "Touch screen";
+    }
     std::string footer = device + TextFormat("   %.0f Hz   %d fps   tick %lld", 1.0 / getFixedDt(), GetFPS(), mTicks);
     DrawText(footer.c_str(), centerX - MeasureText(footer.c_str(), 14) / 2, bottom - 20, 14, Fade(RAYWHITE, 0.8f));
 
@@ -623,7 +628,7 @@ void TrainingScene::updatePause()
         return;
     }
     mMenu.update(input);
-    handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse);
+    handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse, mInput.getTouch());
     mSounds.playMenu(mMenu);
 }
 
@@ -663,7 +668,7 @@ void TrainingScene::drawPause() const
     }
     else
     {
-        hint = select + "   " + (style == PadStyle::Keyboard ? "Esc" : backLabel(style) + " or " + startLabel(style)) + ": resume";
+        hint = select + "   " + resumeLabel(style) + ": resume";
     }
     drawCentredLabel(hint, PixelCanvas::HEIGHT - 14, text);
 }

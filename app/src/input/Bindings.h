@@ -41,7 +41,8 @@ enum class PadStyle
     Keyboard,
     Xbox,
     PlayStation,
-    Nintendo
+    Nintendo,
+    Touch // The on-screen buttons of a phone or tablet
 };
 
 // Guessed from the name a controller reports, such as "PS5 Controller"; anything unrecognised gets Xbox labels

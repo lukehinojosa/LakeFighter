@@ -8,6 +8,7 @@
 #include "../combat/MoveData.h"
 #include "../input/Bindings.h"
 #include "../input/MenuInput.h"
+#include "../input/TouchControls.h"
 #include "Menu.h"
 #include "PixelCanvas.h"
 
@@ -32,9 +33,9 @@ void drawMenu(const Menu& menu, const char* title, const MenuLayout& layout, int
 // The row under a canvas point, or -1
 int menuItemAt(const Menu& menu, const MenuLayout& layout, Vector2 canvasPoint);
 
-// Hovering a row selects it and clicking confirms it; lastMouse remembers the pointer so a still mouse doesn't
-// fight the controller over the selection
-void handleMenuMouse(Menu& menu, const MenuLayout& layout, const PixelCanvas& canvas, Vector2& lastMouse);
+// Hovering a row selects it and clicking or tapping confirms it; lastMouse remembers the pointer so a still mouse
+// doesn't fight the controller over the selection
+void handleMenuMouse(Menu& menu, const MenuLayout& layout, const PixelCanvas& canvas, Vector2& lastMouse, const TouchControls& touch);
 
 // A 7x7 arrow for a numpad direction, top-left at (x, y)
 void drawDirectionIcon(int direction, int x, int y, Color color);
@@ -72,3 +73,6 @@ void drawCentredLabel(const std::string& text, int y, Color color); // Centred a
 std::string confirmLabel(PadStyle style);
 std::string backLabel(PadStyle style);
 std::string startLabel(PadStyle style);
+
+// How to leave a pause menu: Esc, the back button, or Start
+std::string resumeLabel(PadStyle style);

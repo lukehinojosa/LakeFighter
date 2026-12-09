@@ -3,7 +3,7 @@
 #include <raylib.h>
 
 // The game's 384x216 screen: scenes draw into it at native resolution, then it is scaled up to the window by the
-// largest whole number that fits, with black bars around it
+// largest whole number that fits, or to fill a small screen like a phone's, with black bars around it
 class PixelCanvas
 {
 public:

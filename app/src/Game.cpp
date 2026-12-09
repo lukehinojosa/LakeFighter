@@ -15,6 +15,8 @@
 #include "scenes/SkirmishScene.h"
 #include "scenes/StageScene.h"
 #include "scenes/TrainingScene.h"
+#include "input/TouchSurface.h"
+#include "ui/TouchView.h"
 
 Game::Game(engine::GameConfig config) : engine::Game(std::move(config)), mPlayerInput(getInput()), mSounds(getAudio())
 {
@@ -43,6 +45,7 @@ void Game::onInit()
     mSounds.load();
     mSounds.playBackground();
     mCanvas.load();
+    installTouchSurface();
     getScenes().add<TitleScene>("title", mSession, mPlayerInput, mCanvas, mSounds);
     getScenes().add<ControllerTestScene>("controllertest", mPlayerInput, mCanvas);
     getScenes().add<TrainingScene>("training", mSession, mPlayerInput, mCanvas, mSounds);
@@ -61,4 +64,9 @@ void Game::onBeginFrame(double frameDt)
 {
     mSounds.update((float)frameDt);
     mPlayerInput.beginFrame();
+}
+
+void Game::onDraw2D()
+{
+    drawTouchControls(mPlayerInput.getTouch());
 }

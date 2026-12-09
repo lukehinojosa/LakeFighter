@@ -18,6 +18,7 @@ private:
     void onInit() override;
     void onShutdown() override;
     void onBeginFrame(double frameDt) override;
+    void onDraw2D() override;
 
     Session mSession;
     PlayerInput mPlayerInput;

@@ -37,10 +37,16 @@ void PixelCanvas::end() const
 Rectangle PixelCanvas::getScreenRect() const
 {
     float fit = std::min((float)GetScreenWidth() / WIDTH, (float)GetScreenHeight() / HEIGHT);
-    float scale = fit >= 1.0f ? std::floor(fit) : fit; // Whole-number scaling keeps every pixel the same size
+    // Whole-number scaling keeps every pixel the same size, but a phone's screen would be left mostly empty at 1x
+    float scale = fit >= 2.0f ? std::floor(fit) : fit;
     float width = WIDTH * scale;
     float height = HEIGHT * scale;
-    return Rectangle{ std::floor((GetScreenWidth() - width) / 2), std::floor((GetScreenHeight() - height) / 2), width, height };
+    float top = (GetScreenHeight() - height) / 2;
+    if (GetScreenHeight() > GetScreenWidth())
+    {
+        top = std::max(0.0f, (GetScreenHeight() * 0.6f - height) / 2); // A phone held upright keeps the bottom for the thumbs
+    }
+    return Rectangle{ std::floor((GetScreenWidth() - width) / 2), std::floor(top), width, height };
 }
 
 Vector2 PixelCanvas::toCanvas(Vector2 windowPoint) const

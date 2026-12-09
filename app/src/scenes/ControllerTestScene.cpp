@@ -47,7 +47,7 @@ namespace
         {
             return names;
         }
-        PadStyle labels = style == PadStyle::Keyboard ? PadStyle::Xbox : style;
+        PadStyle labels = style == PadStyle::Keyboard || style == PadStyle::Touch ? PadStyle::Xbox : style;
         for (int button = GAMEPAD_BUTTON_LEFT_FACE_UP; button <= GAMEPAD_BUTTON_RIGHT_THUMB; ++button)
         {
             if (!system.isGamepadButtonDown(gamepad, button))
@@ -111,7 +111,7 @@ void ControllerTestScene::startLog()
         return;
     }
     const engine::InputSystem& system = mInput.getSystem();
-    const char* const styles[4] = { "Keyboard", "Xbox", "PlayStation", "Switch" };
+    const char* const styles[5] = { "Keyboard", "Xbox", "PlayStation", "Switch", "Touch" };
     mLog << "Controller " << pad << ": '" << GetGamepadName(pad) << "'\n"
          << "  id " << system.getGamepadGuid(pad) << ", vendor " << TextFormat("%04X", system.getGamepadVendor(pad))
          << ", layout " << (system.hasGamepadLayout(pad) ? "known" : "missing") << ", labels " << styles[(int)mInput.getPadStyle()] << "\n"
@@ -206,7 +206,7 @@ void ControllerTestScene::onRenderOffscreen()
     else
     {
         const engine::InputSystem& system = mInput.getSystem();
-        const char* const styles[4] = { "Keyboard", "Xbox", "PlayStation", "Switch" };
+        const char* const styles[5] = { "Keyboard", "Xbox", "PlayStation", "Switch", "Touch" };
         text(TextFormat("%.40s  (%s labels)", GetGamepadName(pad), styles[(int)mInput.getPadStyle()]), x, y, kText);
         y += 12;
         bool layout = system.hasGamepadLayout(pad);

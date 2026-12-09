@@ -8,8 +8,9 @@
 #include "InputBuffer.h"
 #include "InputTypes.h"
 #include "MenuInput.h"
+#include "TouchControls.h"
 
-// One player's controls: keyboard plus one controller, read through their bindings. Gameplay reads it once per
+// One player's controls: keyboard, one controller and the touch screen, read through their bindings. Gameplay reads it once per
 // fixed step through sampleTick(); menus read it once per frame.
 class PlayerInput
 {
@@ -26,6 +27,10 @@ public:
     // At the start of each fixed step that uses input: records one frame into the buffer
     void sampleTick();
 
+    // Each step the player is in control of a fighter, so the touch screen shows the fight controls rather than
+    // the menu ones
+    void markFighting();
+
     // After a pause or a scene change, so buttons held through it don't count as fresh presses
     void resetTicks();
 
@@ -39,7 +44,7 @@ public:
     // For menus, which run once per frame rather than once per step
     bool pressedThisFrame(Button button) const { return (mFramePressed & maskOf(button)) != 0; }
 
-    // Enter, Space or the controller's Start: the "press start" of a title screen
+    // Enter, Space, the controller's Start, or OK or pause on the touch screen: the "press start" of a title screen
     bool menuConfirmPressed() const;
 
     // Menu navigation for this frame: the d-pad, stick, arrows or WASD move (repeating while held), A, Enter or
@@ -51,11 +56,22 @@ public:
 
     const engine::InputSystem& getSystem() const { return mSystem; }
 
-    // Whose button names to show: the controller's maker, or Keyboard without one
-    PadStyle getPadStyle() const { return mGamepad >= 0 ? mPadStyle : PadStyle::Keyboard; }
+    // Whose button names to show: Touch while the on-screen controls are up, else the controller's maker, or
+    // Keyboard without one
+    PadStyle getPadStyle() const
+    {
+        if (mTouch.isVisible())
+        {
+            return PadStyle::Touch;
+        }
+        return mGamepad >= 0 ? mPadStyle : PadStyle::Keyboard;
+    }
 
     // True once after this player's controller is unplugged, so gameplay can pause
     bool takeGamepadLost();
+
+    // The on-screen controls, for drawing them and for tapping menu items
+    const TouchControls& getTouch() const { return mTouch; }
 
 private:
     bool anyKeyDown(const std::vector<int>& keys) const;
@@ -87,4 +103,9 @@ private:
 
     InputFrame mCurrent;
     InputBuffer mBuffer;
+
+    TouchControls mTouch;
+    ButtonMask mTouchPressed = 0;
+    ButtonMask mTouchHeld = 0;
+    double mLastFightTime = -1.0;
 };

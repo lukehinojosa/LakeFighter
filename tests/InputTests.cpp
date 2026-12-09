@@ -5,6 +5,7 @@
 #include "input/Bindings.h"
 #include "input/Direction.h"
 #include "input/InputBuffer.h"
+#include "input/TouchControls.h"
 #include "input/InputHistory.h"
 
 TEST_CASE("Digital directions use numpad notation")
@@ -179,4 +180,66 @@ TEST_CASE("The same button position is named for each maker")
     CHECK(padButtonLabel(GAMEPAD_BUTTON_RIGHT_TRIGGER_1, PadStyle::PlayStation) == "R1");
     CHECK(padButtonLabel(GAMEPAD_BUTTON_RIGHT_TRIGGER_2, PadStyle::Nintendo) == "ZR");
     CHECK(padButtonLabel(GAMEPAD_BUTTON_MIDDLE_RIGHT, PadStyle::PlayStation) == "Options");
+}
+
+TEST_CASE("Touch controls: a stick under the left thumb, buttons on the right, and taps away from them")
+{
+    TouchControls touch;
+    const float width = 844.0f;
+    const float height = 390.0f;
+    using Layout = TouchControls::Layout;
+    touch.update({}, width, height, Layout::Fight);
+    CHECK_FALSE(touch.isVisible());
+
+    // The stick appears where the thumb lands and reads which way it is pushed
+    touch.update({ { 1, 120.0f, 280.0f } }, width, height, Layout::Fight);
+    CHECK(touch.isVisible());
+    CHECK(touch.getDirection() == 5);
+    touch.update({ { 1, 170.0f, 280.0f } }, width, height, Layout::Fight);
+    CHECK(touch.getDirection() == 6);
+    touch.update({ { 1, 160.0f, 320.0f } }, width, height, Layout::Fight);
+    CHECK(touch.getDirection() == 3);
+    touch.update({ { 1, 120.0f, 330.0f } }, width, height, Layout::Fight);
+    CHECK(touch.getDirection() == 2);
+
+    // A second finger on a button holds it alongside the stick, and lifting the stick leaves the button held
+    const TouchControls::Pad* pHeavy = nullptr;
+    for (const TouchControls::Pad& pad : touch.getPads())
+    {
+        if (pad.button == Button::HS)
+        {
+            pHeavy = &pad;
+        }
+    }
+    REQUIRE(pHeavy != nullptr);
+    float heavyX = pHeavy->x;
+    float heavyY = pHeavy->y;
+    touch.update({ { 1, 120.0f, 330.0f }, { 2, heavyX, heavyY } }, width, height, Layout::Fight);
+    CHECK(touch.getHeld() == maskOf(Button::HS));
+    CHECK(touch.getDirection() == 2);
+    touch.update({ { 2, heavyX, heavyY } }, width, height, Layout::Fight);
+    CHECK(touch.getHeld() == maskOf(Button::HS));
+    CHECK(touch.getDirection() == 5);
+    touch.update({}, width, height, Layout::Fight);
+    CHECK(touch.getHeld() == 0);
+    CHECK_FALSE(touch.wasTapped()); // Pressing a button isn't a tap
+
+    // A quick touch away from everything is a tap; a long one isn't
+    touch.update({ { 3, 420.0f, 60.0f } }, width, height, Layout::Menu);
+    touch.update({}, width, height, Layout::Menu);
+    CHECK(touch.wasTapped());
+    CHECK(touch.getTapX() == 420.0f);
+    for (int frame = 0; frame < TouchControls::TAP_FRAMES + 1; ++frame)
+    {
+        touch.update({ { 4, 420.0f, 60.0f } }, width, height, Layout::Menu);
+    }
+    touch.update({}, width, height, Layout::Menu);
+    CHECK_FALSE(touch.wasTapped());
+
+    // Menus have a d-pad that only steers from near itself, so menu items anywhere can be tapped
+    touch.update({ { 5, 120.0f, 150.0f } }, width, height, Layout::Menu);
+    CHECK(touch.getDirection() == 5);
+    touch.update({}, width, height, Layout::Menu);
+    touch.hide();
+    CHECK_FALSE(touch.isVisible());
 }

@@ -63,6 +63,7 @@ namespace
     std::string buttonText(ButtonMask buttons, const Bindings& bindings, PadStyle style)
     {
         bool gamepad = style != PadStyle::Keyboard;
+        bool touch = style == PadStyle::Touch;
         std::string text;
         for (int index = 0; index < BUTTON_COUNT; ++index)
         {
@@ -71,7 +72,7 @@ namespace
                 continue;
             }
             const std::vector<int>& bound = gamepad ? bindings.padButtons[index] : bindings.keys[index];
-            std::string label = bound.empty() ? buttonLabel((Button)index) : (gamepad ? padButtonLabel(bound.front(), style) : keyLabel(bound.front()));
+            std::string label = bound.empty() || touch ? buttonLabel((Button)index) : (gamepad ? padButtonLabel(bound.front(), style) : keyLabel(bound.front()));
             text += (text.empty() ? "" : "/") + label;
         }
         return text;
@@ -168,8 +169,18 @@ int menuItemAt(const Menu& menu, const MenuLayout& layout, Vector2 canvasPoint)
     return -1;
 }
 
-void handleMenuMouse(Menu& menu, const MenuLayout& layout, const PixelCanvas& canvas, Vector2& lastMouse)
+void handleMenuMouse(Menu& menu, const MenuLayout& layout, const PixelCanvas& canvas, Vector2& lastMouse, const TouchControls& touch)
 {
+    if (touch.wasTapped())
+    {
+        int tapped = menuItemAt(menu, layout, canvas.toCanvas(Vector2{ touch.getTapX(), touch.getTapY() }));
+        if (tapped >= 0)
+        {
+            menu.select(tapped);
+            menu.activate(tapped);
+        }
+        return;
+    }
     Vector2 mouse = GetMousePosition();
     bool moved = mouse.x != lastMouse.x || mouse.y != lastMouse.y;
     lastMouse = mouse;
@@ -526,6 +537,10 @@ std::string confirmLabel(PadStyle style)
     {
         return "Enter";
     }
+    if (style == PadStyle::Touch)
+    {
+        return "OK";
+    }
     return padButtonLabel(style == PadStyle::Nintendo ? GAMEPAD_BUTTON_RIGHT_FACE_RIGHT : GAMEPAD_BUTTON_RIGHT_FACE_DOWN, style);
 }
 
@@ -535,12 +550,33 @@ std::string backLabel(PadStyle style)
     {
         return "Esc";
     }
+    if (style == PadStyle::Touch)
+    {
+        return "Back";
+    }
     return padButtonLabel(style == PadStyle::Nintendo ? GAMEPAD_BUTTON_RIGHT_FACE_DOWN : GAMEPAD_BUTTON_RIGHT_FACE_RIGHT, style);
 }
 
 std::string startLabel(PadStyle style)
 {
+    if (style == PadStyle::Touch)
+    {
+        return "Pause";
+    }
     return style == PadStyle::Keyboard ? "Esc" : padButtonLabel(GAMEPAD_BUTTON_MIDDLE_RIGHT, style);
+}
+
+std::string resumeLabel(PadStyle style)
+{
+    if (style == PadStyle::Keyboard)
+    {
+        return "Esc";
+    }
+    if (style == PadStyle::Touch)
+    {
+        return "Back"; // The pause button is hidden while the pause menu is up
+    }
+    return backLabel(style) + " or " + startLabel(style);
 }
 
 int scrollCommandList(int scroll, const MenuInput& input, int rowCount)

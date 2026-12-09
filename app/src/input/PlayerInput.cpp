@@ -3,6 +3,7 @@
 #include <raylib.h>
 
 #include "Direction.h"
+#include "TouchSurface.h"
 
 void PlayerInput::beginFrame()
 {
@@ -28,9 +29,25 @@ void PlayerInput::beginFrame()
     }
 
     ButtonMask held = readHeld();
+    int direction = readDirection();
+    if (held != 0 || direction != 5)
+    {
+        mTouch.hide();
+    }
+    bool fighting = mLastFightTime >= 0.0 && GetTime() - mLastFightTime < 0.1;
+    mTouch.update(getTouchPoints(), (float)GetScreenWidth(), (float)GetScreenHeight(), fighting ? TouchControls::Layout::Fight : TouchControls::Layout::Menu);
+    ButtonMask touchHeld = mTouch.isVisible() ? mTouch.getHeld() : 0;
+    mTouchPressed = touchHeld & ~mTouchHeld;
+    mTouchHeld = touchHeld;
+    if (direction == 5 && mTouch.isVisible())
+    {
+        direction = mTouch.getDirection();
+    }
+    held |= touchHeld;
+
     mFramePressed = held & ~mFrameHeld;
     mFrameHeld = held;
-    mFrameDirection = readDirection();
+    mFrameDirection = direction;
     mPending |= mFramePressed;
     readMenu();
 }
@@ -46,6 +63,11 @@ void PlayerInput::readMenu()
             (held(KEY_LEFT, KEY_A, GAMEPAD_BUTTON_LEFT_FACE_LEFT) || stick.x < -0.5f ? 1 : 0);
     int y = (held(KEY_DOWN, KEY_S, GAMEPAD_BUTTON_LEFT_FACE_DOWN) || stick.y > 0.5f ? 1 : 0) -
             (held(KEY_UP, KEY_W, GAMEPAD_BUTTON_LEFT_FACE_UP) || stick.y < -0.5f ? 1 : 0);
+    if (x == 0 && y == 0 && mTouch.isVisible())
+    {
+        x = directionX(mTouch.getDirection());
+        y = -directionY(mTouch.getDirection());
+    }
 
     // A new direction steps at once; holding it repeats after a short pause
     bool step = false;
@@ -80,6 +102,14 @@ void PlayerInput::readMenu()
     int backButton = nintendo ? GAMEPAD_BUTTON_RIGHT_FACE_DOWN : GAMEPAD_BUTTON_RIGHT_FACE_RIGHT;
     mMenu.confirm = IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) || IsKeyPressed(KEY_SPACE) || (pad && mSystem.isGamepadButtonPressed(mGamepad, confirmButton));
     mMenu.back = IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || (pad && mSystem.isGamepadButtonPressed(mGamepad, backButton));
+    if (mMenu.confirm || mMenu.back)
+    {
+        mTouch.hide();
+    }
+
+    // OK and Back are the foot buttons a controller confirms and goes back with
+    mMenu.confirm = mMenu.confirm || (mTouchPressed & maskOf(Button::LF)) != 0;
+    mMenu.back = mMenu.back || (mTouchPressed & maskOf(Button::MF)) != 0;
 }
 
 void PlayerInput::sampleTick()
@@ -110,7 +140,16 @@ bool PlayerInput::menuConfirmPressed() const
     {
         return true;
     }
+    if ((mTouchPressed & (maskOf(Button::LF) | maskOf(Button::Start))) != 0)
+    {
+        return true;
+    }
     return mGamepad >= 0 && mSystem.isGamepadButtonPressed(mGamepad, GAMEPAD_BUTTON_MIDDLE_RIGHT);
+}
+
+void PlayerInput::markFighting()
+{
+    mLastFightTime = GetTime();
 }
 
 bool PlayerInput::takeGamepadLost()

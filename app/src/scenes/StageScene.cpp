@@ -155,6 +155,10 @@ void StageScene::onFixedUpdate(double)
     ++mTicks;
     Phase before = mDirector->getPhase();
     bool inControl = mMenuMode == MenuMode::None && (before == Phase::Fighting || before == Phase::Moving || before == Phase::Dueling || before == Phase::BossFight);
+    if (inControl)
+    {
+        mInput.markFighting();
+    }
     mDirector->tick(inControl ? mInput.getCurrent() : InputFrame{});
     mPopup.tick(mDirector->getEncounter());
     mCues.watch(*mDirector);
@@ -275,7 +279,7 @@ void StageScene::onUpdate(double, double)
     if (mMenuMode == MenuMode::Results || mMenuMode == MenuMode::Continue)
     {
         mMenu.update(mInput.getMenuInput());
-        handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse);
+        handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse, mInput.getTouch());
         mSounds.playMenu(mMenu);
         return;
     }
@@ -313,7 +317,7 @@ void StageScene::onUpdate(double, double)
             return;
         }
         mMenu.update(input);
-        handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse);
+        handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse, mInput.getTouch());
         mSounds.playMenu(mMenu);
         return;
     }
@@ -722,7 +726,7 @@ void StageScene::drawOverlay() const
         {
             drawShadowTextCentred(mPauseReason, (int)mMenuLayout.top - 14, Color{ 255, 170, 110, 255 });
         }
-        std::string resume = style == PadStyle::Keyboard ? "Esc" : backLabel(style) + " or " + startLabel(style);
+        std::string resume = resumeLabel(style);
         drawCentredLabel(confirmLabel(style) + ": select   " + resume + ": resume", PixelCanvas::HEIGHT - 14, kHudText);
     }
 }
