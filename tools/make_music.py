@@ -590,6 +590,18 @@ def add_thumps(song, marked):
         song.add_thump(thump["step"], thump_note(33 + thump["pitch"], length * song.step, sound), THUMP_LEVEL * sound["volume"] / sound["music"])
 
 
+def clear_rumble(low, loop):
+    """Takes out what is too low to hear, which only strains headphones and amplifiers."""
+    out = signal.sosfilt(signal.butter(4, 32, "high", fs=RATE, output="sos"), np.concatenate([low, low[loop:]]))
+    if loop == 0:
+        return out[len(low):]
+    out = out[:len(low)]
+    size = RATE // 40
+    fade = np.linspace(0, 1, size)
+    out[-size:] = out[-size:] * (1 - fade) + out[loop - size:loop] * fade
+    return out
+
+
 def read_markers(name):
     path = MARKERS / (name + ".json")
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
@@ -647,7 +659,7 @@ def build(tempo, parts, hall, intro, crisp, marked=None):
     # After the rest is evened out, so thumps add to it instead of pushing it down
     if marked:
         add_thumps(song, marked)
-        out = out * signal.resample_poly(song.dip, OUT_RATE, RATE, padtype="line")[:, None] + signal.resample_poly(song.low, OUT_RATE, RATE)[:, None]
+        out = out * signal.resample_poly(song.dip, OUT_RATE, RATE, padtype="line")[:, None] + signal.resample_poly(clear_rumble(song.low, song.loop), OUT_RATE, RATE)[:, None]
     return out
 
 

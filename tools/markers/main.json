@@ -22,7 +22,7 @@
    "note": "C2",
    "bar": 1,
    "section": "Grand",
-   "seconds": 0.0
+   "seconds": 0
   },
   {
    "step": 8,
@@ -607,7 +607,7 @@
    "note": "A1",
    "bar": 21,
    "section": "March full",
-   "seconds": 30.0
+   "seconds": 30
   },
   {
    "step": 332,
@@ -1210,7 +1210,7 @@
    "note": "C2",
    "bar": 42,
    "section": "March full",
-   "seconds": 60.0
+   "seconds": 60
   },
   {
    "step": 660,
@@ -1642,7 +1642,7 @@
    "note": "G1",
    "bar": 52,
    "section": "Charge",
-   "seconds": 75.0
+   "seconds": 75
   },
   {
    "step": 824,

@@ -203,31 +203,18 @@ namespace engine
         {
             return false;
         }
-        if (loopFrom > 0.0f)
+        LoadedMusic music;
+        music.wave = LoadWave(path.c_str());
+        music.loopStart = (unsigned int)std::lround(std::max(loopFrom, 0.0f) * (float)music.wave.sampleRate);
+        if (music.wave.data == nullptr || music.loopStart >= music.wave.frameCount)
         {
-            IntroMusic music;
-            music.wave = LoadWave(path.c_str());
-            music.loopStart = (unsigned int)std::lround(loopFrom * (float)music.wave.sampleRate);
-            if (music.wave.data == nullptr || music.loopStart >= music.wave.frameCount)
-            {
-                UnloadWave(music.wave);
-                return false;
-            }
-            WaveFormat(&music.wave, (int)music.wave.sampleRate, 16, (int)music.wave.channels);
-            SetAudioStreamBufferSizeDefault(kMusicBufferFrames);
-            music.stream = LoadAudioStream(music.wave.sampleRate, 16, music.wave.channels);
-            SetAudioStreamBufferSizeDefault(0);
-            unloadMusic(name);
-            mIntroMusic[name] = music;
-            return true;
-        }
-        SetAudioStreamBufferSizeDefault(kMusicBufferFrames);
-        Music music = LoadMusicStream(path.c_str());
-        SetAudioStreamBufferSizeDefault(0);
-        if (music.frameCount == 0)
-        {
+            UnloadWave(music.wave);
             return false;
         }
+        WaveFormat(&music.wave, (int)music.wave.sampleRate, 16, (int)music.wave.channels);
+        SetAudioStreamBufferSizeDefault(kMusicBufferFrames);
+        music.stream = LoadAudioStream(music.wave.sampleRate, 16, music.wave.channels);
+        SetAudioStreamBufferSizeDefault(0);
         unloadMusic(name);
         mMusic[name] = music;
         return true;
@@ -242,19 +229,13 @@ namespace engine
         auto it = mMusic.find(name);
         if (it != mMusic.end())
         {
-            UnloadMusicStream(it->second);
+            UnloadAudioStream(it->second.stream);
+            UnloadWave(it->second.wave);
             mMusic.erase(it);
-        }
-        auto intro = mIntroMusic.find(name);
-        if (intro != mIntroMusic.end())
-        {
-            UnloadAudioStream(intro->second.stream);
-            UnloadWave(intro->second.wave);
-            mIntroMusic.erase(intro);
         }
     }
 
-    void AudioManager::fillStream(IntroMusic& music)
+    void AudioManager::fillStream(LoadedMusic& music)
     {
         std::vector<short> samples((size_t)kMusicBufferFrames * music.wave.channels);
         while (IsAudioStreamProcessed(music.stream))
@@ -264,27 +245,19 @@ namespace engine
         }
     }
 
-    void AudioManager::playMusic(const std::string& name, bool loop)
+    void AudioManager::playMusic(const std::string& name)
     {
         auto it = mMusic.find(name);
-        auto intro = mIntroMusic.find(name);
-        if (!mReady || (it == mMusic.end() && intro == mIntroMusic.end()))
+        if (!mReady || it == mMusic.end())
         {
             return;
         }
         stopMusic();
         mCurrentMusic = name;
-        if (intro != mIntroMusic.end())
-        {
-            intro->second.next = 0;
-            fillStream(intro->second);
-            SetAudioStreamVolume(intro->second.stream, mMusicVolume);
-            PlayAudioStream(intro->second.stream);
-            return;
-        }
-        it->second.looping = loop;
-        SetMusicVolume(it->second, mMusicVolume);
-        PlayMusicStream(it->second);
+        it->second.next = 0;
+        fillStream(it->second);
+        SetAudioStreamVolume(it->second.stream, mMusicVolume);
+        PlayAudioStream(it->second.stream);
     }
 
     void AudioManager::stopMusic()
@@ -292,12 +265,7 @@ namespace engine
         auto it = mMusic.find(mCurrentMusic);
         if (mReady && it != mMusic.end())
         {
-            StopMusicStream(it->second);
-        }
-        auto intro = mIntroMusic.find(mCurrentMusic);
-        if (mReady && intro != mIntroMusic.end())
-        {
-            StopAudioStream(intro->second.stream);
+            StopAudioStream(it->second.stream);
         }
         mCurrentMusic.clear();
     }
@@ -308,19 +276,23 @@ namespace engine
         auto it = mMusic.find(mCurrentMusic);
         if (mReady && it != mMusic.end())
         {
-            SetMusicVolume(it->second, volume);
-        }
-        auto intro = mIntroMusic.find(mCurrentMusic);
-        if (mReady && intro != mIntroMusic.end())
-        {
-            SetAudioStreamVolume(intro->second.stream, volume);
+            SetAudioStreamVolume(it->second.stream, volume);
         }
     }
 
     float AudioManager::getMusicSeconds() const
     {
         auto it = mMusic.find(mCurrentMusic);
-        return mReady && it != mMusic.end() ? GetMusicTimePlayed(it->second) : -1.0f;
+        if (!mReady || it == mMusic.end() || it->second.loopStart > 0)
+        {
+            return -1.0f;
+        }
+        // raylib's timing works on any stream once it knows the song's length
+        Music timing{};
+        timing.stream = it->second.stream;
+        timing.frameCount = it->second.wave.frameCount;
+        timing.looping = true;
+        return GetMusicTimePlayed(timing);
     }
 
     void AudioManager::setMasterVolume(float volume)
@@ -337,12 +309,7 @@ namespace engine
         auto it = mMusic.find(mCurrentMusic);
         if (mReady && it != mMusic.end())
         {
-            UpdateMusicStream(it->second);
-        }
-        auto intro = mIntroMusic.find(mCurrentMusic);
-        if (mReady && intro != mIntroMusic.end())
-        {
-            fillStream(intro->second);
+            fillStream(it->second);
         }
     }
 
@@ -360,14 +327,9 @@ namespace engine
         mSounds.clear();
         for (auto& [name, music] : mMusic)
         {
-            UnloadMusicStream(music);
-        }
-        mMusic.clear();
-        for (auto& [name, music] : mIntroMusic)
-        {
             UnloadAudioStream(music.stream);
             UnloadWave(music.wave);
         }
-        mIntroMusic.clear();
+        mMusic.clear();
     }
 }

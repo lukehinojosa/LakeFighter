@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <cwctype>
+#include <string>
 #include <vector>
 
 // Kept apart from raylib, whose names clash with the Windows headers
@@ -24,6 +26,13 @@ namespace engine
         const unsigned short kProController = 0x2009;
         const double kSearchInterval = 2.0;
         const double kLiveWindow = 0.5;
+
+        // Told from its path, since even opening some devices, such as headphones with volume buttons, can disturb them
+        bool isProControllerPath(std::wstring path)
+        {
+            std::transform(path.begin(), path.end(), path.begin(), [](wchar_t c) { return (wchar_t)std::towlower(c); });
+            return path.find(L"057e") != std::wstring::npos && path.find(L"2009") != std::wstring::npos;
+        }
 #endif
 
         // Sticks report 12 bits; 1600 either side of centre is about where a typical stick tops out
@@ -160,6 +169,10 @@ namespace engine
                 continue;
             }
 
+            if (!isProControllerPath(pDetail->DevicePath))
+            {
+                continue;
+            }
             HANDLE handle = CreateFileW(pDetail->DevicePath, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                                         OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
             if (handle == INVALID_HANDLE_VALUE)

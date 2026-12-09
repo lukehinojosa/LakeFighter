@@ -53,10 +53,9 @@ namespace engine
         void stopSound(const std::string& name);
         bool hasSound(const std::string& name) const { return mSounds.contains(name); }
 
-        // Music streams from disk instead of loading whole, for long tracks. With loopFrom, in seconds, everything
-        // before it plays only once and the rest loops; that kind is kept in memory.
+        // Music loops. With loopFrom, in seconds, everything before it plays only once.
         bool loadMusic(const std::string& name, const std::string& path, float loopFrom = 0.0f);
-        void playMusic(const std::string& name, bool loop = true);
+        void playMusic(const std::string& name);
         void stopMusic();
         void setMusicVolume(float volume);
         const std::string& getCurrentMusic() const { return mCurrentMusic; }
@@ -79,7 +78,8 @@ namespace engine
             size_t next = 0;
         };
 
-        struct IntroMusic
+        // Decoded up front, since raylib's own streaming decodes while the mixer waits, which crackles
+        struct LoadedMusic
         {
             Wave wave{};
             AudioStream stream{};
@@ -89,11 +89,10 @@ namespace engine
 
         bool addSoundSet(const std::string& name, Sound source, int voices);
         void unloadMusic(const std::string& name);
-        void fillStream(IntroMusic& music);
+        void fillStream(LoadedMusic& music);
 
         std::unordered_map<std::string, SoundSet> mSounds;
-        std::unordered_map<std::string, Music> mMusic;
-        std::unordered_map<std::string, IntroMusic> mIntroMusic;
+        std::unordered_map<std::string, LoadedMusic> mMusic;
         std::string mCurrentMusic;
         float mMusicVolume = 1.0f;
         float mMasterVolume = 1.0f;
