@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -7,6 +8,7 @@
 #include "combat/MoveData.h"
 #include "fighters/EnemyAI.h"
 #include "fighters/Fighter.h"
+#include "fighters/FighterPose.h"
 #include "stage/Encounter.h"
 
 namespace
@@ -386,4 +388,39 @@ TEST_CASE("With nobody to face, a fighter faces the way it walks")
     run(arena, 3);
     CHECK(arena.getFighter(player).getFacing() == 1); // And keeps facing that way when it stops
     CHECK(arena.getFighter(player).getX() > 700.0f);
+}
+
+TEST_CASE("Poses follow what a fighter is doing: a waddle while walking, a lean into an attack, flat when knocked down")
+{
+    CharacterData hitter = load(kHitter);
+    CharacterData mussel = load(kMussel);
+    Arena arena(Arena::Settings{});
+    int player = arena.addFighter(hitter, 700.0f, 1, 0);
+    int enemy = arena.addFighter(mussel, 740.0f, -1, 1);
+    CHECK(poseFor(arena.getFighter(player)).lying == 0.0f);
+
+    InputFrame walk;
+    walk.direction = 4;
+    float lowest = 0.0f;
+    float highest = 0.0f;
+    for (int step = 0; step < 30; ++step)
+    {
+        arena.tick(std::vector<InputFrame>{ walk });
+        lowest = std::min(lowest, poseFor(arena.getFighter(player)).tilt);
+        highest = std::max(highest, poseFor(arena.getFighter(player)).tilt);
+    }
+    CHECK(highest - lowest > 5.0f);
+
+    arena.tick(std::vector<InputFrame>{ pressing(Button::LS) });
+    arena.tick(std::vector<InputFrame>{});
+    arena.tick(std::vector<InputFrame>{});
+    CHECK(poseFor(arena.getFighter(player)).tilt > 0.0f);
+
+    arena.getFighter(enemy).setHealth(1);
+    arena.getFighter(enemy).setX(arena.getFighter(player).getX() + 40.0f);
+    run(arena, 20);
+    arena.tick(std::vector<InputFrame>{ pressing(Button::LS) });
+    run(arena, 60);
+    CHECK(arena.getFighter(enemy).getState() == FighterState::Dazed);
+    CHECK(poseFor(arena.getFighter(enemy)).lying == 1.0f);
 }

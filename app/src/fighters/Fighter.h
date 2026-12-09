@@ -109,6 +109,8 @@ public:
 
     float getX() const { return mX; }
     float getY() const { return mY; }
+    float getVelX() const { return mVelX; }
+    float getVelY() const { return mVelY; }
     void setX(float x) { mX = x; }
     int getFacing() const { return mFacing; }
     FighterState getState() const { return mState; }

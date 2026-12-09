@@ -6,6 +6,10 @@
 #include <cmath>
 #include <cstdint>
 
+#include <rlgl.h>
+
+#include "../fighters/FighterPose.h"
+
 static_assert(StageView::FLOOR_Y == (float)LakeBackdrop::FEET_Y, "Fighters must stand on the beach row that keeps pace with the camera");
 
 namespace
@@ -22,19 +26,16 @@ namespace
                       (unsigned char)(a.b + (b.b - a.b) * t), (unsigned char)(a.a + (b.a - a.a) * t) };
     }
 
-    bool isLying(FighterState state)
-    {
-        return state == FighterState::Knockdown || state == FighterState::AirHit || state == FighterState::Dazed || state == FighterState::KO;
-    }
+    const Color kFoot{ 236, 150, 130, 255 };
 
+    // The body upright, as the stance has it; toppling over is the pose's job
     Box bodyBox(const Fighter& fighter)
     {
         const CharacterData& data = fighter.getData();
-        if (isLying(fighter.getState()))
+        if (fighter.getState() == FighterState::Knockdown || fighter.getState() == FighterState::AirHit || fighter.getState() == FighterState::Dazed ||
+            fighter.getState() == FighterState::KO || fighter.getState() == FighterState::GetUp)
         {
-            // The standing body tipped over on its side
-            float length = data.hurtStanding.h;
-            return Box{ -length / 2, 0.0f, length, std::max(8.0f, data.hurtStanding.w * 0.6f) };
+            return data.hurtStanding;
         }
         switch (fighter.getStance())
         {
@@ -92,7 +93,7 @@ namespace
         float thickness = std::min(target.h, 12.0f);
         Box limb{ 0.0f, target.y + (target.h - thickness) / 2, end, thickness };
         Rect world = toWorld(limb, fighter.getX() + shake, fighter.getY(), fighter.getFacing());
-        Color color = pMove->foot ? Color{ 236, 150, 130, 255 } : darken(look.shell, 0.25f);
+        Color color = pMove->foot ? kFoot : darken(look.shell, 0.25f);
         DrawRectangleRounded(view.toScreen(world), 0.7f, 4, color);
     }
 
@@ -164,12 +165,33 @@ void drawFighter(const Fighter& fighter, const StageView& view, const FighterLoo
     float shadowWidth = std::max(10.0f, fighter.getData().pushboxWidth * 0.7f);
     DrawEllipse((int)shadow.x, (int)shadow.y, shadowWidth * shadowSize, 3.0f * shadowSize, Fade(BLACK, 0.3f));
 
-    drawLimb(fighter, view, look, shake);
+    FighterPose pose = poseFor(fighter);
+    float nudge = shake + pose.offsetX * (float)facing;
+    drawLimb(fighter, view, look, nudge);
 
-    Rectangle body = view.toScreen(toWorld(bodyBox(fighter), fighter.getX() + shake, fighter.getY(), facing));
-    Vector2 center{ body.x + body.width / 2, body.y + body.height / 2 };
-    float rx = body.width / 2;
-    float ry = body.height / 2;
+    Rect world = toWorld(bodyBox(fighter), fighter.getX() + nudge, fighter.getY() + pose.offsetY, facing);
+    float width = world.right - world.left;
+    float height = world.top - world.bottom;
+    float rx = width / 2;
+    float ry = height / 2;
+    Vector2 feet = view.toScreen((world.left + world.right) / 2, world.bottom);
+
+    // Leaning and squashing about the feet, toppling backward onto the sand, and rolling about the middle
+    float lying = pose.lying;
+    float angle = (pose.tilt * (1.0f - lying) - 90.0f * lying) * (float)facing;
+    rlPushMatrix();
+    rlTranslatef(feet.x + (float)facing * lying * ry, feet.y - lying * rx, 0.0f);
+    rlRotatef(angle, 0.0f, 0.0f, 1.0f);
+    rlScalef(pose.scaleX, pose.scaleY, 1.0f);
+    rlTranslatef(0.0f, -ry, 0.0f);
+    rlRotatef(pose.spin * (float)facing, 0.0f, 0.0f, 1.0f);
+    Vector2 center{ 0.0f, 0.0f };
+
+    if (pose.footOut)
+    {
+        // The mussel's foot, shuffling out under the shell
+        DrawEllipse((int)std::round(pose.foot * rx * 0.35f * (float)facing), (int)std::round(ry - 1.0f), std::max(3.0f, rx * 0.35f), 3.0f, kFoot);
+    }
 
     Color shell = look.shell;
     if (state == FighterState::Hitstun || state == FighterState::AirHit)
@@ -185,7 +207,7 @@ void drawFighter(const Fighter& fighter, const StageView& view, const FighterLoo
     DrawEllipseLines((int)center.x, (int)center.y, rx, ry, darken(shell, 0.55f));
 
     Vector2 eye{ std::round(center.x + facing * rx * 0.5f), std::round(center.y - ry * 0.25f) };
-    if (isLying(state))
+    if (pose.eyesShut)
     {
         DrawLineV({ eye.x - 2.0f, eye.y }, { eye.x + 3.0f, eye.y }, BLACK);
     }
@@ -194,12 +216,13 @@ void drawFighter(const Fighter& fighter, const StageView& view, const FighterLoo
         DrawCircleV(eye, 3.0f, RAYWHITE);
         DrawRectangle((int)eye.x + (facing > 0 ? 0 : -1), (int)eye.y - 1, 2, 2, BLACK);
     }
+    rlPopMatrix();
 
     if (fighter.isGuarding())
     {
         float start = facing > 0 ? -60.0f : 120.0f;
         float radius = std::max(rx, ry) + 3.0f;
-        DrawRing(center, radius, radius + 2.0f, start, start + 120.0f, 16, Fade(Color{ 140, 210, 255, 255 }, 0.8f));
+        DrawRing(Vector2{ feet.x, feet.y - ry }, radius, radius + 2.0f, start, start + 120.0f, 16, Fade(Color{ 140, 210, 255, 255 }, 0.8f));
     }
 }
 

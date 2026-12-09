@@ -12,6 +12,7 @@ add_library(game_core STATIC
     src/ending/Dance.cpp
     src/fighters/EnemyAI.cpp
     src/fighters/Fighter.cpp
+    src/fighters/FighterPose.cpp
     src/input/Bindings.cpp
     src/input/Direction.cpp
     src/input/InputBuffer.cpp
