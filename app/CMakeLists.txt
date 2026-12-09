@@ -23,6 +23,7 @@ add_library(game_core STATIC
     src/boss/TransectBoss.cpp
     src/stage/Encounter.cpp
     src/stage/StageData.cpp
+    src/stage/PlayLog.cpp
     src/stage/StageDirector.cpp
     src/ui/Menu.cpp
     src/ui/TitleIntro.cpp

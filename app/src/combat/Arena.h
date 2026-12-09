@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "../fighters/Fighter.h"
@@ -55,6 +56,18 @@ public:
 
         Kind kind = Kind::Hit;
         int damage = 0;
+    };
+
+    // A hit or block from the latest step: who did it, to whom, and with what, for the play log
+    struct Strike
+    {
+        int attacker = -1; // A slot, or -1 for something that isn't a fighter, like the boss
+        int target = -1; // A slot, or -1 for the boss
+        std::string attackerName;
+        std::string targetName; // For the boss, the part that was hit
+        std::string source; // The move, or the boss's attack
+        int damage = 0;
+        bool blocked = false;
     };
 
     // No fighters yet: add them with addFighter
@@ -117,6 +130,11 @@ public:
     std::vector<ContactEvent> takeContacts();
     void addContact(ContactEvent::Kind kind, int damage) { mContacts.push_back(ContactEvent{ kind, damage }); }
 
+    // The hits and blocks from the latest step, and a count of steps, so a watcher can tell a new step from the last
+    const std::vector<Strike>& getStrikes() const { return mStrikes; }
+    void addStrike(Strike strike) { mStrikes.push_back(std::move(strike)); }
+    long long getStep() const { return mStep; }
+
     // A projectile that hit something other than a fighter
     void removeProjectile(int index);
 
@@ -162,6 +180,7 @@ private:
     void updateGrab();
     void breakThrow(int a, int b);
     HitEvent findHit(int attacker, int target) const;
+    void recordStrike(int attacker, int target, const std::string& source, int damage, bool blocked);
     void resolveHits();
     void startTracking(int attacker, int defender, bool blocked);
     void trackAdvantage();
@@ -175,6 +194,8 @@ private:
     int mFreezeOwner = 0;
     std::vector<Projectile> mProjectiles;
     std::vector<ContactEvent> mContacts;
+    std::vector<Strike> mStrikes;
+    long long mStep = 0;
     Grab mGrab;
     int mThrowTechs = 0;
     bool mHasFocus = false;

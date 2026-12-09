@@ -6,6 +6,7 @@
 
 #include "combat/MoveData.h"
 #include "fighters/Fighter.h"
+#include "stage/PlayLog.h"
 #include "stage/StageData.h"
 #include "stage/StageDirector.h"
 
@@ -96,19 +97,29 @@ screens:
         return director.getEncounter().getArena().getFighter(Encounter::PLAYER);
     }
 
-    void runUntilChange(StageDirector& director, const InputFrame& input, int limit)
+    // Each tick, with the play log watching if there is one
+    void tickAndLog(StageDirector& director, const InputFrame& input, PlayLog* pLog)
+    {
+        director.tick(input);
+        if (pLog != nullptr)
+        {
+            pLog->observe(director);
+        }
+    }
+
+    void runUntilChange(StageDirector& director, const InputFrame& input, int limit, PlayLog* pLog = nullptr)
     {
         Phase start = director.getPhase();
-        for (int step = 0; step < limit && director.getPhase() == start; ++step)
+        for (int count = 0; count < limit && director.getPhase() == start; ++count)
         {
-            director.tick(input);
+            tickAndLog(director, input, pLog);
         }
     }
 
     // Finishes every enemy as it arrives and collects it, until the screen is cleared
-    void clearScreen(StageDirector& director)
+    void clearScreen(StageDirector& director, PlayLog* pLog = nullptr)
     {
-        for (int step = 0; step < 6000 && director.getPhase() == Phase::Fighting; ++step)
+        for (int count = 0; count < 6000 && director.getPhase() == Phase::Fighting; ++count)
         {
             Arena& arena = director.getEncounter().getArena();
             Fighter& player = arena.getFighter(Encounter::PLAYER);
@@ -130,7 +141,7 @@ screens:
                 }
             }
             bool free = player.getState() == FighterState::Idle;
-            director.tick(free && step % 2 == 0 ? pressing(Button::LS) : InputFrame{});
+            tickAndLog(director, free && count % 2 == 0 ? pressing(Button::LS) : InputFrame{}, pLog);
         }
     }
 
@@ -283,4 +294,42 @@ TEST_CASE("Letting the continue count run out ends the run")
     CHECK(director.getPhase() == Phase::Intro);
     CHECK(director.getContinuesLeft() == StageDirector::CONTINUES);
     CHECK(director.getScore() == 0);
+}
+
+TEST_CASE("The play log writes down each screen: how it ended, the moves used and what they hit")
+{
+    Fixture fixture;
+    StageDirector director(fixture.player, fixture.stages, fixture.enemies);
+    PlayLog log;
+    runUntilChange(director, InputFrame{}, 1000, &log);
+    clearScreen(director, &log);
+    REQUIRE(log.getParts().size() == 1);
+    const PlayLog::Part& first = log.getParts()[0];
+    CHECK(first.label == "Stage 1 screen 1");
+    CHECK(first.outcome == "cleared");
+    CHECK(first.collected == 1);
+    CHECK(first.frames > 0);
+    REQUIRE(first.moves.count("stand_ls") == 1);
+    CHECK(first.moves.at("stand_ls").used >= 1);
+    CHECK(first.moves.at("stand_ls").hits >= 1);
+    CHECK(first.moves.at("stand_ls").damage > 0);
+
+    runUntilChange(director, walkingRight(), 2000, &log);
+    playerOf(director).setHealth(0);
+    tickAndLog(director, InputFrame{}, &log);
+    REQUIRE(log.getParts().size() == 2);
+    CHECK(log.getParts()[1].outcome == "knocked out");
+    CHECK(log.getKnockouts() == 1);
+
+    runUntilChange(director, InputFrame{}, 1000, &log);
+    director.continueRun();
+    tickAndLog(director, InputFrame{}, &log);
+    REQUIRE(log.getParts().size() == 3);
+    CHECK(log.getParts()[2].attempt == 2);
+    CHECK(log.getParts()[2].outcome.empty());
+
+    std::string text = log.toText();
+    CHECK(text.find("Stage 1 screen 2 (try 2): in progress") != std::string::npos);
+    CHECK(text.find("stand_ls: used") != std::string::npos);
+    CHECK(text.find("knocked out 1 time") != std::string::npos);
 }

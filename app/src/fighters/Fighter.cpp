@@ -934,6 +934,7 @@ void Fighter::startMove(const MoveData* pMove, Stance stance)
         return;
     }
     mMove = pMove;
+    ++mMovesStarted;
     mMoveConnected = false;
     mArmorUsed = false;
     mGroupsDone = 0;

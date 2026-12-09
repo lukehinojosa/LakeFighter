@@ -11,6 +11,7 @@
 #include "../audio/SoundBank.h"
 #include "../audio/SoundCues.h"
 #include "../input/PlayerInput.h"
+#include "../stage/PlayLog.h"
 #include "../stage/StageDirector.h"
 #include "../ui/EncounterView.h"
 #include "../ui/Menu.h"
@@ -43,6 +44,7 @@ private:
 
     void loadData();
     void restart();
+    void savePlayLog() const;
     void openMenu(MenuMode mode, float top);
     void openPause(const std::string& reason);
     void closeMenu();
@@ -81,4 +83,6 @@ private:
     Vector2 mLastMouse{};
     bool mShowBoxes = false;
     CollectPopup mPopup;
+    std::unique_ptr<PlayLog> mPlayLog; // Only when playtest.log is on in game.yaml
+    std::string mPlayLogPath;
 };

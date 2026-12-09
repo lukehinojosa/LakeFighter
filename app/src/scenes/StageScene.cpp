@@ -4,6 +4,9 @@
 #include <any>
 #include <cctype>
 #include <cmath>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
 
 #include <raylib.h>
 
@@ -25,6 +28,21 @@ namespace
     void dimScreen(float amount)
     {
         DrawRectangle(0, 0, PixelCanvas::WIDTH, PixelCanvas::HEIGHT, Fade(kDim, amount));
+    }
+
+    // A new file for each run, named for when it started
+    std::string newPlayLogPath()
+    {
+        std::time_t now = std::time(nullptr);
+        std::tm local{};
+#ifdef _WIN32
+        localtime_s(&local, &now);
+#else
+        localtime_r(&now, &local);
+#endif
+        char name[64];
+        std::strftime(name, sizeof(name), "playlogs/run-%Y%m%d-%H%M%S.txt", &local);
+        return name;
     }
 
     // A small striped zebra mussel shell, for the ending's count
@@ -116,6 +134,14 @@ void StageScene::restart()
     mCues.reset();
     mInput.resetTicks();
     mTicks = 0;
+
+    mPlayLog.reset();
+    core::Config config;
+    if (config.load(core::Config::findFile("game.yaml", "GAME_CONFIG")) && config.get("playtest.log", false))
+    {
+        mPlayLog = std::make_unique<PlayLog>();
+        mPlayLogPath = newPlayLogPath();
+    }
     mMenuMode = MenuMode::None;
 }
 
@@ -132,6 +158,10 @@ void StageScene::onFixedUpdate(double)
     mDirector->tick(inControl ? mInput.getCurrent() : InputFrame{});
     mPopup.tick(mDirector->getEncounter());
     mCues.watch(*mDirector);
+    if (mPlayLog && (mPlayLog->observe(*mDirector) || mTicks % 600 == 0))
+    {
+        savePlayLog();
+    }
     mSounds.play(mCues.take());
     mSounds.playMusicFor(musicMoodFor(*mDirector));
 
@@ -148,6 +178,14 @@ void StageScene::onFixedUpdate(double)
     {
         openResults();
     }
+}
+
+void StageScene::savePlayLog() const
+{
+    std::error_code error;
+    std::filesystem::create_directories(std::filesystem::path(mPlayLogPath).parent_path(), error);
+    std::ofstream file(mPlayLogPath, std::ios::trunc);
+    file << mPlayLog->toText();
 }
 
 void StageScene::openMenu(MenuMode mode, float top)

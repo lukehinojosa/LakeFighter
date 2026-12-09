@@ -129,6 +129,11 @@ public:
     float getLastSlide() const { return mLastSlide; }
 
     const MoveData* getCurrentMove() const { return mState == FighterState::Attack ? mMove : nullptr; }
+    const MoveData* getGrabMove() const { return mGrabMove; } // The throw holding someone now, if any
+
+    // Counts every move started, with the latest one, so a watcher can see each new move
+    int getMovesStarted() const { return mMovesStarted; }
+    const MoveData* getLastMove() const { return mMove; }
     int getMoveFrame() const { return mStateFrame; }
 
     // The hitboxes active right now with the group each belongs to
@@ -220,6 +225,7 @@ private:
     bool mBackThrow = false;
 
     const MoveData* mMove = nullptr;
+    int mMovesStarted = 0;
     bool mMoveConnected = false;
     unsigned int mGroupsDone = 0; // Hit groups of the current move that have already connected
     bool mLaunched = false; // The current move has left the ground

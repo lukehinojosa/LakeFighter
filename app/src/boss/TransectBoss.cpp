@@ -56,6 +56,26 @@ namespace
             return false;
         }
     }
+
+    // What the player hit, in words for the play log
+    std::string handPartName(HandState state)
+    {
+        switch (state)
+        {
+        case HandState::SmackFlat:
+            return "flat hand";
+        case HandState::Open:
+            return "open hand";
+        case HandState::Staggered:
+            return "dazed hand";
+        case HandState::SwipeAcross:
+            return "Ruggles running";
+        case HandState::SwipePause:
+            return "Ruggles digging";
+        default:
+            return "hand";
+        }
+    }
 }
 
 TransectBoss::TransectBoss(Arena& arena, int playerSlot, const BossData& data, float left, float right, unsigned seed)
@@ -479,7 +499,7 @@ void TransectBoss::updateQuadrat()
         if (canTouchPlayer() && touchesPlayer(footprint))
         {
             int away = player().getX() >= quadrat.x ? 1 : -1;
-            hitPlayer(mHands[0], mData.quadratDamage, away);
+            hitPlayer(mHands[0], "quadrat", mData.quadratDamage, away);
         }
         break;
     }
@@ -645,7 +665,7 @@ void TransectBoss::updateHand(BossHand& hand)
         if (!hand.impactDone && hand.frames <= 3 && canTouchPlayer() && std::abs(target.getX() - hand.x) < reach)
         {
             hand.impactDone = true;
-            hitPlayer(hand, mData.smackDamage);
+            hitPlayer(hand, "smack", mData.smackDamage);
         }
         if (hand.frames >= mData.smackFlatFrames)
         {
@@ -679,6 +699,7 @@ void TransectBoss::updateHand(BossHand& hand)
             hand.x = target.getX();
             mMashCount = 0;
             mLastDirection = 5;
+            ++mGrabsCaught;
             enter(hand, HandState::Holding);
             break;
         }
@@ -737,7 +758,7 @@ void TransectBoss::updateHand(BossHand& hand)
         if (!hand.impactDone && getHoldingHand() < 0 && touchesPlayer(swipe))
         {
             hand.impactDone = true;
-            hitPlayer(hand, mData.swipeDamage, hand.sweepDirection);
+            hitPlayer(hand, hand.swipeHigh ? "Ruggles leaping" : "Ruggles running", mData.swipeDamage, hand.sweepDirection);
         }
         bool done = hand.sweepDirection > 0 ? hand.x >= mRight - kSwipeStop : hand.x <= mLeft + kSwipeStop;
         if (done)
@@ -796,13 +817,14 @@ void TransectBoss::updateHolding(BossHand& hand, const InputFrame& input)
     }
     if (mMashCount >= mData.grabEscapePresses)
     {
+        ++mGrabsEscaped;
         release(hand);
         enter(hand, HandState::Open);
         return;
     }
     if (hand.frames >= mData.grabHoldFrames)
     {
-        hitPlayer(hand, mData.grabSlamDamage);
+        hitPlayer(hand, "grab slam", mData.grabSlamDamage);
         enter(hand, HandState::Rising);
     }
 }
@@ -814,7 +836,7 @@ void TransectBoss::release(BossHand&)
     target.breakThrow(toward);
 }
 
-void TransectBoss::hitPlayer(BossHand& hand, int damage, int away)
+void TransectBoss::hitPlayer(BossHand& hand, const std::string& attack, int damage, int away)
 {
     Fighter& target = player();
     HitData hit;
@@ -828,6 +850,13 @@ void TransectBoss::hitPlayer(BossHand& hand, int damage, int away)
     target.receiveHit(hit, MoveKind::Special, away, false);
     mArena.addContact(Arena::ContactEvent::Kind::Hit, damage);
     mArena.addHitstop(kBossHitstop);
+    Arena::Strike strike;
+    strike.target = mPlayerSlot;
+    strike.attackerName = "The Transect";
+    strike.targetName = target.getData().name;
+    strike.source = attack;
+    strike.damage = damage;
+    mArena.addStrike(strike);
 }
 
 void TransectBoss::resolvePlayerHits()
@@ -860,7 +889,7 @@ void TransectBoss::resolvePlayerHits()
             int hitstop = 0;
             for (const auto& entry : struck)
             {
-                damageHand(mHands[entry.first], entry.second);
+                damageHand(mHands[entry.first], entry.second, pMove->name);
                 hitstop = std::max(hitstop, entry.second.hitstop);
             }
             mArena.addHitstop(hitstop);
@@ -883,12 +912,13 @@ void TransectBoss::resolvePlayerHits()
             {
                 HitData hit = projectile.hit;
                 int owner = projectile.owner;
+                std::string move = projectile.pMove != nullptr ? projectile.pMove->name : "projectile";
                 mArena.removeProjectile(index);
                 if (mArena.isActive(owner))
                 {
                     mArena.getFighter(owner).onProjectileConnected(hit, false);
                 }
-                damageHand(mHands[hand], hit);
+                damageHand(mHands[hand], hit, move);
                 mArena.addHitstop(hit.hitstop);
                 break;
             }
@@ -896,12 +926,19 @@ void TransectBoss::resolvePlayerHits()
     }
 }
 
-void TransectBoss::damageHand(BossHand& hand, const HitData& hit)
+void TransectBoss::damageHand(BossHand& hand, const HitData& hit, const std::string& move)
 {
     if (isDefeated())
     {
         return;
     }
+    Arena::Strike strike;
+    strike.attacker = mPlayerSlot;
+    strike.attackerName = player().getData().name;
+    strike.targetName = handPartName(hand.state);
+    strike.source = move;
+    strike.damage = hit.damage;
+    mArena.addStrike(strike);
     mHealth = std::max(0, mHealth - hit.damage);
     hand.stagger = std::min(mData.staggerMax, hand.stagger + hit.damage);
     hand.sinceHit = 0;

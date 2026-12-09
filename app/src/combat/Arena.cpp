@@ -119,6 +119,8 @@ void Arena::tick(const InputFrame& firstInput, const InputFrame& secondInput)
 void Arena::tick(const std::vector<InputFrame>& inputs)
 {
     mContacts.clear();
+    mStrikes.clear();
+    ++mStep;
     const InputFrame none;
     auto inputFor = [&](int slot) -> const InputFrame& { return slot < (int)inputs.size() ? inputs[slot] : none; };
     int count = (int)mSlots.size();
@@ -196,6 +198,19 @@ void Arena::setFocus(float x)
 {
     mHasFocus = true;
     mFocusX = x;
+}
+
+void Arena::recordStrike(int attacker, int target, const std::string& source, int damage, bool blocked)
+{
+    Strike strike;
+    strike.attacker = attacker;
+    strike.target = target;
+    strike.attackerName = isActive(attacker) ? getFighter(attacker).getData().name : "";
+    strike.targetName = isActive(target) ? getFighter(target).getData().name : "";
+    strike.source = source;
+    strike.damage = damage;
+    strike.blocked = blocked;
+    mStrikes.push_back(std::move(strike));
 }
 
 std::vector<Arena::ContactEvent> Arena::takeContacts()
@@ -508,6 +523,8 @@ void Arena::updateGrab()
     }
     defender.receiveHit(mGrab.hit, MoveKind::Throw, direction, false);
     addContact(ContactEvent::Kind::Hit, mGrab.hit.damage);
+    const MoveData* pThrow = attacker.getGrabMove();
+    recordStrike(mGrab.attacker, mGrab.defender, pThrow != nullptr ? pThrow->name : "throw", mGrab.hit.damage, false);
     mSlots[mGrab.defender].lastAttacker = mGrab.attacker;
     attacker.finishThrow();
     mHitstop = mGrab.hit.hitstop;
@@ -673,8 +690,10 @@ void Arena::resolveHits()
             continue;
         }
         getFighter(attacker).onAttackConnected(*first.pHit, first.blocked);
+        const MoveData* pMove = getFighter(attacker).getCurrentMove();
         for (const HitEvent& event : hits[attacker])
         {
+            recordStrike(attacker, event.target, pMove != nullptr ? pMove->name : "attack", event.pHit->damage, event.blocked);
             getFighter(event.target).receiveHit(*event.pHit, event.kind, getFighter(attacker).getFacing(), event.blocked);
             addContact(event.blocked ? ContactEvent::Kind::Block : ContactEvent::Kind::Hit, event.pHit->damage);
             mSlots[event.target].lastAttacker = attacker;
@@ -698,6 +717,7 @@ void Arena::resolveHits()
             getFighter(projectile.owner).onProjectileConnected(projectile.hit, blocked);
             mSlots[entry.second].lastAttacker = projectile.owner;
         }
+        recordStrike(projectile.owner, entry.second, projectile.pMove != nullptr ? projectile.pMove->name : "projectile", projectile.hit.damage, blocked);
         target.receiveHit(projectile.hit, MoveKind::Special, projectile.facing, blocked);
         addContact(blocked ? ContactEvent::Kind::Block : ContactEvent::Kind::Hit, projectile.hit.damage);
         hitstop = std::max(hitstop, projectile.hit.hitstop);

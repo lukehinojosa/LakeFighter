@@ -2,6 +2,7 @@
 
 #include <array>
 #include <random>
+#include <string>
 
 #include "../combat/Arena.h"
 #include "BossData.h"
@@ -138,6 +139,10 @@ public:
     const Quadrat& getQuadrat() const { return mQuadrat; }
     const Clipboard& getClipboard() const { return mClipboard; }
 
+    // Grabs that caught the player, and how many of those they mashed out of, over the whole fight
+    int getGrabsCaught() const { return mGrabsCaught; }
+    int getGrabsEscaped() const { return mGrabsEscaped; }
+
     // How far to shake the screen this frame
     float getShakeX() const;
     float getShakeY() const;
@@ -167,10 +172,10 @@ private:
     bool touchesPlayer(const Rect& area) const;
     int grabWindup() const;
     float grabSpeed() const;
-    void hitPlayer(BossHand& hand, int damage, int away = 0);
+    void hitPlayer(BossHand& hand, const std::string& attack, int damage, int away = 0);
     void release(BossHand& hand);
     void resolvePlayerHits();
-    void damageHand(BossHand& hand, const HitData& hit);
+    void damageHand(BossHand& hand, const HitData& hit, const std::string& move);
     bool canTouchPlayer() const;
     float clampX(float x) const;
 
@@ -200,6 +205,8 @@ private:
     float mResearcherX = 0.0f;
     int mWade = 0;
     int mDefeatFrames = 0;
+    int mGrabsCaught = 0;
+    int mGrabsEscaped = 0;
     Quadrat mQuadrat;
     int mQuadratTimer = 0;
     bool mQuadratRolled = false;

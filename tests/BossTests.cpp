@@ -600,3 +600,24 @@ TEST_CASE("Once beaten, the researcher stands dazed, then turns and wades back o
     CHECK(fight.boss->getResearcherDistance() == 1.0f);
     CHECK(TransectBoss::LEAVE_DELAY + TransectBoss::LEAVE_FRAMES <= StageDirector::BOSS_DOWN_FRAMES);
 }
+
+TEST_CASE("Hits on the boss are written down with the move and the part that was hit, for the play log")
+{
+    Fight fight;
+    fight.data.health = 40;
+    fight.data.phase2At = 0.0f;
+    fight.begin();
+    std::vector<Arena::Strike> seen;
+    fight.boss->tick(pressing(Button::LS));
+    for (int step = 0; step < 5; ++step)
+    {
+        seen.insert(seen.end(), fight.arena.getStrikes().begin(), fight.arena.getStrikes().end());
+        fight.boss->tick(InputFrame{});
+    }
+    REQUIRE_FALSE(seen.empty());
+    CHECK(seen[0].attacker == fight.player);
+    CHECK(seen[0].target == -1);
+    CHECK(seen[0].source == "stand_ls");
+    CHECK(seen[0].targetName == "hand");
+    CHECK(seen[0].damage > 0);
+}

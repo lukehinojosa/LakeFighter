@@ -11,3 +11,6 @@ physics:
 
 audio:
   master_volume: 0.8 # 0 to 1
+
+playtest:
+  log: false # true writes a play log of each arcade run to playlogs/ beside the game, for tuning the difficulty
