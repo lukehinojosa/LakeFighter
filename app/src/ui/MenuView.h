@@ -7,6 +7,7 @@
 
 #include "../combat/MoveData.h"
 #include "../input/Bindings.h"
+#include "../input/MenuInput.h"
 #include "Menu.h"
 #include "PixelCanvas.h"
 
@@ -56,6 +57,11 @@ std::vector<CommandRow> buildCommandRows(const CharacterData& data, const std::v
 
 // Draws `visibleRows` rows starting at `firstRow`, with a scroll bar when they don't all fit
 void drawCommandRows(const std::vector<CommandRow>& rows, Rectangle area, int firstRow, int visibleRows);
+
+// The command list page of a pause menu. Up and down scroll a row, left and right a page, and so does the wheel.
+constexpr int COMMAND_LIST_ROWS = 12;
+int scrollCommandList(int scroll, const MenuInput& input, int rowCount);
+void drawCommandListPage(const std::vector<CommandRow>& rows, int scroll, PadStyle style);
 
 // Text that may hold PlayStation symbol codes, which are drawn as the symbols themselves
 int measureLabel(const std::string& text);

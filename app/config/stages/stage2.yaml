@@ -26,6 +26,9 @@ screens:
     max_on_screen: 3
     hints:
       - "Spitters keep away: jump the spit and close in"
-  - enemies: [lasher, spitter, striker, veliger, striker, spitter]
+  - enemies: [lasher, spitter, striker, veliger, colony, spitter]
     max_on_screen: 3
     attackers: 2
+    hints:
+      - "A colony slams right through attacks: hold back to block it"
+      - "Blocked the slam? It's wide open: hit back"

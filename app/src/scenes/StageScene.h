@@ -30,6 +30,7 @@ private:
     {
         None,
         Pause,
+        Commands, // The command list, opened from the pause menu
         Continue,
         Results
     };
@@ -46,7 +47,8 @@ private:
     void restart();
     void savePlayLog() const;
     void openMenu(MenuMode mode, float top);
-    void openPause(const std::string& reason);
+    void openPause(const std::string& reason, int selected = 0);
+    void openCommands();
     void closeMenu();
     void openContinue();
     void openResults();
@@ -83,6 +85,8 @@ private:
     Vector2 mLastMouse{};
     bool mShowBoxes = false;
     CollectPopup mPopup;
+    std::vector<CommandRow> mCommandRows;
+    int mCommandScroll = 0;
     std::unique_ptr<PlayLog> mPlayLog; // Only when playtest.log is on in game.yaml
     std::string mPlayLogPath;
 };

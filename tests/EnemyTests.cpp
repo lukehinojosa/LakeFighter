@@ -414,4 +414,36 @@ TEST_CASE("Reattaching enemies drop juveniles that are collected on top of the q
     CHECK(encounter.getCollected() == 0);
 }
 
+TEST_CASE("Up close, the AI sometimes guards before any attack comes, low as well as high")
+{
+    CharacterData hitter = load(kHitter);
+    CharacterData striker = loadFile("striker");
+    Arena arena(Arena::Settings{});
+    arena.addFighter(hitter, 500.0f, 1, 0);
+    int enemy = arena.addFighter(striker, 530.0f, -1, 1);
+    AiTier tier;
+    tier.reaction = 0;
+    tier.blockChance = 1.0f;
+    tier.aggression = 0.0f;
+    tier.decisionFrames = 5;
+    EnemyAI brain(tier, 5);
+    int low = 0;
+    int high = 0;
+    for (int step = 0; step < 400; ++step)
+    {
+        InputFrame input = brain.think(arena, enemy, true);
+        low += input.direction == 3 ? 1 : 0; // Down and away from the player on its left
+        high += input.direction == 6 ? 1 : 0;
+    }
+    CHECK(low > 0);
+    CHECK(high > 0);
 
+    tier.blockChance = 0.0f;
+    EnemyAI trusting(tier, 5);
+    int guarded = 0;
+    for (int step = 0; step < 400; ++step)
+    {
+        guarded += trusting.think(arena, enemy, true).direction == 3 ? 1 : 0;
+    }
+    CHECK(guarded == 0);
+}

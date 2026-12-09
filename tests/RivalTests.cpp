@@ -8,6 +8,7 @@
 #include "combat/MoveData.h"
 #include "fighters/EnemyAI.h"
 #include "fighters/Fighter.h"
+#include "stage/PlayLog.h"
 #include "stage/StageData.h"
 #include "stage/StageDirector.h"
 
@@ -122,17 +123,26 @@ ai:
         return input;
     }
 
-    void runUntilChange(StageDirector& director, int limit)
+    void tickAndLog(StageDirector& director, const InputFrame& input, PlayLog* pLog)
+    {
+        director.tick(input);
+        if (pLog != nullptr)
+        {
+            pLog->observe(director);
+        }
+    }
+
+    void runUntilChange(StageDirector& director, int limit, PlayLog* pLog = nullptr)
     {
         Phase start = director.getPhase();
         for (int step = 0; step < limit && director.getPhase() == start; ++step)
         {
-            director.tick(InputFrame{});
+            tickAndLog(director, InputFrame{}, pLog);
         }
     }
 
     // Plays the one screen of the stage until it's clear
-    void clearScreen(StageDirector& director)
+    void clearScreen(StageDirector& director, PlayLog* pLog = nullptr)
     {
         for (int step = 0; step < 3000 && director.getPhase() == Phase::Fighting; ++step)
         {
@@ -156,7 +166,7 @@ ai:
                 }
             }
             bool free = player.getState() == FighterState::Idle;
-            director.tick(free && step % 2 == 0 ? pressing(Button::LS) : InputFrame{});
+            tickAndLog(director, free && step % 2 == 0 ? pressing(Button::LS) : InputFrame{}, pLog);
         }
     }
 
@@ -311,4 +321,20 @@ TEST_CASE("The rival dashes in from afar")
         dashed = arena.getFighter(rival).getState() == FighterState::Dash;
     }
     CHECK(dashed);
+}
+
+TEST_CASE("The play log keeps the last screen's mussels and health, though the duel refills health as it starts")
+{
+    Fixture fixture;
+    StageDirector director(fixture.player, fixture.stages, fixture.enemies);
+    PlayLog log;
+    runUntilChange(director, 1000, &log);
+    playerOf(director).setHealth(400);
+    clearScreen(director, &log);
+    REQUIRE(director.getPhase() == Phase::RoundIntro);
+    REQUIRE_FALSE(log.getParts().empty());
+    const PlayLog::Part& screen = log.getParts().back();
+    CHECK(screen.outcome == "cleared");
+    CHECK(screen.collected > 0);
+    CHECK(screen.healthEnd < playerOf(director).getMaxHealth());
 }

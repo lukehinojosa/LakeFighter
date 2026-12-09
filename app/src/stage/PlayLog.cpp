@@ -75,10 +75,15 @@ bool PlayLog::observe(const StageDirector& director)
         ++mFrames;
     }
 
-    // The step's hits go to the part they happened in, even the one that ends it
+    // The step's hits go to the part they happened in, even the one that ends it. Health is kept from the steps
+    // still inside the part, since the step that starts a duel also refills it.
     if (mOpen)
     {
         watchFighting(director);
+        if (!changed)
+        {
+            mParts.back().healthEnd = std::max(0, director.getEncounter().getArena().getFighter(Encounter::PLAYER).getHealth());
+        }
     }
 
     if (changed)
@@ -154,12 +159,15 @@ void PlayLog::open(const StageDirector& director, const std::string& label, bool
     part.label = label;
     part.attempt = ++mAttempts[label];
     part.healthStart = player.getHealth();
+    part.healthEnd = player.getHealth();
     part.maxHealth = player.getMaxHealth();
     part.screen = screen;
     mParts.push_back(std::move(part));
     mOpen = true;
     mLastStep = arena.getStep();
     mLastMoves = player.getMovesStarted();
+    mTallyCollected = director.getTally().collected;
+    mTallyReattached = director.getTally().reattached;
     if (director.isBossStage())
     {
         mLastGrabs = director.getBoss().getGrabsCaught();
@@ -172,8 +180,17 @@ void PlayLog::close(const StageDirector& director, const std::string& outcome)
     const Encounter& encounter = director.getEncounter();
     Part& part = mParts.back();
     part.outcome = outcome;
-    part.healthEnd = std::max(0, encounter.getArena().getFighter(Encounter::PLAYER).getHealth());
-    if (part.screen)
+    if (outcome == "knocked out")
+    {
+        part.healthEnd = 0;
+    }
+    if (part.screen && outcome == "cleared")
+    {
+        // Banked into the tally by now, and the encounter may already be set up for the duel
+        part.collected = director.getTally().collected - mTallyCollected;
+        part.reattached = director.getTally().reattached - mTallyReattached;
+    }
+    else if (part.screen)
     {
         part.collected = encounter.getCollected() + encounter.getJuvenilesCollected();
         part.reattached = encounter.getReattaches();

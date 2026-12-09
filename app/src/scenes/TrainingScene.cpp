@@ -19,7 +19,6 @@ namespace
     const FighterLook kPlayerLook{ Color{ 178, 150, 72, 255 }, Color{ 70, 105, 45, 255 }, false };
     const FighterLook kDummyLook{ Color{ 214, 196, 150, 255 }, Color{ 80, 60, 40, 255 }, true };
     const int kComboShowFrames = 120;
-    const int kCommandRows = 12; // Command list rows on screen at once
 }
 
 void TrainingScene::onLoad()
@@ -599,14 +598,7 @@ void TrainingScene::updatePause()
         {
             mCommandRows = buildCommandRows(mData, mArena->getFighter(0).getCommandMoves(), mInput.getBindings(), mInput.getPadStyle());
         }
-        int scroll = mCommandScroll + (input.down ? 1 : 0) - (input.up ? 1 : 0) + (input.right ? kCommandRows : 0) - (input.left ? kCommandRows : 0);
-        float wheel = GetMouseWheelMove();
-        if (wheel != 0.0f)
-        {
-            scroll -= wheel > 0.0f ? 2 : -2;
-        }
-        int maxScroll = std::max(0, (int)mCommandRows.size() - kCommandRows);
-        mCommandScroll = std::clamp(scroll, 0, maxScroll);
+        mCommandScroll = scrollCommandList(mCommandScroll, input, (int)mCommandRows.size());
         return;
     }
 
@@ -649,41 +641,29 @@ void TrainingScene::drawPause() const
         DrawText(line.c_str(), x, y, 10, color);
     };
 
-    std::string hint;
     if (mPage == PausePage::Commands)
     {
-        Rectangle panel{ 20.0f, 16.0f, PixelCanvas::WIDTH - 40.0f, 26.0f + kCommandRows * 12.0f };
-        drawPanel(panel);
-        centred("COMMAND LIST", (int)panel.y + 5, Color{ 255, 200, 90, 255 });
-        const char* toward = "toward opponent";
-        int towardX = (int)(panel.x + panel.width) - 8 - MeasureText(toward, 10);
-        drawDirectionIcon(6, towardX - 10, (int)panel.y + 6, Color{ 170, 160, 190, 255 });
-        DrawText(toward, towardX + 1, (int)panel.y + 6, 10, shadow);
-        DrawText(toward, towardX, (int)panel.y + 5, 10, Color{ 170, 160, 190, 255 });
-        DrawRectangle((int)panel.x + 6, (int)panel.y + 17, (int)panel.width - 12, 1, Color{ 90, 74, 120, 255 });
-        drawCommandRows(mCommandRows, Rectangle{ panel.x + 12, panel.y + 22, panel.width - 20, kCommandRows * 12.0f }, mCommandScroll, kCommandRows);
-        hint = std::string(style == PadStyle::Keyboard ? "Up/Down or wheel: scroll   " : "Up/Down: scroll   ") + back;
+        drawCommandListPage(mCommandRows, mCommandScroll, style);
+        return;
+    }
+    std::string hint;
+    drawMenu(mMenu, mPage == PausePage::Main ? "PAUSED" : "TRAINING OPTIONS", mMenuLayout, mUiTick);
+    Rectangle panel = mMenuLayout.panel(mMenu.size());
+    if (!mPauseReason.empty() && mPage == PausePage::Main)
+    {
+        centred(mPauseReason, (int)panel.y - 14, Color{ 255, 170, 110, 255 });
+    }
+    if (mNoteFrames > 0)
+    {
+        centred(mNote, (int)(panel.y + panel.height + 4), Color{ 130, 230, 130, 255 });
+    }
+    if (mPage == PausePage::Options)
+    {
+        hint = select + "   Left/Right: change   " + back;
     }
     else
     {
-        drawMenu(mMenu, mPage == PausePage::Main ? "PAUSED" : "TRAINING OPTIONS", mMenuLayout, mUiTick);
-        Rectangle panel = mMenuLayout.panel(mMenu.size());
-        if (!mPauseReason.empty() && mPage == PausePage::Main)
-        {
-            centred(mPauseReason, (int)panel.y - 14, Color{ 255, 170, 110, 255 });
-        }
-        if (mNoteFrames > 0)
-        {
-            centred(mNote, (int)(panel.y + panel.height + 4), Color{ 130, 230, 130, 255 });
-        }
-        if (mPage == PausePage::Options)
-        {
-            hint = select + "   Left/Right: change   " + back;
-        }
-        else
-        {
-            hint = select + "   " + (style == PadStyle::Keyboard ? "Esc" : backLabel(style) + " or " + startLabel(style)) + ": resume";
-        }
+        hint = select + "   " + (style == PadStyle::Keyboard ? "Esc" : backLabel(style) + " or " + startLabel(style)) + ": resume";
     }
     drawCentredLabel(hint, PixelCanvas::HEIGHT - 14, text);
 }

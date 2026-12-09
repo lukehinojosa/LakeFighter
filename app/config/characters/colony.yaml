@@ -51,7 +51,7 @@ moves:
     startup: 24
     active: 4
     recovery: 26
-    damage: 130
+    damage: 110
     hitstun: 24
     blockstun: 16 # -13
     hitstop: 12

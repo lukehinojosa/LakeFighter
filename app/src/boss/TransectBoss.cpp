@@ -20,8 +20,10 @@ namespace
     const float kSwipeStart = 40.0f; // A swipe starts this far past the edge of the screen
     const float kSwipeStop = 40.0f; // and overshoots to this far inside the other edge
     const float kWadeSpeed = 0.5f; // How fast the researcher wades to a new spot
-    const float kQuadratInset = 70.0f; // Quadrats land at least this far inside the screen
+    const float kQuadratInset = 100.0f; // Quadrats land well inside the screen, leaving room to stand either side
     const float kQuadratDropY = 220.0f;
+    const float kQuadratHangY = 110.0f; // Lowered on its line to here while its shadow warns, then let go
+    const float kQuadratFallSpeed = 7.0f;
 
     void approach(float& value, float target, float step)
     {
@@ -477,16 +479,20 @@ void TransectBoss::updateQuadrat()
         break;
 
     case QuadratState::Warning:
+    {
+        float lowered = std::min(1.0f, (float)quadrat.frames / (float)std::max(1, mData.quadratWarn * 2 / 3));
+        quadrat.y = kQuadratDropY + (kQuadratHangY - kQuadratDropY) * lowered * (2.0f - lowered);
         if (quadrat.frames >= mData.quadratWarn)
         {
             quadrat.state = QuadratState::Falling;
             quadrat.frames = 0;
         }
         break;
+    }
 
     case QuadratState::Falling:
     {
-        quadrat.y -= 12.0f;
+        quadrat.y -= kQuadratFallSpeed;
         if (quadrat.y > 0.0f)
         {
             break;

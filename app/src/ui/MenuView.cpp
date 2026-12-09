@@ -542,3 +542,35 @@ std::string startLabel(PadStyle style)
 {
     return style == PadStyle::Keyboard ? "Esc" : padButtonLabel(GAMEPAD_BUTTON_MIDDLE_RIGHT, style);
 }
+
+int scrollCommandList(int scroll, const MenuInput& input, int rowCount)
+{
+    scroll += (input.down ? 1 : 0) - (input.up ? 1 : 0) + (input.right ? COMMAND_LIST_ROWS : 0) - (input.left ? COMMAND_LIST_ROWS : 0);
+    float wheel = GetMouseWheelMove();
+    if (wheel != 0.0f)
+    {
+        scroll -= wheel > 0.0f ? 2 : -2;
+    }
+    return std::clamp(scroll, 0, std::max(0, rowCount - COMMAND_LIST_ROWS));
+}
+
+void drawCommandListPage(const std::vector<CommandRow>& rows, int scroll, PadStyle style)
+{
+    const Color shadow{ 20, 14, 34, 255 };
+    const Color muted{ 170, 160, 190, 255 };
+    Rectangle panel{ 20.0f, 16.0f, PixelCanvas::WIDTH - 40.0f, 26.0f + COMMAND_LIST_ROWS * 12.0f };
+    drawPanel(panel);
+    const char* title = "COMMAND LIST";
+    int titleX = (PixelCanvas::WIDTH - MeasureText(title, 10)) / 2;
+    DrawText(title, titleX + 1, (int)panel.y + 6, 10, shadow);
+    DrawText(title, titleX, (int)panel.y + 5, 10, Color{ 255, 200, 90, 255 });
+    const char* toward = "toward opponent";
+    int towardX = (int)(panel.x + panel.width) - 8 - MeasureText(toward, 10);
+    drawDirectionIcon(6, towardX - 10, (int)panel.y + 6, muted);
+    DrawText(toward, towardX + 1, (int)panel.y + 6, 10, shadow);
+    DrawText(toward, towardX, (int)panel.y + 5, 10, muted);
+    DrawRectangle((int)panel.x + 6, (int)panel.y + 17, (int)panel.width - 12, 1, Color{ 90, 74, 120, 255 });
+    drawCommandRows(rows, Rectangle{ panel.x + 12, panel.y + 22, panel.width - 20, COMMAND_LIST_ROWS * 12.0f }, scroll, COMMAND_LIST_ROWS);
+    std::string hint = std::string(style == PadStyle::Keyboard ? "Up/Down or wheel: scroll   " : "Up/Down: scroll   ") + backLabel(style) + ": back";
+    drawCentredLabel(hint, PixelCanvas::HEIGHT - 14, Color{ 255, 240, 214, 255 });
+}

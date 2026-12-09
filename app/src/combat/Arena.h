@@ -107,6 +107,13 @@ public:
     // The closest opponent still in the fight, or -1 when there is none
     int findTarget(int slot) const;
 
+    // A fighter that picks its own target, like the player among a crowd: it keeps facing the one it has rather than
+    // turning to whoever is closest, and turns to an enemy behind by walking toward them for TURN_FRAMES while free
+    // and not guarding. With nobody to face it faces the way it walks.
+    void setChoosesTarget(int slot, bool choosesTarget);
+    int getChosenTarget(int slot) const { return mSlots[slot].target; }
+    static constexpr int TURN_FRAMES = 15;
+
     const Settings& getSettings() const { return mSettings; }
     int getHitstop() const { return mHitstop; }
     const Advantage& getAdvantage() const { return mAdvantage; }
@@ -148,6 +155,9 @@ private:
         int team = 0;
         int lastAttacker = -1;
         float before = 0.0f; // Position at the start of the step
+        bool choosesTarget = false;
+        int target = -1;
+        int turnFrames = 0; // Walking toward an enemy behind, before turning to them
     };
 
     struct HitEvent
@@ -170,6 +180,8 @@ private:
 
     bool opposed(int a, int b) const;
     bool isSolid(int slot) const;
+    int chooseTarget(int slot, const InputFrame& input);
+    int findTargetOnSide(int slot, int side) const;
     void separatePushboxes();
     void separatePair(Fighter& a, Fighter& b);
     void clampToStage();

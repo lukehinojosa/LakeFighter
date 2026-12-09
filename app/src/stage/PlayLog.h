@@ -69,6 +69,8 @@ private:
     int mLastMoves = -1;
     int mLastGrabs = 0;
     int mLastEscapes = 0;
+    int mTallyCollected = 0; // The stage tally as the part opened, since a cleared screen is banked into it
+    int mTallyReattached = 0;
     int mKnockouts = 0;
     int mFrames = 0; // Of the whole run
     std::string mEnding; // How the run ended, once it has

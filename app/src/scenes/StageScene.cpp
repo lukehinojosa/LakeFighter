@@ -147,7 +147,7 @@ void StageScene::restart()
 
 void StageScene::onFixedUpdate(double)
 {
-    if (!mDirector || mMenuMode == MenuMode::Pause)
+    if (!mDirector || mMenuMode == MenuMode::Pause || mMenuMode == MenuMode::Commands)
     {
         return;
     }
@@ -198,17 +198,30 @@ void StageScene::openMenu(MenuMode mode, float top)
     mMenuLayout.width = 140.0f;
 }
 
-void StageScene::openPause(const std::string& reason)
+void StageScene::openPause(const std::string& reason, int selected)
 {
-    mSounds.play("pause");
-    openMenu(MenuMode::Pause, 60.0f);
+    if (mMenuMode != MenuMode::Commands)
+    {
+        mSounds.play("pause");
+    }
     mPauseReason = reason;
+    openMenu(MenuMode::Pause, 60.0f);
     mMenu.addAction("Resume", [this]() { closeMenu(); });
+    mMenu.addAction("Command list", [this]() { openCommands(); });
     mMenu.addAction("Restart run", [this]() { restart(); });
     mMenu.addAction("Back to title", [this]() { switchTo("title", engine::SceneTransition::fade(0.6f)); });
 #ifndef __EMSCRIPTEN__
     mMenu.addAction("Quit", [this]() { requestQuit(); });
 #endif
+    mMenu.select(selected);
+}
+
+void StageScene::openCommands()
+{
+    mMenuMode = MenuMode::Commands;
+    mCommandScroll = 0;
+    mCommandRows = buildCommandRows(mPlayerData, mDirector->getEncounter().getArena().getFighter(Encounter::PLAYER).getCommandMoves(),
+                                    mInput.getBindings(), mInput.getPadStyle());
 }
 
 void StageScene::closeMenu()
@@ -271,6 +284,25 @@ void StageScene::onUpdate(double, double)
         openPause("Controller disconnected");
         return;
     }
+    if (mMenuMode == MenuMode::Commands)
+    {
+        const MenuInput& input = mInput.getMenuInput();
+        if (mInput.pressedThisFrame(Button::Start) && !input.back)
+        {
+            closeMenu();
+            return;
+        }
+        if (input.back || input.confirm || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
+        {
+            mSounds.play("menu_back");
+            openPause(mPauseReason, 1);
+            return;
+        }
+        mCommandRows = buildCommandRows(mPlayerData, mDirector->getEncounter().getArena().getFighter(Encounter::PLAYER).getCommandMoves(),
+                                        mInput.getBindings(), mInput.getPadStyle()); // The buttons follow the device in hand
+        mCommandScroll = scrollCommandList(mCommandScroll, input, (int)mCommandRows.size());
+        return;
+    }
     if (mMenuMode == MenuMode::Pause)
     {
         const MenuInput& input = mInput.getMenuInput();
@@ -293,6 +325,10 @@ void StageScene::onUpdate(double, double)
     if (mDirector->getPhase() == Phase::StageClear && mInput.getMenuInput().confirm)
     {
         mDirector->advance();
+        if (mDirector->getPhase() == Phase::Complete)
+        {
+            openResults(); // Skipping the last tally finishes the run here, outside the fixed update that watches for it
+        }
     }
     if (IsKeyPressed(KEY_F1))
     {
@@ -672,6 +708,11 @@ void StageScene::drawOverlay() const
     {
         drawMenu(mMenu, "", mMenuLayout, mUiTick);
         drawCentredLabel(confirmLabel(style) + ": select", PixelCanvas::HEIGHT - 14, kHudText);
+    }
+    else if (mMenuMode == MenuMode::Commands)
+    {
+        dimScreen(0.55f);
+        drawCommandListPage(mCommandRows, mCommandScroll, style);
     }
     else if (mMenuMode == MenuMode::Pause)
     {

@@ -30,8 +30,8 @@ screens:
   - enemies: [lasher, colony, spitter, veliger, striker, lasher]
     max_on_screen: 3
     attackers: 2
-  - enemies: [colony, lasher, spitter, striker, veliger, colony]
-    max_on_screen: 4
+  - enemies: [colony, lasher, spitter, striker, veliger, striker]
+    max_on_screen: 3
     attackers: 2
 
 finale:

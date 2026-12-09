@@ -291,16 +291,28 @@ void drawBossBehind(const TransectBoss& boss, float cameraX, int uiTick)
         float t = quadrat.state == QuadratState::Falling ? 1.0f : std::min(1.0f, (float)quadrat.frames / (float)std::max(1, boss.getData().quadratWarn));
         Vector2 floor = view.toScreen(quadrat.x, 0.0f);
         float radius = 6.0f + (TransectBoss::QUADRAT_WIDTH / 2 - 6.0f) * t;
+        bool letGo = quadrat.state == QuadratState::Falling || quadrat.frames >= boss.getData().quadratWarn - 20;
         DrawEllipse((int)floor.x, (int)floor.y, radius, 2.0f + 2.0f * t, Fade(BLACK, 0.2f + 0.35f * t));
+        if (letGo && (uiTick / 3) % 2 == 0)
+        {
+            DrawEllipseLines((int)floor.x, (int)floor.y, radius + 1.0f, 3.0f + 2.0f * t, kHudWarning); // About to drop
+        }
     }
 }
 
 void drawBossHands(const TransectBoss& boss, float cameraX, int uiTick, bool showBoxes)
 {
     StageView view = viewFor(cameraX);
-    if (boss.getQuadrat().state != QuadratState::None && boss.getQuadrat().state != QuadratState::Warning)
+    const Quadrat& quadrat = boss.getQuadrat();
+    if (quadrat.state == QuadratState::Warning)
     {
-        drawQuadrat(boss.getQuadrat(), view);
+        // Lowered on a line before it's let go
+        Vector2 top = view.toScreen(quadrat.x, quadrat.y + TransectBoss::QUADRAT_HEIGHT);
+        DrawLine((int)top.x + 2, 0, (int)top.x + 2, (int)top.y - 4, Fade(RAYWHITE, 0.7f));
+    }
+    if (quadrat.state != QuadratState::None)
+    {
+        drawQuadrat(quadrat, view);
     }
     if (boss.getClipboard().active)
     {

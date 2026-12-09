@@ -1,5 +1,7 @@
 #include "Arena.h"
 
+#include "../input/Direction.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -47,6 +49,8 @@ int Arena::addFighter(const CharacterData& data, float x, int facing, int team)
     mSlots[slot].team = team;
     mSlots[slot].lastAttacker = -1;
     mSlots[slot].before = x;
+    mSlots[slot].target = -1;
+    mSlots[slot].turnFrames = 0;
     return slot;
 }
 
@@ -77,6 +81,10 @@ void Arena::removeFighter(int slot)
         if (other.lastAttacker == slot)
         {
             other.lastAttacker = -1;
+        }
+        if (other.target == slot)
+        {
+            other.target = -1; // So a newcomer in the same slot isn't taken for the old target
         }
     }
 }
@@ -154,7 +162,7 @@ void Arena::tick(const std::vector<InputFrame>& inputs)
         }
         Fighter& fighter = getFighter(slot);
         mSlots[slot].before = fighter.getX();
-        int target = findTarget(slot);
+        int target = mSlots[slot].choosesTarget ? chooseTarget(slot, inputFor(slot)) : findTarget(slot);
         float targetX = fighter.getX() + (float)fighter.getFacing() * 100.0f;
         if (target >= 0)
         {
@@ -163,6 +171,10 @@ void Arena::tick(const std::vector<InputFrame>& inputs)
         else if (mHasFocus)
         {
             targetX = mFocusX;
+        }
+        else if (directionX(inputFor(slot).direction) != 0)
+        {
+            targetX = fighter.getX() + (float)directionX(inputFor(slot).direction) * 100.0f; // Nobody to face: the way it walks
         }
         views[slot] = OpponentView{ targetX, isThreatened(slot) };
     }
@@ -254,6 +266,74 @@ int Arena::findTarget(int slot) const
         }
     }
     return best;
+}
+
+void Arena::setChoosesTarget(int slot, bool choosesTarget)
+{
+    if (slot >= 0 && slot < (int)mSlots.size())
+    {
+        mSlots[slot].choosesTarget = choosesTarget;
+        mSlots[slot].target = -1;
+        mSlots[slot].turnFrames = 0;
+    }
+}
+
+int Arena::findTargetOnSide(int slot, int side) const
+{
+    int best = -1;
+    float bestDistance = 0.0f;
+    float x = getFighter(slot).getX();
+    for (int other = 0; other < (int)mSlots.size(); ++other)
+    {
+        if (!opposed(slot, other) || getFighter(other).isDefeated())
+        {
+            continue;
+        }
+        float offset = (getFighter(other).getX() - x) * (float)side;
+        if (offset > 0.0f && (best < 0 || offset < bestDistance))
+        {
+            best = other;
+            bestDistance = offset;
+        }
+    }
+    return best;
+}
+
+int Arena::chooseTarget(int slot, const InputFrame& input)
+{
+    Slot& me = mSlots[slot];
+    bool kept = me.target >= 0 && opposed(slot, me.target) && !getFighter(me.target).isDefeated();
+    if (!kept)
+    {
+        me.target = findTarget(slot);
+        me.turnFrames = 0;
+    }
+    if (me.target < 0)
+    {
+        return -1;
+    }
+
+    // Walking away from the target toward someone behind turns to them, once it has gone on long enough that it
+    // isn't a step back or a guard, and never mid-move, so combos aren't thrown off
+    const Fighter& fighter = getFighter(slot);
+    const Fighter& target = getFighter(me.target);
+    int side = target.getX() >= fighter.getX() ? 1 : -1;
+    int behind = findTargetOnSide(slot, -side);
+    FighterState state = fighter.getState();
+    bool free = state == FighterState::Idle || state == FighterState::Walk || state == FighterState::Crouch;
+    if (behind >= 0 && free && directionX(input.direction) == -side && !target.isThreatening())
+    {
+        if (++me.turnFrames >= TURN_FRAMES)
+        {
+            me.target = behind;
+            me.turnFrames = 0;
+        }
+    }
+    else
+    {
+        me.turnFrames = 0;
+    }
+    return me.target;
 }
 
 bool Arena::isThreatened(int defender) const
@@ -674,6 +754,14 @@ void Arena::resolveHits()
         }
     }
 
+    // Each attacker's move, named before any hit lands, since a trade can knock an attacker out of it
+    std::vector<std::string> moveNames(count);
+    for (int attacker = 0; attacker < count; ++attacker)
+    {
+        const MoveData* pMove = isActive(attacker) ? getFighter(attacker).getCurrentMove() : nullptr;
+        moveNames[attacker] = pMove != nullptr ? pMove->name : "attack";
+    }
+
     int hitstop = 0;
     for (int attacker = 0; attacker < count; ++attacker)
     {
@@ -690,10 +778,9 @@ void Arena::resolveHits()
             continue;
         }
         getFighter(attacker).onAttackConnected(*first.pHit, first.blocked);
-        const MoveData* pMove = getFighter(attacker).getCurrentMove();
         for (const HitEvent& event : hits[attacker])
         {
-            recordStrike(attacker, event.target, pMove != nullptr ? pMove->name : "attack", event.pHit->damage, event.blocked);
+            recordStrike(attacker, event.target, moveNames[attacker], event.pHit->damage, event.blocked);
             getFighter(event.target).receiveHit(*event.pHit, event.kind, getFighter(attacker).getFacing(), event.blocked);
             addContact(event.blocked ? ContactEvent::Kind::Block : ContactEvent::Kind::Hit, event.pHit->damage);
             mSlots[event.target].lastAttacker = attacker;

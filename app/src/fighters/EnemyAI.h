@@ -22,7 +22,8 @@ struct AiTier
 
 // Drives an enemy fighter by producing its input each step, the same way a controller drives the player. What it
 // attacks with and where it stands come from the ai section of its character file; how sharp it is comes from
-// the tier. It guards some attacks, swats some jump-ins, and hangs back when another enemy has the turn.
+// the tier. It guards some attacks, sometimes guards ahead of them up close, swats some jump-ins, and hangs back when
+// another enemy has the turn.
 class EnemyAI
 {
 public:
@@ -38,7 +39,8 @@ private:
     {
         Approach,
         Hold,
-        Retreat
+        Retreat,
+        Guard // Up close, guarding before any attack comes, low or high, so fast moves can't always get through
     };
 
     struct Seen
@@ -64,6 +66,7 @@ private:
     int mPlanFrames = 0;
     bool mSawAttack = false;
     bool mGuarding = false;
+    bool mGuardLow = false;
     bool mSawJump = false;
     bool mAntiAir = false;
     const MoveData* mLastPunished = nullptr; // So each opening is judged once

@@ -8,6 +8,7 @@
 namespace
 {
     const float kAntiAirRange = 56.0f;
+    const float kWaryShare = 0.5f; // How often, against its block chance, it guards ahead of time up close
     const int kAttackAfterTakeoff = 9; // Frames into a jump before a jump attack comes out
     const int kChargeFrames = 44; // Long enough for any charge input
     const float kDashDistance = 60.0f; // How much further than its spacing a target must be before it dashes in
@@ -183,6 +184,8 @@ InputFrame EnemyAI::think(const Arena& arena, int self, bool mayAttack)
         return hold(forward);
     case Plan::Retreat:
         return hold(back);
+    case Plan::Guard:
+        return hold(mGuardLow ? downBack : back);
     case Plan::Hold:
         return hold(5);
     }
@@ -207,6 +210,13 @@ void EnemyAI::choosePlan(const Fighter& me, float distance, bool mayAttack)
         {
             mPlan = Plan::Hold;
         }
+        return;
+    }
+
+    if (distance <= profile.spacingFar && roll() < mTier.blockChance * kWaryShare)
+    {
+        mPlan = Plan::Guard;
+        mGuardLow = roll() < 0.5f;
         return;
     }
 

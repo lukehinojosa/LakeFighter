@@ -34,7 +34,7 @@ boss:
   rest: [60, 110]
   grab_chance: 0.35
   smack: {telegraph: 60, track: 40, damage: 110, width: 56, flat_frames: 50}
-  grab: {windup: 45, speed: 3.5, hold_frames: 300, escape_presses: 14, damage_per_second: 30, slam_damage: 140, open_frames: 60}
+  grab: {windup: 45, speed: 3.5, hold_frames: 300, escape_presses: 10, damage_per_second: 30, slam_damage: 140, open_frames: 60}
   hints:
     - "Walk out of the shadow before the hand comes down"
     - "Hit a hand lying flat; fill its stagger to knock it out"
@@ -48,7 +48,7 @@ boss:
     double_grab_chance: 0.35
     grab: {windup: 30, speed: 5}
     swipe: {windup: 50, speed: 7, damage: 120, pause_frames: 45, high_chance: 0.5}
-    quadrat: {every: [300, 500], warn: 50, damage: 60, frames: 420}
+    quadrat: {every: [300, 500], warn: 80, damage: 60, frames: 420}
     hints:
       - "Ruggles running low: jump him. Ruggles leaping: crouch under"
       - "Tag Ruggles while he digs on the far side"

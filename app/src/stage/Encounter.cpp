@@ -31,6 +31,7 @@ Encounter::Encounter(const CharacterData& player, EncounterSettings settings, un
     : mSettings(settings), mSeed(seed), mArena(arenaSettings())
 {
     mArena.addFighter(player, 0.0f, 1, 0);
+    mArena.setChoosesTarget(PLAYER, true);
     reset();
 }
 

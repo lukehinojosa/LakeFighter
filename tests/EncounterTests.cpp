@@ -335,3 +335,55 @@ TEST_CASE("Enemies without the turn to attack keep their distance")
     CHECK(input.direction == 6);
     CHECK(input.pressed == 0);
 }
+
+TEST_CASE("A player among enemies keeps facing its target, and turns to one behind only by walking toward it")
+{
+    CharacterData hitter = load(kHitter);
+    CharacterData mussel = load(kMussel);
+    Arena arena(Arena::Settings{});
+    int player = arena.addFighter(hitter, 700.0f, 1, 0);
+    arena.setChoosesTarget(player, true);
+    int right = arena.addFighter(mussel, 760.0f, -1, 1);
+    int left = arena.addFighter(mussel, 600.0f, 1, 1);
+    run(arena, 2);
+    CHECK(arena.getChosenTarget(player) == right);
+    CHECK(arena.getFighter(player).getFacing() == 1);
+
+    // The one behind comes closer, but the player stays on its target
+    arena.getFighter(left).setX(670.0f);
+    run(arena, 2);
+    CHECK(arena.getChosenTarget(player) == right);
+    CHECK(arena.getFighter(player).getFacing() == 1);
+
+    // A short step back doesn't turn; walking back long enough does
+    InputFrame back;
+    back.direction = 4;
+    for (int step = 0; step < Arena::TURN_FRAMES - 2; ++step)
+    {
+        arena.tick(std::vector<InputFrame>{ back });
+    }
+    CHECK(arena.getChosenTarget(player) == right);
+    CHECK(arena.getFighter(player).getFacing() == 1);
+    for (int step = 0; step < 4; ++step)
+    {
+        arena.tick(std::vector<InputFrame>{ back });
+    }
+    CHECK(arena.getChosenTarget(player) == left);
+    CHECK(arena.getFighter(player).getFacing() == -1);
+}
+
+TEST_CASE("With nobody to face, a fighter faces the way it walks")
+{
+    CharacterData hitter = load(kHitter);
+    Arena arena(Arena::Settings{});
+    int player = arena.addFighter(hitter, 700.0f, -1, 0);
+    arena.setChoosesTarget(player, true);
+    InputFrame right;
+    right.direction = 6;
+    arena.tick(std::vector<InputFrame>{ right });
+    arena.tick(std::vector<InputFrame>{ right });
+    CHECK(arena.getFighter(player).getFacing() == 1);
+    run(arena, 3);
+    CHECK(arena.getFighter(player).getFacing() == 1); // And keeps facing that way when it stops
+    CHECK(arena.getFighter(player).getX() > 700.0f);
+}
