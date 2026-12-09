@@ -17,6 +17,11 @@ EM_JS(int, jsViewportWidth, (), {
 EM_JS(int, jsViewportHeight, (), {
     return window.innerHeight;
 });
+
+// Phones pack 2 to 3 device pixels into each CSS pixel; capped so a huge screen doesn't cost too much fill
+EM_JS(double, jsPixelRatio, (), {
+    return Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
+});
 #endif
 
 namespace engine
@@ -72,11 +77,11 @@ namespace engine
         }
         SetConfigFlags(flags);
 #ifdef __EMSCRIPTEN__
-        // In the browser the canvas fills the page, whatever size the config asks for
+        // In the browser the canvas fills the page in device pixels, whatever size the config asks for
         if (mConfig.resizable)
         {
-            mConfig.width = jsViewportWidth();
-            mConfig.height = jsViewportHeight();
+            mConfig.width = (int)(jsViewportWidth() * jsPixelRatio());
+            mConfig.height = (int)(jsViewportHeight() * jsPixelRatio());
         }
 #endif
         InitWindow(mConfig.width, mConfig.height, mConfig.title.c_str());
@@ -110,11 +115,12 @@ namespace engine
         const double fixedDt = getFixedDt();
 
 #ifdef __EMSCRIPTEN__
-        // raylib doesn't follow the browser window, so keep the canvas matched to it (and mouse coords 1:1)
+        // raylib doesn't follow the browser window, so keep the canvas matched to it at full device resolution.
+        // The page's CSS stretches it over the window, and the mouse is scaled back to canvas pixels.
         if (mConfig.resizable)
         {
-            int width = jsViewportWidth();
-            int height = jsViewportHeight();
+            int width = (int)(jsViewportWidth() * jsPixelRatio());
+            int height = (int)(jsViewportHeight() * jsPixelRatio());
             if (width != GetScreenWidth() || height != GetScreenHeight())
             {
                 SetWindowSize(width, height);

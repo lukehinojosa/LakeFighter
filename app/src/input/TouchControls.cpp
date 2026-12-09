@@ -27,7 +27,8 @@ void TouchControls::arrange(float width, float height)
 
     float radius = mUnit * kPadSize * shrink;
     float gap = radius * 2.5f;
-    float right = width - margin - radius * 1.1f;
+    float notch = width > height ? gap * 0.5f : 0.0f; // Held sideways, a phone's notch can sit over the right edge
+    float right = width - margin - notch - radius * 1.1f;
     float bottom = height - margin - radius * 1.1f;
     std::vector<Pad> pads;
     if (mLayout == Layout::Fight)
@@ -40,7 +41,7 @@ void TouchControls::arrange(float width, float height)
         pads.push_back(Pad{ right - gap, bottom, radius, Button::MF, "MF" });
         pads.push_back(Pad{ right, bottom, radius, Button::HF, "HF" });
         pads.push_back(Pad{ right, bottom - gap * 1.9f, radius * 0.7f, Button::Throw, "Throw" });
-        pads.push_back(Pad{ width - margin - radius * 0.7f, margin + radius * 0.7f, radius * 0.6f, Button::Start, "II" });
+        pads.push_back(Pad{ width - margin - notch - radius * 0.7f, margin + radius * 0.7f, radius * 0.6f, Button::Start, "II" });
     }
     else
     {
