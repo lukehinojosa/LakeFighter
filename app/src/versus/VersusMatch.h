@@ -74,6 +74,10 @@ public:
     bool wasTimeUp() const { return mTimeUp; }
     int getSecondsLeft() const; // -1 with no time limit
 
+    // Hitstop, a super's freeze or a pause between rounds: a moment where a skipped or doubled step won't show
+    bool isFrozen() const;
+    bool isOver() const { return mPhase == Phase::MatchOver; }
+
     // For rollback: a checksum to compare between machines, and a snapshot that puts another copy of the same
     // match (same players and rules) into exactly this state
     std::uint32_t checksum() const;

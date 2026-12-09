@@ -12,13 +12,22 @@ namespace
     }
 }
 
-RollbackSession::RollbackSession(const VersusMatch& match, Config config) : mConfig(std::move(config)), mMatch(match)
+RollbackSession::RollbackSession(const VersusMatch& match, Config config)
+    : RollbackSession(std::make_unique<RollbackGameOf<VersusMatch>>(match), std::move(config))
+{
+}
+
+RollbackSession::RollbackSession(std::unique_ptr<RollbackGame> pGame, Config config) : mConfig(std::move(config)), mpGame(std::move(pGame))
 {
     mConfig.players = std::clamp(mConfig.players, 1, MAX_PLAYERS);
     mConfig.inputDelay = std::max(0, mConfig.inputDelay);
     mConfig.maxRollback = std::clamp(mConfig.maxRollback, 1, STATE_RING - 4);
     mInputs.resize(INPUT_RING);
-    mStates.assign(STATE_RING, { -1, match });
+    mStates.resize(STATE_RING);
+    for (auto& saved : mStates)
+    {
+        saved = { -1, mpGame->clone() };
+    }
     mChecksums.assign(kChecksumRing, { -1, 0u });
     mLocal.assign(mConfig.local.size(), std::vector<InputFrame>(INPUT_RING));
 
@@ -56,8 +65,7 @@ const RollbackSession::InputSlot* RollbackSession::findSlot(int frame) const
 
 bool RollbackSession::isFrozen() const
 {
-    const Arena& arena = mMatch.getArena();
-    return mMatch.getPhase() != VersusMatch::Phase::Fighting || arena.getHitstop() > 0 || arena.getSuperFreeze() > 0;
+    return mpGame->isFrozen();
 }
 
 void RollbackSession::setInput(int frame, int player, const InputFrame& input, bool confirm)
@@ -136,12 +144,14 @@ bool RollbackSession::canAdvance() const
 
 void RollbackSession::step()
 {
-    mStates[(std::size_t)mFrame % STATE_RING] = { mFrame, mMatch };
+    auto& saved = mStates[(std::size_t)mFrame % STATE_RING];
+    saved.first = mFrame;
+    saved.second->assign(*mpGame);
     FrameInputs inputs = inputsFor(mFrame);
     InputSlot& slot = slotFor(mFrame);
     slot.used = inputs;
     slot.wasUsed.fill(true);
-    mMatch.tick(std::vector<InputFrame>(inputs.begin(), inputs.begin() + mConfig.players));
+    mpGame->tick(std::vector<InputFrame>(inputs.begin(), inputs.begin() + mConfig.players));
     ++mFrame;
 }
 
@@ -153,7 +163,7 @@ void RollbackSession::advance()
         if (saved.first == mRollbackTo)
         {
             int target = mFrame;
-            mMatch = saved.second;
+            mpGame->assign(*saved.second);
             mFrame = mRollbackTo;
             while (mFrame < target)
             {
@@ -281,14 +291,14 @@ void RollbackSession::noteChecksums()
     int last = std::min(mConfirmedEnd, mFrame);
     for (; next <= last; next += CHECK_EVERY)
     {
-        const VersusMatch* pMatch = nullptr;
+        const RollbackGame* pMatch = nullptr;
         if (next == mFrame)
         {
-            pMatch = &mMatch;
+            pMatch = mpGame.get();
         }
         else if (mStates[(std::size_t)next % STATE_RING].first == next)
         {
-            pMatch = &mStates[(std::size_t)next % STATE_RING].second;
+            pMatch = mStates[(std::size_t)next % STATE_RING].second.get();
         }
         if (pMatch != nullptr)
         {
@@ -323,22 +333,22 @@ std::vector<std::uint8_t> RollbackSession::makeSnapshot(int& outFrame) const
     outFrame = frame;
     if (frame == mFrame)
     {
-        return mMatch.saveState();
+        return mpGame->saveState();
     }
     const auto& saved = mStates[(std::size_t)frame % STATE_RING];
-    return saved.first == frame ? saved.second.saveState() : std::vector<std::uint8_t>{};
+    return saved.first == frame ? saved.second->saveState() : std::vector<std::uint8_t>{};
 }
 
 bool RollbackSession::loadSnapshot(int frame, const std::vector<std::uint8_t>& bytes)
 {
-    VersusMatch loaded = mMatch;
-    if (frame < 0 || bytes.empty() || !loaded.loadState(bytes))
+    std::unique_ptr<RollbackGame> pLoaded = mpGame->clone();
+    if (frame < 0 || bytes.empty() || !pLoaded->loadState(bytes))
     {
         return false;
     }
     if (frame >= mFrame || frame <= mFrame - STATE_RING)
     {
-        mMatch = loaded;
+        mpGame->assign(*pLoaded);
         mFrame = frame;
         for (auto& saved : mStates)
         {
@@ -348,7 +358,8 @@ bool RollbackSession::loadSnapshot(int frame, const std::vector<std::uint8_t>& b
     }
     else
     {
-        mStates[(std::size_t)frame % STATE_RING] = { frame, loaded };
+        mStates[(std::size_t)frame % STATE_RING].first = frame;
+        mStates[(std::size_t)frame % STATE_RING].second->assign(*pLoaded);
         mRollbackTo = frame;
     }
     mConfirmedEnd = std::max(mConfirmedEnd, frame);

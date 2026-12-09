@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "../combat/Arena.h"
+#include "../combat/CopyPtr.h"
 #include "../fighters/EnemyAI.h"
 
 struct EncounterSettings
@@ -99,6 +100,10 @@ public:
     int getLastCollectScore() const { return mLastCollectScore; }
     int getLastCollector() const { return mLastCollector; }
 
+    // For rollback snapshots: toId and fromId turn characters into ids and back, so the slots can be rebuilt
+    template<typename V, typename ToId, typename FromId>
+    void visitState(V& v, ToId toId, FromId fromId);
+
 private:
     void spawn();
     void collect(int player, InputFrame& input);
@@ -112,7 +117,7 @@ private:
     unsigned mSeed;
     int mPlayerCount = 1;
     Arena mArena;
-    std::vector<std::unique_ptr<EnemyAI>> mBrains; // By slot; empty for the player
+    std::vector<CopyPtr<EnemyAI>> mBrains; // By slot; empty for the player
     std::vector<int> mDazedFrames; // By slot
     std::vector<bool> mJuvenile; // By slot
     int mJuvenilesCollected = 0;
@@ -127,3 +132,98 @@ private:
     int mLastCollectScore = 0;
     int mLastCollector = PLAYER;
 };
+
+template<typename V, typename ToId, typename FromId>
+void Encounter::visitState(V& v, ToId toId, FromId fromId)
+{
+    EncounterSettings& settings = mSettings;
+    v.value(settings.left);
+    v.value(settings.right);
+    v.value(settings.quota);
+    std::size_t enemies = settings.enemies.size();
+    v.count(enemies);
+    if constexpr (V::READING)
+    {
+        settings.enemies.assign(enemies, nullptr);
+    }
+    for (const CharacterData*& pEnemy : settings.enemies)
+    {
+        int id = toId(pEnemy);
+        v.value(id);
+        if constexpr (V::READING)
+        {
+            pEnemy = fromId(id);
+        }
+    }
+    if constexpr (V::READING)
+    {
+        settings.enemies.erase(std::remove(settings.enemies.begin(), settings.enemies.end(), nullptr), settings.enemies.end());
+    }
+    v.value(settings.maxOnScreen);
+    v.value(settings.attackers);
+    v.value(settings.firstSpawnDelay);
+    v.value(settings.spawnDelay);
+    v.value(settings.reattachFrames);
+    v.value(settings.reattachHealth);
+    int juvenile = toId(settings.juvenile);
+    v.value(juvenile);
+    if constexpr (V::READING)
+    {
+        settings.juvenile = fromId(juvenile);
+    }
+    v.value(settings.juvenileEvery);
+    v.value(settings.collectMeter);
+    v.value(settings.collectHeal);
+    v.value(settings.collectScore);
+    v.value(settings.quickBonus);
+    v.value(settings.tier);
+    v.value(mSeed);
+    v.value(mPlayerCount);
+
+    mArena.visitLayout(v, toId, fromId);
+    mArena.visitState(v);
+    const CharacterData& playerData = mArena.getFighter(PLAYER).getData();
+    std::size_t slots = mBrains.size();
+    v.count(slots);
+    if constexpr (V::READING)
+    {
+        mBrains.resize(slots);
+        mDazedFrames.assign(slots, 0);
+        mJuvenile.assign(slots, false);
+    }
+    for (std::size_t slot = 0; slot < slots; ++slot)
+    {
+        bool present = mBrains[slot] != nullptr;
+        v.value(present);
+        if constexpr (V::READING)
+        {
+            if (!present)
+            {
+                mBrains[slot].reset();
+            }
+            else if (mBrains[slot] == nullptr)
+            {
+                mBrains[slot] = std::make_unique<EnemyAI>(settings.tier, 1u);
+            }
+        }
+        if (present)
+        {
+            mBrains[slot]->visitState(v, playerData);
+        }
+        v.value(mDazedFrames[slot]);
+        bool isJuvenile = mJuvenile[slot];
+        v.value(isJuvenile);
+        mJuvenile[slot] = isJuvenile;
+    }
+    v.value(mJuvenilesCollected);
+    v.value(mSpawned);
+    v.value(mBrainsMade);
+    v.value(mSpawnTimer);
+    v.value(mCollected);
+    v.value(mScore);
+    v.value(mReattaches);
+    v.value(mCollectEvents);
+    v.value(mLastCollectX);
+    v.value(mLastCollectScore);
+    v.value(mLastCollector);
+}

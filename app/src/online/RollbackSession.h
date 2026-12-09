@@ -2,9 +2,11 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "../versus/VersusMatch.h"
+#include "RollbackGame.h"
 
 // One machine's copy of an online match, kept in step by rollback with the host's settled inputs as the authority.
 // Late inputs are guessed, then replayed when the real ones arrive; regular checksums catch any copy that drifts.
@@ -27,10 +29,28 @@ public:
         int maxRollback = 12; // How far a guess may run ahead of what's settled
     };
 
+    RollbackSession(std::unique_ptr<RollbackGame> pGame, Config config);
     RollbackSession(const VersusMatch& match, Config config);
 
-    const VersusMatch& getMatch() const { return mMatch; }
-    VersusMatch& getMatchForSounds() { return mMatch; } // Taking its contacts for sound changes nothing the checksum covers
+    // The game being played, or null when it's another kind
+    template<typename G>
+    const G* getGame() const
+    {
+        const auto* pGame = dynamic_cast<const RollbackGameOf<G>*>(mpGame.get());
+        return pGame != nullptr ? &pGame->get() : nullptr;
+    }
+
+    // Taking contacts for sound changes nothing the checksum covers
+    template<typename G>
+    G* getGameForSounds()
+    {
+        auto* pGame = dynamic_cast<RollbackGameOf<G>*>(mpGame.get());
+        return pGame != nullptr ? &pGame->get() : nullptr;
+    }
+
+    const VersusMatch& getMatch() const { return *getGame<VersusMatch>(); } // Only for a versus match
+    VersusMatch& getMatchForSounds() { return *getGameForSounds<VersusMatch>(); }
+    bool isOver() const { return mpGame->isOver(); }
     const Config& getConfig() const { return mConfig; }
     int getFrame() const { return mFrame; } // How many steps the match has taken
     int getConfirmedEnd() const { return mConfirmedEnd; } // Every frame before this one is settled
@@ -89,12 +109,12 @@ private:
     void noteChecksums();
 
     Config mConfig;
-    VersusMatch mMatch;
+    std::unique_ptr<RollbackGame> mpGame;
     int mFrame = 0;
     int mConfirmedEnd = 0;
     int mRollbackTo = -1;
     std::vector<InputSlot> mInputs;
-    std::vector<std::pair<int, VersusMatch>> mStates; // The match before each recent frame, in a ring
+    std::vector<std::pair<int, std::unique_ptr<RollbackGame>>> mStates; // The game before each recent frame, in a ring
     std::array<int, MAX_PLAYERS> mReceivedEnd{};
     std::vector<std::pair<int, std::uint32_t>> mChecksums; // In a ring
     int mLatestChecked = -1;

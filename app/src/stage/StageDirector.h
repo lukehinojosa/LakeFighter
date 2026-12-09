@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "../boss/TransectBoss.h"
+#include "../combat/CopyPtr.h"
+#include "../combat/StateVisit.h"
 #include "Encounter.h"
 #include "StageData.h"
 
@@ -77,6 +79,14 @@ public:
     StageDirector(const std::vector<const CharacterData*>& players, const std::vector<StageData>& stages,
                   const std::map<std::string, const CharacterData*>& enemies, unsigned seed = 1);
 
+    // Copies the whole run, so it can be saved and restored for rollback; the data stays shared
+    StageDirector(const StageDirector& other);
+    StageDirector& operator=(const StageDirector& other);
+
+    // For rollback: everything the next step depends on, read back into a director made from the same data
+    template<typename V>
+    void visitState(V& v);
+
     // A new run, from the first stage unless one further on is given
     void start(int firstStage = 0);
 
@@ -96,11 +106,11 @@ public:
     int getPhaseFrames() const { return mPhaseFrames; }
     Encounter& getEncounter() { return *mEncounter; }
     const Encounter& getEncounter() const { return *mEncounter; }
-    const StageData& getStage() const { return mStages[mStage]; }
+    const StageData& getStage() const { return (*mpStages)[mStage]; }
     const ScreenData& getScreen() const { return getStage().screens[mScreen]; }
     int getStageIndex() const { return mStage; }
     int getScreenIndex() const { return mScreen; }
-    int getStageCount() const { return (int)mStages.size(); }
+    int getStageCount() const { return (int)mpStages->size(); }
     float getCameraX() const { return mCameraX; }
     int getScore() const;
     int getTotalCollected() const;
@@ -140,13 +150,19 @@ private:
     void setPhase(Phase phase);
     void tickWorld(const std::vector<InputFrame>& inputs); // The screen's enemies, or the boss
     void placePlayers(float x); // Side by side from here, facing right, at full health
+    void copyRunFrom(const StageDirector& other);
+    void makeBoss(const std::vector<int>& players, float left, float right, unsigned seed);
+    int characterId(const CharacterData* pData) const; // The players first, then the enemies by name; -1 for none
+    const CharacterData* characterAt(int id) const;
 
 
-    const std::vector<StageData>& mStages;
+    const std::vector<StageData>* mpStages;
+    std::vector<const CharacterData*> mPlayers;
+    std::vector<const CharacterData*> mCharacters; // The enemies, in name order
     std::map<std::string, const CharacterData*> mEnemies;
     unsigned mSeed;
-    std::unique_ptr<Encounter> mEncounter;
-    std::unique_ptr<TransectBoss> mBoss; // Only on a boss stage; acts on the encounter's arena
+    CopyPtr<Encounter> mEncounter;
+    CopyPtr<TransectBoss> mBoss; // Only on a boss stage; acts on the encounter's arena
 
     Phase mPhase = Phase::Intro;
     int mPhaseFrames = 0;
@@ -173,3 +189,72 @@ private:
     int mRunCollected = 0;
     StageTally mTally; // The current stage so far
 };
+
+template<typename V>
+void StageDirector::visitState(V& v)
+{
+    v.value(mPhase);
+    v.value(mPhaseFrames);
+    v.value(mStage);
+    v.value(mScreen);
+    v.value(mScreenFrames);
+    v.value(mCameraX);
+    v.value(mContinuesLeft);
+    auto visitInts = [&v](std::vector<int>& values) {
+        std::size_t size = values.size();
+        v.count(size);
+        if constexpr (V::READING)
+        {
+            values.assign(size, 0);
+        }
+        for (int& value : values)
+        {
+            v.value(value);
+        }
+    };
+    visitInts(mScreenMeters);
+    v.value(mScreenBanked);
+    v.value(mStageBanked);
+    v.value(mInDuel);
+    visitInts(mRivalSlots);
+    v.value(mRound);
+    v.value(mPlayerWins);
+    v.value(mRivalWins);
+    v.value(mRoundFrames);
+    visitInts(mRivalMeters);
+    v.value(mRoundResult);
+    v.value(mTimeUp);
+    v.value(mRunScore);
+    v.value(mRunCollected);
+    v.value(mTally.collected);
+    v.value(mTally.reattached);
+    v.value(mTally.stageScore);
+    v.value(mTally.healthBonus);
+    v.value(mTally.cleanBonus);
+    v.value(mTally.rivalBonus);
+    v.value(mTally.bossBonus);
+    if constexpr (V::READING)
+    {
+        mStage = std::clamp(mStage, 0, std::max(0, (int)mpStages->size() - 1));
+    }
+
+    mEncounter->visitState(v, [this](const CharacterData* pData) { return characterId(pData); },
+                           [this](int id) { return characterAt(id); });
+    bool boss = mBoss != nullptr;
+    v.value(boss);
+    if constexpr (V::READING)
+    {
+        if (!boss)
+        {
+            mBoss.reset();
+        }
+        else if (mBoss == nullptr)
+        {
+            makeBoss({ Encounter::PLAYER }, 0.0f, StageDirector::SCREEN_WIDTH, 1u);
+        }
+    }
+    if (boss)
+    {
+        mBoss->visitState(v);
+    }
+}

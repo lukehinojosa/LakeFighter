@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "../stage/ArcadeData.h"
+#include "ArcadeRun.h"
 #include "Lobby.h"
 #include "MatchNet.h"
 #include "OnlineHub.h"
@@ -29,8 +31,13 @@ public:
     static constexpr int INPUT_DELAY = 2;
     static constexpr double TIMEOUT_SECONDS = 8.0;
     static constexpr int RESULTS_FRAMES = 330; // How long the results show before everyone goes back to the lobby
+    static constexpr int ARCADE_RESULTS_FRAMES = 600; // Long enough for the ending's count
 
     explicit OnlineRoom(const CharacterData& fighter) : mFighter(fighter) {}
+
+    // What an arcade run is played with; without it the lobby can't start one
+    void setArcadeData(const ArcadeData* pArcade);
+    int getStageCount() const { return mpArcade != nullptr ? (int)mpArcade->stages.size() : 0; }
 
     void host();
     void join(const std::string& code);
@@ -62,9 +69,11 @@ public:
     void addLocalPlayer();
     void removeLocalPlayer();
 
-    const VersusMatch* getMatch() const { return mpSession ? &mpSession->getMatch() : nullptr; }
+    const VersusMatch* getMatch() const { return mpSession ? mpSession->getGame<VersusMatch>() : nullptr; }
+    const ArcadeRun* getArcade() const { return mpSession ? mpSession->getGame<ArcadeRun>() : nullptr; }
+    ArcadeRun* getArcadeForSounds() { return mpSession ? mpSession->getGameForSounds<ArcadeRun>() : nullptr; }
     const RollbackSession* getSession() const { return mpSession.get(); }
-    VersusMatch* getMatchForSounds() { return mpSession ? &mpSession->getMatchForSounds() : nullptr; }
+    VersusMatch* getMatchForSounds() { return mpSession ? mpSession->getGameForSounds<VersusMatch>() : nullptr; }
     std::vector<int> getMyPlayers() const { return mLobby.localPlayers(mDevice); }
     float getPingMs() const; // Guest: to the host. Host: the slowest guest.
     bool isWaiting() const { return mWaiting; } // A guest held up by the host, for a "waiting" sign
@@ -109,6 +118,8 @@ private:
     std::uint32_t nowMs() const { return (std::uint32_t)(mNow * 1000.0); }
 
     const CharacterData& mFighter;
+    const ArcadeData* mpArcade = nullptr;
+    std::map<std::string, const CharacterData*> mArcadeEnemies;
     OnlineHub mHub;
     State mState = State::Idle;
     Lobby mLobby;

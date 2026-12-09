@@ -19,16 +19,20 @@ struct LobbyPlayer
 struct Lobby
 {
     static constexpr int MAX_PLAYERS = 4;
+    static constexpr int MAX_ARCADE_PLAYERS = 2;
     static constexpr int MAX_LOCAL = 2;
     static constexpr int MAX_LIVES = 9;
     static constexpr int TIME_CHOICES[] = { 60, 99, 120, 180, 300, 0 }; // Seconds, 0 for no limit
 
     std::vector<LobbyPlayer> players;
     bool twoOnTwo = false;
+    bool arcade = false; // The arcade run together instead of a versus match
+    int stage = 0; // Where an arcade run starts
     int lives = 3;
     int seconds = 99;
 
-    int neededPlayers() const { return twoOnTwo ? 4 : 2; }
+    int neededPlayers() const { return arcade ? 1 : (twoOnTwo ? 4 : 2); }
+    int maxPlayers() const { return arcade ? MAX_ARCADE_PLAYERS : MAX_PLAYERS; }
     int countOnDevice(int device) const;
     int countOnTeam(int team) const;
     bool hasDevice(int device) const { return countOnDevice(device) > 0; }
@@ -40,6 +44,8 @@ struct Lobby
     bool setTeam(int index, int team);
     void randomizeTeams(std::uint32_t seed);
     void setTwoOnTwo(bool twoOnTwo);
+    void setArcade(bool arcade);
+    void setStage(int stage, int stageCount);
     void stepLives(int delta);
     void stepTime(int delta);
 

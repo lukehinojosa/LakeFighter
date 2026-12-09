@@ -18,7 +18,7 @@ int Lobby::countOnTeam(int team) const
 bool Lobby::addPlayer(int device)
 {
     int onDevice = countOnDevice(device);
-    if ((int)players.size() >= MAX_PLAYERS || onDevice >= MAX_LOCAL || device < 0 || device > 255)
+    if ((int)players.size() >= maxPlayers() || onDevice >= MAX_LOCAL || device < 0 || device > 255)
     {
         return false;
     }
@@ -78,6 +78,16 @@ void Lobby::setTwoOnTwo(bool value)
     twoOnTwo = value;
 }
 
+void Lobby::setArcade(bool value)
+{
+    arcade = value;
+}
+
+void Lobby::setStage(int value, int stageCount)
+{
+    stage = std::clamp(value, 0, std::max(0, stageCount - 1));
+}
+
 void Lobby::stepLives(int delta)
 {
     lives = std::clamp(lives + delta, 1, MAX_LIVES);
@@ -104,6 +114,10 @@ bool Lobby::canStart() const
 
 std::string Lobby::startProblem() const
 {
+    if (arcade)
+    {
+        return (int)players.size() > MAX_ARCADE_PLAYERS ? "Arcade is for 1 or 2 players" : "";
+    }
     int needed = neededPlayers();
     if ((int)players.size() < needed)
     {
@@ -159,7 +173,8 @@ std::vector<int> Lobby::localPlayers(int device) const
 std::vector<std::uint8_t> Lobby::encode() const
 {
     wire::Writer out;
-    out.u8(twoOnTwo ? 1 : 0);
+    out.u8((std::uint8_t)((twoOnTwo ? 1 : 0) | (arcade ? 2 : 0)));
+    out.u8((std::uint8_t)stage);
     out.u8((std::uint8_t)lives);
     out.u16((std::uint16_t)seconds);
     out.u8((std::uint8_t)players.size());
@@ -176,7 +191,10 @@ std::optional<Lobby> Lobby::decode(const std::uint8_t* pData, std::size_t size)
 {
     wire::Reader in(pData, size);
     Lobby lobby;
-    lobby.twoOnTwo = in.u8() != 0;
+    std::uint8_t mode = in.u8();
+    lobby.twoOnTwo = (mode & 1) != 0;
+    lobby.arcade = (mode & 2) != 0;
+    lobby.stage = in.u8();
     lobby.lives = std::clamp((int)in.u8(), 1, MAX_LIVES);
     lobby.seconds = in.u16();
     int count = in.u8();

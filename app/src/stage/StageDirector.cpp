@@ -17,10 +17,105 @@ StageDirector::StageDirector(const CharacterData& player, const std::vector<Stag
 
 StageDirector::StageDirector(const std::vector<const CharacterData*>& players, const std::vector<StageData>& stages,
                              const std::map<std::string, const CharacterData*>& enemies, unsigned seed)
-    : mStages(stages), mEnemies(enemies), mSeed(seed)
+    : mpStages(&stages), mPlayers(players), mEnemies(enemies), mSeed(seed)
 {
+    for (const auto& entry : mEnemies)
+    {
+        mCharacters.push_back(entry.second);
+    }
     mEncounter = std::make_unique<Encounter>(players, EncounterSettings{}, mSeed);
     start();
+}
+
+StageDirector::StageDirector(const StageDirector& other)
+    : mpStages(other.mpStages), mPlayers(other.mPlayers), mCharacters(other.mCharacters), mEnemies(other.mEnemies), mSeed(other.mSeed),
+      mEncounter(other.mEncounter), mBoss(other.mBoss)
+{
+    copyRunFrom(other);
+}
+
+StageDirector& StageDirector::operator=(const StageDirector& other)
+{
+    if (this != &other)
+    {
+        mpStages = other.mpStages;
+        mPlayers = other.mPlayers;
+        mCharacters = other.mCharacters;
+        mEnemies = other.mEnemies;
+        mSeed = other.mSeed;
+        mEncounter = other.mEncounter;
+        mBoss = other.mBoss;
+        copyRunFrom(other);
+    }
+    return *this;
+}
+
+void StageDirector::copyRunFrom(const StageDirector& other)
+{
+    if (mBoss != nullptr)
+    {
+        mBoss->rebind(mEncounter->getArena());
+    }
+    mPhase = other.mPhase;
+    mPhaseFrames = other.mPhaseFrames;
+    mStage = other.mStage;
+    mScreen = other.mScreen;
+    mScreenFrames = other.mScreenFrames;
+    mCameraX = other.mCameraX;
+    mContinuesLeft = other.mContinuesLeft;
+    mScreenMeters = other.mScreenMeters;
+    mScreenBanked = other.mScreenBanked;
+    mStageBanked = other.mStageBanked;
+    mInDuel = other.mInDuel;
+    mRivalSlots = other.mRivalSlots;
+    mRound = other.mRound;
+    mPlayerWins = other.mPlayerWins;
+    mRivalWins = other.mRivalWins;
+    mRoundFrames = other.mRoundFrames;
+    mRivalMeters = other.mRivalMeters;
+    mRoundResult = other.mRoundResult;
+    mTimeUp = other.mTimeUp;
+    mRunScore = other.mRunScore;
+    mRunCollected = other.mRunCollected;
+    mTally = other.mTally;
+}
+
+int StageDirector::characterId(const CharacterData* pData) const
+{
+    if (pData == nullptr)
+    {
+        return -1;
+    }
+    for (int index = 0; index < (int)mPlayers.size(); ++index)
+    {
+        if (mPlayers[index] == pData)
+        {
+            return index;
+        }
+    }
+    for (int index = 0; index < (int)mCharacters.size(); ++index)
+    {
+        if (mCharacters[index] == pData)
+        {
+            return (int)mPlayers.size() + index;
+        }
+    }
+    return -1;
+}
+
+const CharacterData* StageDirector::characterAt(int id) const
+{
+    if (id >= 0 && id < (int)mPlayers.size())
+    {
+        return mPlayers[id];
+    }
+    id -= (int)mPlayers.size();
+    return id >= 0 && id < (int)mCharacters.size() ? mCharacters[id] : nullptr;
+}
+
+void StageDirector::makeBoss(const std::vector<int>& players, float left, float right, unsigned seed)
+{
+    mBoss = std::make_unique<TransectBoss>(mEncounter->getArena(), players, getStage().boss, left, right, seed);
 }
 
 void StageDirector::placePlayers(float x)
@@ -37,12 +132,12 @@ void StageDirector::start(int firstStage)
     mRunCollected = 0;
     mContinuesLeft = CONTINUES;
     mEncounter->reset();
-    if (mStages.empty())
+    if (mpStages->empty())
     {
         setPhase(Phase::Complete);
         return;
     }
-    enterStage(std::clamp(firstStage, 0, (int)mStages.size() - 1), false);
+    enterStage(std::clamp(firstStage, 0, (int)mpStages->size() - 1), false);
 }
 
 float StageDirector::screenLeft(int screen) const
@@ -118,7 +213,7 @@ void StageDirector::enterStage(int stage, bool heal)
         {
             players.push_back(player);
         }
-        mBoss = std::make_unique<TransectBoss>(mEncounter->getArena(), players, getStage().boss, settings.left, settings.right, mSeed + (unsigned)stage);
+        makeBoss(players, settings.left, settings.right, mSeed + (unsigned)stage);
     }
     setPhase(Phase::Intro);
 }
@@ -481,7 +576,7 @@ void StageDirector::advance()
     {
         return;
     }
-    if (mStage + 1 < (int)mStages.size())
+    if (mStage + 1 < (int)mpStages->size())
     {
         enterStage(mStage + 1, true);
     }

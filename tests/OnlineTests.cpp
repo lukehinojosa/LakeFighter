@@ -8,11 +8,14 @@
 #include <vector>
 
 #include "combat/MoveData.h"
+#include "online/ArcadeRun.h"
 #include "online/Lobby.h"
 #include "online/MatchNet.h"
 #include "online/RollbackSession.h"
 #include "online/WireBytes.h"
+#include "stage/StageData.h"
 #include "versus/VersusMatch.h"
+#include <map>
 
 namespace
 {
@@ -106,6 +109,19 @@ namespace
             rules.lives = 2;
             std::vector<int> teams = players == 4 ? std::vector<int>{ 0, 0, 1, 1 } : std::vector<int>{ 0, 1 };
             VersusMatch match(std::vector<const CharacterData*>(players, &fighter), teams, rules);
+            connect(RollbackGameOf<VersusMatch>(match), players, locals, latencyMs, jitterMs, lossPercent);
+        }
+
+        // Any game, every machine starting from a copy of this one
+        OnlineMatch(const RollbackGame& game, int players, const std::vector<std::vector<int>>& locals, std::uint32_t latencyMs,
+                    std::uint32_t jitterMs, int lossPercent)
+        {
+            connect(game, players, locals, latencyMs, jitterMs, lossPercent);
+        }
+
+        void connect(const RollbackGame& game, int players, const std::vector<std::vector<int>>& locals, std::uint32_t latencyMs,
+                     std::uint32_t jitterMs, int lossPercent)
+        {
             machines.resize(locals.size());
             for (int index = 0; index < (int)locals.size(); ++index)
             {
@@ -113,7 +129,7 @@ namespace
                 config.players = players;
                 config.local = locals[index];
                 config.host = index == 0;
-                machines[index].pSession = std::make_unique<RollbackSession>(match, config);
+                machines[index].pSession = std::make_unique<RollbackSession>(game.clone(), config);
                 machines[index].pNet = std::make_unique<MatchNet>(*machines[index].pSession);
                 machines[index].out.latencyMs = latencyMs;
                 machines[index].out.jitterMs = jitterMs;
@@ -364,4 +380,208 @@ TEST_CASE("A guest whose copy drifted asks for a snapshot and matches again afte
         }
     }
     CHECK(compared > 2);
+}
+
+namespace
+{
+    struct ArcadeData
+    {
+        CharacterData player;
+        std::vector<StageData> stages;
+        std::map<std::string, CharacterData> enemies;
+        std::map<std::string, const CharacterData*> lookup;
+        int bossStage = -1;
+    };
+
+    const ArcadeData& arcadeData()
+    {
+        static ArcadeData data = [] {
+            ArcadeData loaded;
+            std::string root = LAKE_CONFIG_DIR;
+            REQUIRE(loadCharacterFile(root + "/characters/lampsilis.yaml", loaded.player).empty());
+            for (const std::string& file : arcadeStageFiles())
+            {
+                StageData stage;
+                REQUIRE(loadStageFile(root + "/" + file, stage).empty());
+                loaded.stages.push_back(std::move(stage));
+            }
+            auto loadEnemy = [&](const std::string& name) {
+                if (!name.empty() && loaded.enemies.find(name) == loaded.enemies.end())
+                {
+                    REQUIRE(loadCharacterFile(root + "/characters/" + name + ".yaml", loaded.enemies[name]).empty());
+                }
+            };
+            for (int index = 0; index < (int)loaded.stages.size(); ++index)
+            {
+                const StageData& stage = loaded.stages[index];
+                loadEnemy(stage.juvenile);
+                loadEnemy(stage.finale.rival);
+                for (const ScreenData& screen : stage.screens)
+                {
+                    for (const std::string& name : screen.enemies)
+                    {
+                        loadEnemy(name);
+                    }
+                }
+                if (stage.hasBoss && loaded.bossStage < 0)
+                {
+                    loaded.bossStage = index;
+                }
+            }
+            for (const auto& entry : loaded.enemies)
+            {
+                loaded.lookup[entry.first] = &entry.second;
+            }
+            return loaded;
+        }();
+        return data;
+    }
+
+    ArcadeRun makeRun(int firstStage, unsigned seed)
+    {
+        const ArcadeData& data = arcadeData();
+        return ArcadeRun({ &data.player, &data.player }, data.stages, data.lookup, firstStage, seed);
+    }
+
+    // Both players push right through the screens while mashing, so the run moves along
+    std::vector<InputFrame> arcadeInputs(int frame)
+    {
+        std::vector<InputFrame> inputs;
+        for (int player = 0; player < 2; ++player)
+        {
+            InputFrame input = scripted(frame, player);
+            if ((frame / 40 + player) % 3 != 0)
+            {
+                input.direction = 6;
+            }
+            inputs.push_back(input);
+        }
+        return inputs;
+    }
+}
+
+TEST_CASE("An arcade run copies and reloads exactly, among enemies and against the boss")
+{
+    REQUIRE(arcadeData().bossStage >= 0);
+    for (int firstStage : { 0, arcadeData().bossStage })
+    {
+        CAPTURE(firstStage);
+        ArcadeRun run = makeRun(firstStage, 5);
+        int mostSlots = 0;
+        for (int frame = 0; frame < 900; ++frame)
+        {
+            run.tick(arcadeInputs(frame));
+            mostSlots = std::max(mostSlots, run.getDirector().getEncounter().getArena().getSlotCount());
+        }
+        if (firstStage == 0)
+        {
+            CHECK(mostSlots > 2); // Enemies came and went
+        }
+        else
+        {
+            CHECK(run.getDirector().isBossStage());
+        }
+        ArcadeRun copy = run;
+        ArcadeRun loaded = makeRun(0, 99);
+        REQUIRE(loaded.loadState(run.saveState()));
+        CHECK(loaded.checksum() == run.checksum());
+        CHECK(copy.checksum() == run.checksum());
+        for (int frame = 900; frame < 1800; ++frame)
+        {
+            std::vector<InputFrame> inputs = arcadeInputs(frame);
+            run.tick(inputs);
+            copy.tick(inputs);
+            loaded.tick(inputs);
+            if (frame % 30 == 0)
+            {
+                INFO("frame " << frame);
+                REQUIRE(copy.checksum() == run.checksum());
+                REQUIRE(loaded.checksum() == run.checksum());
+            }
+        }
+        CHECK(run.getDirector().getScore() == loaded.getDirector().getScore());
+    }
+}
+
+TEST_CASE("Two players' online copies of an arcade run stay identical over a lossy connection, and recover from drifting")
+{
+    for (int firstStage : { 0, arcadeData().bossStage })
+    {
+        CAPTURE(firstStage);
+        RollbackGameOf<ArcadeRun> game(makeRun(firstStage, 21));
+        OnlineMatch online(game, 2, { { 0 }, { 1 } }, 50, 30, 10);
+        for (int frame = 0; frame < 1200; ++frame)
+        {
+            online.frame();
+        }
+        RollbackSession& host = *online.machines[0].pSession;
+        RollbackSession& guest = *online.machines[1].pSession;
+        CHECK(guest.getRollbackFrames() > 0);
+        CHECK(compareChecksums(host, guest) > 25);
+        CHECK(online.machines[1].snapshotsWanted == 0);
+
+        // A guest knocked out of line asks for the host's snapshot and plays on in step after loading it
+        ArcadeRun other = *host.getGame<ArcadeRun>();
+        for (int tick = 0; tick < 45; ++tick)
+        {
+            other.tick(arcadeInputs(tick));
+        }
+        int guestFrame = 0;
+        guest.makeSnapshot(guestFrame);
+        REQUIRE(guest.loadSnapshot(guestFrame, other.saveState()));
+        for (int frame = 0; frame < 150 && online.machines[1].snapshotsWanted == 0; ++frame)
+        {
+            online.frame();
+        }
+        REQUIRE(online.machines[1].snapshotsWanted == 1);
+        int frame = 0;
+        std::vector<std::uint8_t> snapshot = host.makeSnapshot(frame);
+        CHECK(snapshot.size() < 60000);
+        REQUIRE(guest.loadSnapshot(frame, snapshot));
+        for (int step = 0; step < 300; ++step)
+        {
+            online.frame();
+        }
+        int checked = 0;
+        for (int check = (frame / RollbackSession::CHECK_EVERY + 2) * RollbackSession::CHECK_EVERY; check <= guest.getLatestCheckedFrame();
+             check += RollbackSession::CHECK_EVERY)
+        {
+            std::uint32_t a = 0;
+            std::uint32_t b = 0;
+            if (host.getChecksum(check, a) && guest.getChecksum(check, b))
+            {
+                CHECK(a == b);
+                ++checked;
+            }
+        }
+        CHECK(checked > 3);
+    }
+}
+
+TEST_CASE("An arcade lobby takes one or two players, ignores teams, and sends its stage")
+{
+    Lobby lobby;
+    lobby.setArcade(true);
+    lobby.setStage(2, 4);
+    REQUIRE(lobby.addPlayer(0));
+    CHECK(lobby.canStart());
+    REQUIRE(lobby.addPlayer(1));
+    CHECK_FALSE(lobby.addPlayer(2));
+    lobby.setTeam(1, 0);
+    CHECK(lobby.canStart());
+    std::vector<std::uint8_t> bytes = lobby.encode();
+    std::optional<Lobby> copy = Lobby::decode(bytes.data(), bytes.size());
+    REQUIRE(copy.has_value());
+    CHECK(copy->arcade);
+    CHECK(copy->stage == 2);
+    CHECK(copy->players.size() == 2);
+
+    lobby.setArcade(false);
+    lobby.setTwoOnTwo(true);
+    REQUIRE(lobby.addPlayer(2));
+    REQUIRE(lobby.addPlayer(3));
+    lobby.setArcade(true);
+    CHECK_FALSE(lobby.canStart()); // Four players is too many for the arcade
+    lobby.setStage(9, 4);
+    CHECK(lobby.stage == 3);
 }

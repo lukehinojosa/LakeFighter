@@ -13,6 +13,7 @@
 #include "../input/PlayerInput.h"
 #include "../stage/PlayLog.h"
 #include "../stage/StageDirector.h"
+#include "../ui/ArcadeView.h"
 #include "../ui/EncounterView.h"
 #include "../ui/Menu.h"
 #include "../ui/MenuView.h"
@@ -60,16 +61,9 @@ private:
     void closeMenu();
     void openContinue();
     void openResults();
+    ArcadeViewOptions viewOptions() const;
     void drawWorld() const;
     void drawHud() const;
-    void drawDuelHud() const;
-    void drawRoundCard() const;
-    void drawRoundResult() const;
-    void drawHints() const;
-    void drawStageCard() const;
-    void drawGoArrow() const;
-    void drawTally() const;
-    void drawEnding() const;
     void drawOverlay() const;
 
     Session& mSession;

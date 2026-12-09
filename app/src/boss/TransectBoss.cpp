@@ -8,6 +8,24 @@
 
 namespace
 {
+    // A sine worked out with plain arithmetic, so every machine in an online game gets the same answer
+    float steadySin(float x)
+    {
+        const float pi = 3.14159265f;
+        float turns = std::floor(x / (2.0f * pi) + 0.5f);
+        float r = x - turns * 2.0f * pi;
+        if (r > pi / 2.0f)
+        {
+            r = pi - r;
+        }
+        else if (r < -pi / 2.0f)
+        {
+            r = -pi - r;
+        }
+        float r2 = r * r;
+        return r * (1.0f - r2 / 6.0f * (1.0f - r2 / 20.0f * (1.0f - r2 / 42.0f)));
+    }
+
     const float kHomeInset = 96.0f; // How far in from the screen edge each hand hovers
     const float kEdgeInset = 30.0f; // Smacks land at least this far inside the screen
     const float kSweepStart = 10.0f; // A grab starts this far past the edge of the screen
@@ -86,8 +104,8 @@ TransectBoss::TransectBoss(Arena& arena, int playerSlot, const BossData& data, f
 }
 
 TransectBoss::TransectBoss(Arena& arena, std::vector<int> playerSlots, const BossData& data, float left, float right, unsigned seed)
-    : mArena(arena), mPlayers(std::move(playerSlots)), mPlayerSlot(mPlayers.front()), mData(data), mLeft(left), mRight(right), mSeed(seed),
-      mRandom(seed)
+    : mpArena(&arena), mPlayers(std::move(playerSlots)), mPlayerSlot(mPlayers.front()), mData(data), mLeft(left), mRight(right), mSeed(seed),
+      mRandom(seed == 0 ? 0x6C078965u : seed)
 {
     start();
 }
@@ -97,7 +115,7 @@ void TransectBoss::retarget(float x)
     float bestGap = 1e9f;
     for (int slot : mPlayers)
     {
-        const Fighter& fighter = mArena.getFighter(slot);
+        const Fighter& fighter = mpArena->getFighter(slot);
         float gap = std::abs(fighter.getX() - x);
         if (!fighter.isDefeated() && gap < bestGap)
         {
@@ -111,7 +129,7 @@ bool TransectBoss::anyStanding() const
 {
     for (int slot : mPlayers)
     {
-        if (!mArena.getFighter(slot).isDefeated())
+        if (!mpArena->getFighter(slot).isDefeated())
         {
             return true;
         }
@@ -121,7 +139,7 @@ bool TransectBoss::anyStanding() const
 
 void TransectBoss::start()
 {
-    mRandom.seed(mSeed);
+    mRandom = mSeed == 0 ? 0x6C078965u : mSeed;
     mPhase = 1;
     mPhaseStartHealth = mData.health;
     retryPhase();
@@ -276,7 +294,7 @@ float TransectBoss::grabSpeed() const
 
 bool TransectBoss::touchesPlayer(const Rect& area) const
 {
-    const Fighter& target = mArena.getFighter(mPlayerSlot);
+    const Fighter& target = mpArena->getFighter(mPlayerSlot);
     if (target.isDefeated())
     {
         return false;
@@ -293,17 +311,30 @@ bool TransectBoss::touchesPlayer(const Rect& area) const
 
 float TransectBoss::getPlayerX() const
 {
-    return mArena.getFighter(mHeldSlot >= 0 ? mHeldSlot : mPlayerSlot).getX();
+    return mpArena->getFighter(mHeldSlot >= 0 ? mHeldSlot : mPlayerSlot).getX();
 }
 
 Fighter& TransectBoss::player()
 {
-    return mArena.getFighter(mPlayerSlot);
+    return mpArena->getFighter(mPlayerSlot);
+}
+
+std::uint32_t TransectBoss::nextRandom()
+{
+    mRandom ^= mRandom << 13;
+    mRandom ^= mRandom >> 17;
+    mRandom ^= mRandom << 5;
+    return mRandom;
+}
+
+void TransectBoss::rebind(Arena& arena)
+{
+    mpArena = &arena;
 }
 
 float TransectBoss::roll()
 {
-    return (float)(mRandom() % 10000u) / 10000.0f;
+    return (float)(nextRandom() % 10000u) / 10000.0f;
 }
 
 void TransectBoss::enter(BossHand& hand, HandState state)
@@ -319,14 +350,14 @@ float TransectBoss::clampX(float x) const
 
 bool TransectBoss::canTouchPlayer() const
 {
-    const Fighter& target = mArena.getFighter(mPlayerSlot);
+    const Fighter& target = mpArena->getFighter(mPlayerSlot);
     return !target.isDefeated() && !target.isInvulnerable() && !target.isAirborne();
 }
 
 float TransectBoss::focusX() const
 {
     // The player turns to face the nearest hand still in the fight
-    const Fighter& target = mArena.getFighter(mPlayerSlot);
+    const Fighter& target = mpArena->getFighter(mPlayerSlot);
     float best = target.getX() + (float)target.getFacing() * 100.0f;
     float bestGap = 1e9f;
     for (const BossHand& hand : mHands)
@@ -435,7 +466,7 @@ void TransectBoss::tick(const std::vector<InputFrame>& playerInputs)
         --mShake;
     }
     int holding = getHoldingHand();
-    std::vector<InputFrame> inputs(mArena.getSlotCount());
+    std::vector<InputFrame> inputs(mpArena->getSlotCount());
     InputFrame heldInput;
     for (int index = 0; index < (int)mPlayers.size(); ++index)
     {
@@ -446,13 +477,13 @@ void TransectBoss::tick(const std::vector<InputFrame>& playerInputs)
         {
             heldInput = input;
         }
-        inputs[slot] = held || mArena.getFighter(slot).isDefeated() ? InputFrame{} : input;
+        inputs[slot] = held || mpArena->getFighter(slot).isDefeated() ? InputFrame{} : input;
         mPlayerSlot = slot;
-        mArena.setFocus(slot, focusX());
+        mpArena->setFocus(slot, focusX());
     }
 
-    bool frozen = mArena.getHitstop() > 0 || mArena.getSuperFreeze() > 0;
-    mArena.tick(inputs);
+    bool frozen = mpArena->getHitstop() > 0 || mpArena->getSuperFreeze() > 0;
+    mpArena->tick(inputs);
     if (frozen)
     {
         return;
@@ -529,7 +560,7 @@ void TransectBoss::updateQuadrat()
         if (!mQuadratRolled)
         {
             int spread = std::max(1, mData.quadratEveryMax - mData.quadratEveryMin + 1);
-            mQuadratTimer = mData.quadratEveryMin + (int)(mRandom() % (unsigned)spread);
+            mQuadratTimer = mData.quadratEveryMin + (int)(nextRandom() % (unsigned)spread);
             mQuadratRolled = true;
         }
         if (--mQuadratTimer <= 0)
@@ -640,7 +671,7 @@ void TransectBoss::schedule()
     {
         int restMin = mPhase == 2 ? mData.phase2RestMin : mData.restMin;
         int restMax = mPhase == 2 ? mData.phase2RestMax : mData.restMax;
-        mRest = restMin + (int)(mRandom() % (unsigned)std::max(1, restMax - restMin + 1));
+        mRest = restMin + (int)(nextRandom() % (unsigned)std::max(1, restMax - restMin + 1));
         mRestRolled = true;
     }
     if (--mRest > 0)
@@ -702,8 +733,8 @@ void TransectBoss::updateHand(BossHand& hand)
     switch (hand.state)
     {
     case HandState::Hover:
-        approach(hand.x, hand.homeX + std::sin(bob * 0.6f) * 6.0f, 1.5f);
-        approach(hand.y, HOVER_Y + std::sin(bob) * 3.0f, 3.0f);
+        approach(hand.x, hand.homeX + steadySin(bob * 0.6f) * 6.0f, 1.5f);
+        approach(hand.y, HOVER_Y + steadySin(bob) * 3.0f, 3.0f);
         break;
 
     case HandState::SmackAim:
@@ -949,15 +980,15 @@ void TransectBoss::hitPlayer(BossHand& hand, const std::string& attack, int dama
         away = target.getX() >= hand.x ? 1 : -1;
     }
     target.receiveHit(hit, MoveKind::Special, away, false);
-    mArena.addContact(Arena::ContactEvent::Kind::Hit, damage);
-    mArena.addHitstop(kBossHitstop);
+    mpArena->addContact(Arena::ContactEvent::Kind::Hit, damage);
+    mpArena->addHitstop(kBossHitstop);
     Arena::Strike strike;
     strike.target = mPlayerSlot;
     strike.attackerName = "The Transect";
     strike.targetName = target.getData().name;
     strike.source = attack;
     strike.damage = damage;
-    mArena.addStrike(strike);
+    mpArena->addStrike(strike);
 }
 
 void TransectBoss::resolvePlayerHits()
@@ -993,14 +1024,14 @@ void TransectBoss::resolvePlayerHits()
                 damageHand(mHands[entry.first], entry.second, pMove->name);
                 hitstop = std::max(hitstop, entry.second.hitstop);
             }
-            mArena.addHitstop(hitstop);
+            mpArena->addHitstop(hitstop);
         }
     }
 
-    const int team = mArena.getTeam(mPlayerSlot);
-    for (int index = (int)mArena.getProjectiles().size() - 1; index >= 0; --index)
+    const int team = mpArena->getTeam(mPlayerSlot);
+    for (int index = (int)mpArena->getProjectiles().size() - 1; index >= 0; --index)
     {
-        const Arena::Projectile& projectile = mArena.getProjectiles()[index];
+        const Arena::Projectile& projectile = mpArena->getProjectiles()[index];
         if (projectile.team != team)
         {
             continue;
@@ -1014,13 +1045,13 @@ void TransectBoss::resolvePlayerHits()
                 HitData hit = projectile.hit;
                 int owner = projectile.owner;
                 std::string move = projectile.pMove != nullptr ? projectile.pMove->name : "projectile";
-                mArena.removeProjectile(index);
-                if (mArena.isActive(owner))
+                mpArena->removeProjectile(index);
+                if (mpArena->isActive(owner))
                 {
-                    mArena.getFighter(owner).onProjectileConnected(hit, false);
+                    mpArena->getFighter(owner).onProjectileConnected(hit, false);
                 }
                 damageHand(mHands[hand], hit, move);
-                mArena.addHitstop(hit.hitstop);
+                mpArena->addHitstop(hit.hitstop);
                 break;
             }
         }
@@ -1039,13 +1070,13 @@ void TransectBoss::damageHand(BossHand& hand, const HitData& hit, const std::str
     strike.targetName = handPartName(hand.state);
     strike.source = move;
     strike.damage = hit.damage;
-    mArena.addStrike(strike);
+    mpArena->addStrike(strike);
     mHealth = std::max(0, mHealth - hit.damage);
     hand.stagger = std::min(mData.staggerMax, hand.stagger + hit.damage);
     hand.sinceHit = 0;
     hand.hitFlash = kHitFlashFrames;
     ++mHitEvents;
-    mArena.addContact(Arena::ContactEvent::Kind::Hit, hit.damage);
+    mpArena->addContact(Arena::ContactEvent::Kind::Hit, hit.damage);
 
     if (isDefeated())
     {

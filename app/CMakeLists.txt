@@ -25,6 +25,7 @@ add_library(game_core STATIC
     src/input/TouchSurface.cpp
     src/boss/Researcher.cpp
     src/boss/TransectBoss.cpp
+    src/stage/ArcadeData.cpp
     src/stage/Encounter.cpp
     src/stage/StageData.cpp
     src/stage/PlayLog.cpp
@@ -32,6 +33,7 @@ add_library(game_core STATIC
     src/ui/Menu.cpp
     src/ui/TitleIntro.cpp
     src/versus/VersusMatch.cpp
+    src/online/ArcadeRun.cpp
     src/online/Lobby.cpp
     src/settings/PlayerSettings.cpp
     src/online/MatchNet.cpp
@@ -69,6 +71,7 @@ add_executable(app
     src/ui/InputDisplay.cpp
     src/ui/LakeBackdrop.cpp
     src/ui/DojoBackdrop.cpp
+    src/ui/ArcadeView.cpp
     src/ui/MenuView.cpp
     src/ui/PartyView.cpp
     src/ui/PixelCanvas.cpp

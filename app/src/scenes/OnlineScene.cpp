@@ -21,6 +21,8 @@ EM_JS(void, jsCopyText, (const char* text), {
 });
 #endif
 
+#include "../audio/SoundCues.h"
+#include "../ui/ArcadeView.h"
 #include "../ui/FighterView.h"
 #include "../ui/Hud.h"
 #include "../ui/LakeBackdrop.h"
@@ -105,6 +107,10 @@ namespace
 void OnlineScene::onLoad()
 {
     mLoadError = loadCharacterFile(core::Config::findFile("characters/lampsilis.yaml"), mFighter);
+    if (mArcade.load([](const std::string& file) { return core::Config::findFile(file); }).empty())
+    {
+        mRoom.setArcadeData(&mArcade);
+    }
 }
 
 void OnlineScene::onEnter()
@@ -412,7 +418,8 @@ void OnlineScene::updateSecondPlayer()
 void OnlineScene::syncLobbyChoices()
 {
     const Lobby& lobby = mRoom.getLobby();
-    mModeIndex = lobby.twoOnTwo ? 1 : 0;
+    mModeIndex = lobby.arcade ? 2 : (lobby.twoOnTwo ? 1 : 0);
+    mStageIndex = lobby.stage;
     mLivesIndex = lobby.lives - 1;
     mTimeIndex = 0;
     for (int index = 0; index < (int)std::size(Lobby::TIME_CHOICES); ++index)
@@ -439,6 +446,16 @@ void OnlineScene::applyLobbyChoices()
     if (lobby.twoOnTwo != (mModeIndex == 1))
     {
         lobby.setTwoOnTwo(mModeIndex == 1);
+        changed = true;
+    }
+    if (lobby.arcade != (mModeIndex == 2))
+    {
+        lobby.setArcade(mModeIndex == 2);
+        changed = true;
+    }
+    if (lobby.stage != mStageIndex)
+    {
+        lobby.setStage(mStageIndex, mRoom.getStageCount());
         changed = true;
     }
     if (lobby.lives != mLivesIndex + 1)
@@ -488,22 +505,39 @@ void OnlineScene::buildLobbyMenu()
                 notice(mRoom.getLobby().startProblem());
             }
         });
-        mMenu.addChoice("Mode", { "1v1", "2v2" }, &mModeIndex);
-        mMenu.addChoice("Lives", { "1", "2", "3", "4", "5", "6", "7", "8", "9" }, &mLivesIndex);
-        mMenu.addChoice("Time", std::vector<std::string>(std::begin(kTimeNames), std::end(kTimeNames)), &mTimeIndex);
-        for (int index = 0; index < (int)lobby.players.size(); ++index)
+        std::vector<std::string> modes = { "1v1", "2v2" };
+        if (mRoom.getStageCount() > 0)
         {
-            mMenu.addChoice("P" + std::to_string(index + 1) + " team", { "Left", "Right" }, &mTeamIndex[index]);
+            modes.push_back("Arcade");
         }
-        mMenu.addAction("Shuffle teams", [this]() {
-            mRoom.editLobby().randomizeTeams(std::random_device{}());
-            mRoom.lobbyChanged();
-        });
+        mMenu.addChoice("Mode", modes, &mModeIndex);
+        if (lobby.arcade)
+        {
+            std::vector<std::string> stages;
+            for (int stage = 0; stage < mRoom.getStageCount(); ++stage)
+            {
+                stages.push_back(std::to_string(stage + 1));
+            }
+            mMenu.addChoice("Start at stage", stages, &mStageIndex);
+        }
+        else
+        {
+            mMenu.addChoice("Lives", { "1", "2", "3", "4", "5", "6", "7", "8", "9" }, &mLivesIndex);
+            mMenu.addChoice("Time", std::vector<std::string>(std::begin(kTimeNames), std::end(kTimeNames)), &mTimeIndex);
+            for (int index = 0; index < (int)lobby.players.size(); ++index)
+            {
+                mMenu.addChoice("P" + std::to_string(index + 1) + " team", { "Left", "Right" }, &mTeamIndex[index]);
+            }
+            mMenu.addAction("Shuffle teams", [this]() {
+                mRoom.editLobby().randomizeTeams(std::random_device{}());
+                mRoom.lobbyChanged();
+            });
+        }
     }
     if (mRoom.getLocalCount() < Lobby::MAX_LOCAL)
     {
         mMenu.addAction("Add a player here", [this]() {
-            if ((int)mRoom.getLobby().players.size() >= Lobby::MAX_PLAYERS)
+            if ((int)mRoom.getLobby().players.size() >= mRoom.getLobby().maxPlayers())
             {
                 notice("The lobby is full");
                 return;
@@ -524,6 +558,7 @@ void OnlineScene::buildLobbyMenu()
     mMenu.select(std::clamp(selected, 0, mMenu.size() - 1));
     mBuiltPlayers = (int)lobby.players.size();
     mBuiltLocal = mRoom.getLocalCount();
+    mBuiltArcade = lobby.arcade;
 }
 
 void OnlineScene::copyCode()
@@ -603,7 +638,8 @@ void OnlineScene::updateLobby(const MenuInput& input)
     {
         return;
     }
-    if (mRebuild || mBuiltPlayers != (int)mRoom.getLobby().players.size() || mBuiltLocal != mRoom.getLocalCount())
+    if (mRebuild || mBuiltPlayers != (int)mRoom.getLobby().players.size() || mBuiltLocal != mRoom.getLocalCount() ||
+        mBuiltArcade != mRoom.getLobby().arcade)
     {
         mRebuild = false;
         buildLobbyMenu();
@@ -619,6 +655,10 @@ void OnlineScene::updateLobby(const MenuInput& input)
     handleMenuMouse(mMenu, mMenuLayout, mCanvas, mLastMouse, mInputs[0]->getTouch());
     mSounds.playMenu(mMenu);
     applyLobbyChoices();
+    if (mBuiltArcade != mRoom.getLobby().arcade)
+    {
+        buildLobbyMenu(); // Arcade has its own rows
+    }
 }
 
 void OnlineScene::openMatchMenu()
@@ -654,8 +694,55 @@ void OnlineScene::updateMatch(const MenuInput& input)
     }
 }
 
+void OnlineScene::stepArcade()
+{
+    using ArcadePhase = StageDirector::Phase;
+    ArcadePhase phase = mRoom.getArcade()->getDirector().getPhase();
+    bool inControl = phase == ArcadePhase::Fighting || phase == ArcadePhase::Moving || phase == ArcadePhase::Dueling || phase == ArcadePhase::BossFight;
+    int local = (int)mRoom.getMyPlayers().size();
+    std::vector<InputFrame> inputs((std::size_t)local);
+    for (int index = 0; index < local && index < 2; ++index)
+    {
+        mInputs[index]->sampleTick();
+        if (inControl)
+        {
+            mInputs[index]->markFighting();
+        }
+        if (!mMatchMenu)
+        {
+            inputs[index] = mInputs[index]->getCurrent(); // Presses outside the fight continue or skip the tally
+        }
+    }
+    mRoom.stepMatch(inputs);
+    ArcadeRun* pRun = mRoom.getArcadeForSounds();
+    if (pRun == nullptr)
+    {
+        return;
+    }
+    mWaitingFrames = mRoom.isWaiting() ? mWaitingFrames + 1 : 0;
+    StageDirector& director = pRun->getDirectorForSounds();
+    mPopup.tick(director.getEncounter());
+    mCues.watch(director);
+    mSounds.play(mCues.take());
+    mSounds.playMusicFor(musicMoodFor(director));
+    if (pRun->isOver())
+    {
+        ++mResultsShown;
+    }
+    else
+    {
+        mResultsShown = 0;
+    }
+}
+
 void OnlineScene::onFixedUpdate(double)
 {
+    if (mRoom.getState() == State::Match && mRoom.getArcade() != nullptr)
+    {
+        ++mMatchTicks;
+        stepArcade();
+        return;
+    }
     if (mRoom.getState() != State::Match || mRoom.getMatch() == nullptr)
     {
         return;
@@ -731,7 +818,15 @@ void OnlineScene::onUpdate(double, double)
             mMatchTicks = 0;
             mCues.reset();
             mSeenPhase = Phase::RoundIntro;
-            mSounds.play("round_start");
+            mResultsShown = 0;
+            if (mRoom.getArcade() != nullptr)
+            {
+                mPopup.reset(mRoom.getArcade()->getDirector().getEncounter());
+            }
+            else
+            {
+                mSounds.play("round_start");
+            }
             for (PlayerInput* pInput : mInputs)
             {
                 pInput->resetTicks();
@@ -876,7 +971,14 @@ void OnlineScene::drawLobby() const
     drawShadowText(mRoom.getCode(), 50, 28, kHudHighlight, 20);
     std::string lives = std::to_string(lobby.lives) + (lobby.lives == 1 ? " life" : " lives");
     std::string time = lobby.seconds == 0 ? "no time limit" : std::to_string(lobby.seconds) + " seconds";
-    drawShadowText(std::string(lobby.twoOnTwo ? "2v2" : "1v1") + "   " + lives + "   " + time, 16, 52, kHudText);
+    if (lobby.arcade)
+    {
+        drawShadowText("Arcade together, from stage " + std::to_string(lobby.stage + 1), 16, 52, kHudText);
+    }
+    else
+    {
+        drawShadowText(std::string(lobby.twoOnTwo ? "2v2" : "1v1") + "   " + lives + "   " + time, 16, 52, kHudText);
+    }
     DrawRectangle(14, 65, 174, 1, kPanelEdge);
 
     std::vector<int> mine = mRoom.getMyPlayers();
@@ -893,8 +995,15 @@ void OnlineScene::drawLobby() const
             who += mine.size() > 1 && player.local == 1 ? ", your 2nd" : ", you";
         }
         drawShadowText(who, 52, y + 1, local ? kHudHighlight : kDimText);
-        const char* team = player.team == 0 ? "LEFT" : "RIGHT";
-        drawShadowText(team, 186 - MeasureText(team, 10), y + 1, player.team == 0 ? kLeftTeam : kRightTeam);
+        if (!lobby.arcade)
+        {
+            const char* team = player.team == 0 ? "LEFT" : "RIGHT";
+            drawShadowText(team, 186 - MeasureText(team, 10), y + 1, player.team == 0 ? kLeftTeam : kRightTeam);
+        }
+    }
+    if (lobby.arcade && (int)lobby.players.size() < Lobby::MAX_ARCADE_PLAYERS)
+    {
+        drawShadowText("room for one more...", 30, 73 + (int)lobby.players.size() * 18, kDimText);
     }
     for (int index = (int)lobby.players.size(); index < lobby.neededPlayers(); ++index)
     {
@@ -932,8 +1041,47 @@ void OnlineScene::drawLobby() const
     drawShadowTextCentred(hint, PixelCanvas::HEIGHT - 14, kDimText);
 }
 
+void OnlineScene::drawArcade() const
+{
+    const StageDirector& director = mRoom.getArcade()->getDirector();
+    ArcadeViewOptions options;
+    options.ticks = mMatchTicks;
+    options.uiTick = mTick;
+    options.time = (float)getTime();
+    options.advanceLabel = "Attack";
+    options.continueHint = "Attack: continue   Throw: give up";
+    drawArcadeWorld(director, mPopup, options);
+    drawArcadeHud(director, options);
+    drawArcadePhase(director, options);
+    float ping = mRoom.getPingMs();
+    if (ping > 0.0f)
+    {
+        std::string pingText = std::to_string((int)ping) + "ms";
+        drawShadowText(pingText, PixelCanvas::WIDTH - 4 - MeasureText(pingText.c_str(), 10), 4, kDimText);
+    }
+    if (mWaitingFrames > 20)
+    {
+        drawShadowTextCentred("Waiting for the host...", 60, kHudWarning);
+    }
+    if (mRoom.getArcade()->isOver() && mResultsShown > 120)
+    {
+        drawShadowTextCentred("Back to the lobby in a moment", PixelCanvas::HEIGHT - 26, kHudText);
+    }
+    if (mMatchMenu)
+    {
+        DrawRectangle(0, 0, PixelCanvas::WIDTH, PixelCanvas::HEIGHT, Fade(Color{ 8, 4, 20, 255 }, 0.5f));
+        drawMenu(mMenu, "ONLINE ARCADE", mMenuLayout, mTick);
+        drawShadowTextCentred("The run keeps going while this is open", 50, kHudWarning);
+    }
+}
+
 void OnlineScene::drawMatch() const
 {
+    if (mRoom.getArcade() != nullptr)
+    {
+        drawArcade();
+        return;
+    }
     const VersusMatch* pMatch = mRoom.getMatch();
     if (pMatch == nullptr)
     {

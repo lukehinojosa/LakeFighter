@@ -262,6 +262,11 @@ void VersusMatch::tick(const std::vector<InputFrame>& inputs)
     }
 }
 
+bool VersusMatch::isFrozen() const
+{
+    return mPhase != Phase::Fighting || mArena.getHitstop() > 0 || mArena.getSuperFreeze() > 0;
+}
+
 std::uint32_t VersusMatch::checksum() const
 {
     state::Hasher hasher;

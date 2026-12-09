@@ -12,6 +12,8 @@
 #include "../audio/SoundCues.h"
 #include "../input/PlayerInput.h"
 #include "../online/OnlineRoom.h"
+#include "../stage/ArcadeData.h"
+#include "../ui/EncounterView.h"
 #include "../ui/Menu.h"
 #include "../ui/MenuView.h"
 #include "../ui/PixelCanvas.h"
@@ -68,6 +70,8 @@ private:
     void drawConnecting() const;
     void drawFailed() const;
     void drawMatch() const;
+    void stepArcade();
+    void drawArcade() const;
 
     Session& mSession;
     PlayerInputs& mInputs;
@@ -77,6 +81,8 @@ private:
 
     CharacterData mFighter;
     std::string mLoadError;
+    ArcadeData mArcade; // Arcade runs are offered only if this loaded
+    CollectPopup mPopup;
     OnlineRoom mRoom{ mFighter };
     OnlineRoom::State mSeenState = OnlineRoom::State::Idle;
 
@@ -94,6 +100,8 @@ private:
     int mModeIndex = 0;
     int mLivesIndex = 2;
     int mTimeIndex = 1;
+    int mStageIndex = 0;
+    bool mBuiltArcade = false;
     std::array<int, 4> mTeamIndex{};
     int mBuiltPlayers = -1;
     int mBuiltLocal = -1;

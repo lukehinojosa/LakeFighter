@@ -3,6 +3,7 @@
 #include <deque>
 #include <string>
 
+#include "../combat/StateVisit.h"
 #include "../input/InputTypes.h"
 
 class Arena;
@@ -36,6 +37,10 @@ public:
     InputFrame think(const Arena& arena, int self, bool mayAttack);
 
     const AiTier& getTier() const { return mTier; }
+
+    // For rollback snapshots; targetData is the character whose moves it may have judged, the players'
+    template<typename V>
+    void visitState(V& v, const CharacterData& targetData);
 
 private:
     enum class Plan
@@ -76,3 +81,50 @@ private:
     bool mHadTurn = false;
     bool mFirstThought = true;
 };
+
+namespace state
+{
+    // A deque's length, then each item through visit
+    template<typename V, typename T, typename F>
+    void visitDeque(V& v, std::deque<T>& items, F visit)
+    {
+        if constexpr (V::READING)
+        {
+            std::size_t size = 0;
+            v.count(size);
+            items.assign(size, T{});
+        }
+        else
+        {
+            v.count(items.size());
+        }
+        for (T& item : items)
+        {
+            visit(item);
+        }
+    }
+}
+
+template<typename V>
+void EnemyAI::visitState(V& v, const CharacterData& targetData)
+{
+    v.value(mTier);
+    v.value(mRng);
+    state::visitDeque(v, mSeen, [&v](Seen& seen) {
+        v.value(seen.x);
+        v.value(seen.airborne);
+        v.value(seen.attacking);
+        v.value(seen.crouching);
+    });
+    state::visitDeque(v, mScript, [&v](InputFrame& input) { state::visitInput(v, input); });
+    v.value(mPlan);
+    v.value(mPlanFrames);
+    v.value(mSawAttack);
+    v.value(mGuarding);
+    v.value(mGuardLow);
+    v.value(mSawJump);
+    v.value(mAntiAir);
+    v.move(mLastPunished, targetData);
+    v.value(mHadTurn);
+    v.value(mFirstThought);
+}

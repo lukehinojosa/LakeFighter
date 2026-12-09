@@ -157,6 +157,11 @@ public:
     void visitState(V& v);
     std::uint32_t checksum() const;
 
+    // Which character is in each slot, as ids from toId; reading puts fresh fighters from fromId in any slot that
+    // differs, so visitState can then fill them in. For arenas whose fighters come and go, like a stage's.
+    template<typename V, typename ToId, typename FromId>
+    void visitLayout(V& v, ToId toId, FromId fromId);
+
 private:
     struct Slot
     {
@@ -233,6 +238,38 @@ private:
     int mAttackerReady = -1;
     int mDefenderReady = -1;
 };
+
+template<typename V, typename ToId, typename FromId>
+void Arena::visitLayout(V& v, ToId toId, FromId fromId)
+{
+    std::size_t size = mSlots.size();
+    if constexpr (V::READING)
+    {
+        v.count(size);
+        mSlots.resize(size);
+    }
+    else
+    {
+        v.count(size);
+    }
+    for (Slot& slot : mSlots)
+    {
+        int id = slot.pFighter != nullptr ? toId(&slot.pFighter->getData()) : -1;
+        v.value(id);
+        if constexpr (V::READING)
+        {
+            const CharacterData* pData = fromId(id);
+            if (pData == nullptr)
+            {
+                slot.pFighter.reset();
+            }
+            else if (slot.pFighter == nullptr || &slot.pFighter->getData() != pData)
+            {
+                slot.pFighter = std::make_unique<Fighter>(*pData, 0.0f, 1);
+            }
+        }
+    }
+}
 
 template<typename V>
 void Arena::visitState(V& v)

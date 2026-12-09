@@ -1,7 +1,7 @@
 #pragma once
 
 #include <array>
-#include <random>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -162,11 +162,24 @@ public:
     void startSwipe(int hand, bool high);
     void dropQuadrat(float x);
 
+    // Points the hands at another arena with the same fighters, such as the copy in a copied stage
+    void rebind(Arena& arena);
+
+    const std::vector<int>& getPlayerSlots() const { return mPlayers; }
+    float getLeft() const { return mLeft; }
+    float getRight() const { return mRight; }
+    unsigned getSeed() const { return mSeed; }
+
+    // For rollback snapshots: everything but the boss's data, which comes from the stage
+    template<typename V>
+    void visitState(V& v);
+
 private:
     Fighter& player(); // The player the hand being worked out is after
     void retarget(float x); // To the standing player nearest this point
     bool anyStanding() const;
     float roll();
+    std::uint32_t nextRandom();
     float focusX() const;
     void enter(BossHand& hand, HandState state);
     void schedule();
@@ -189,7 +202,7 @@ private:
     bool canTouchPlayer() const;
     float clampX(float x) const;
 
-    Arena& mArena;
+    Arena* mpArena; // Never null; a pointer so a copied stage can point its copy at its own arena
     std::vector<int> mPlayers;
     int mPlayerSlot; // The current target, one of mPlayers
     int mHeldSlot = -1;
@@ -197,7 +210,7 @@ private:
     float mLeft;
     float mRight;
     unsigned mSeed;
-    std::mt19937 mRandom;
+    std::uint32_t mRandom;
 
     std::array<BossHand, HAND_COUNT> mHands;
     int mHealth = 0;
@@ -226,3 +239,76 @@ private:
     int mShake = 0;
     float mShakeStrength = 0.0f;
 };
+
+template<typename V>
+void TransectBoss::visitState(V& v)
+{
+    if constexpr (V::READING)
+    {
+        std::size_t size = 0;
+        v.count(size);
+        mPlayers.assign(size, 0);
+    }
+    else
+    {
+        v.count(mPlayers.size());
+    }
+    for (int& slot : mPlayers)
+    {
+        v.value(slot);
+    }
+    v.value(mPlayerSlot);
+    v.value(mHeldSlot);
+    v.value(mLeft);
+    v.value(mRight);
+    v.value(mSeed);
+    v.value(mRandom);
+    for (BossHand& hand : mHands)
+    {
+        v.value(hand.state);
+        v.value(hand.frames);
+        v.value(hand.side);
+        v.value(hand.x);
+        v.value(hand.y);
+        v.value(hand.homeX);
+        v.value(hand.targetX);
+        v.value(hand.sweepDirection);
+        v.value(hand.swipeHigh);
+        v.value(hand.impactDone);
+        v.value(hand.stagger);
+        v.value(hand.sinceHit);
+        v.value(hand.hitFlash);
+    }
+    v.value(mHealth);
+    v.value(mPhaseStartHealth);
+    v.value(mRest);
+    v.value(mRestRolled);
+    v.value(mLastHand);
+    v.value(mMashCount);
+    v.value(mLastDirection);
+    v.value(mHitEvents);
+    v.value(mTick);
+    v.value(mPhase);
+    v.value(mPhaseTicks);
+    v.value(mTransition);
+    v.value(mPhase2Centre);
+    v.value(mResearcherX);
+    v.value(mWade);
+    v.value(mDefeatFrames);
+    v.value(mGrabsCaught);
+    v.value(mGrabsEscaped);
+    v.value(mQuadrat.state);
+    v.value(mQuadrat.frames);
+    v.value(mQuadrat.x);
+    v.value(mQuadrat.y);
+    v.value(mQuadratTimer);
+    v.value(mQuadratRolled);
+    v.value(mClipboard.active);
+    v.value(mClipboard.landed);
+    v.value(mClipboard.x);
+    v.value(mClipboard.y);
+    v.value(mClipboard.fallSpeed);
+    v.value(mClipboard.angle);
+    v.value(mShake);
+    v.value(mShakeStrength);
+}

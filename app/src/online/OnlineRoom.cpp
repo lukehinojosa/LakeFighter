@@ -399,9 +399,15 @@ void OnlineRoom::handleMessage(int device, const std::vector<std::uint8_t>& data
     }
 }
 
+void OnlineRoom::setArcadeData(const ArcadeData* pArcade)
+{
+    mpArcade = pArcade;
+    mArcadeEnemies = pArcade != nullptr ? pArcade->enemyLookup() : std::map<std::string, const CharacterData*>{};
+}
+
 bool OnlineRoom::startMatch()
 {
-    if (!isHost() || mState != State::Lobby || !mLobby.canStart())
+    if (!isHost() || mState != State::Lobby || !mLobby.canStart() || (mLobby.arcade && getStageCount() == 0))
     {
         return false;
     }
@@ -416,15 +422,27 @@ bool OnlineRoom::startMatch()
 
 void OnlineRoom::beginMatch(const Lobby& lobby)
 {
-    std::vector<const CharacterData*> fighters(lobby.players.size(), &mFighter);
-    VersusMatch match(fighters, lobby.teams(), lobby.rules());
-    match.start();
+    std::unique_ptr<RollbackGame> pGame;
+    if (lobby.arcade && mpArcade != nullptr && !mpArcade->stages.empty())
+    {
+        std::vector<const CharacterData*> players(lobby.players.size(), &mpArcade->player);
+        int stage = std::clamp(lobby.stage, 0, (int)mpArcade->stages.size() - 1);
+        unsigned seed = 1u + 7919u * mMatchNumber; // The same on every machine
+        pGame = std::make_unique<RollbackGameOf<ArcadeRun>>(ArcadeRun(players, mpArcade->stages, mArcadeEnemies, stage, seed));
+    }
+    else
+    {
+        std::vector<const CharacterData*> fighters(lobby.players.size(), &mFighter);
+        VersusMatch match(fighters, lobby.teams(), lobby.rules());
+        match.start();
+        pGame = std::make_unique<RollbackGameOf<VersusMatch>>(match);
+    }
     RollbackSession::Config config;
     config.players = (int)lobby.players.size();
     config.local = lobby.localPlayers(mDevice);
     config.host = isHost();
     config.inputDelay = INPUT_DELAY;
-    mpSession = std::make_unique<RollbackSession>(match, config);
+    mpSession = std::make_unique<RollbackSession>(std::move(pGame), config);
     mpNet = std::make_unique<MatchNet>(*mpSession);
     if (isHost())
     {
@@ -493,14 +511,13 @@ void OnlineRoom::stepMatch(const std::vector<InputFrame>& localInputs)
             packet.insert(packet.end(), body.begin(), body.end());
             sendTo(entry.first, packet, false);
         }
-        const VersusMatch& match = session.getMatch();
-        if (match.getPhase() == VersusMatch::Phase::MatchOver && session.getConfirmedEnd() >= session.getFrame() - 1)
+        if (session.isOver() && session.getConfirmedEnd() >= session.getFrame() - 1)
         {
             if (mResultsFrom < 0)
             {
                 mResultsFrom = session.getFrame();
             }
-            if (session.getFrame() - mResultsFrom > RESULTS_FRAMES)
+            if (session.getFrame() - mResultsFrom > (getArcade() != nullptr ? ARCADE_RESULTS_FRAMES : RESULTS_FRAMES))
             {
                 returnToLobby("");
             }
