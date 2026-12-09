@@ -37,6 +37,7 @@ public:
 
     // Seconds into the ending's music, or below 0 when something else is playing
     float getEndingSeconds() const;
+    float getBackgroundSeconds() const; // Same, for the background music
 
     // Call every frame, to ease the music under jingles
     void update(float dt);

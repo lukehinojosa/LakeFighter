@@ -112,6 +112,11 @@ void SoundBank::playMusicFor(MusicMood mood)
     }
 }
 
+float SoundBank::getBackgroundSeconds() const
+{
+    return mAudio.getCurrentMusic() == mSettings.background ? mAudio.getMusicSeconds() : -1.0f;
+}
+
 float SoundBank::getEndingSeconds() const
 {
     return mAudio.getCurrentMusic() == mSettings.ending ? mAudio.getMusicSeconds() : -1.0f;

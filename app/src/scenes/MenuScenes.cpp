@@ -7,14 +7,46 @@
 
 #include "../stage/StageData.h"
 #include "../ui/LakeBackdrop.h"
+#include "../ui/TitleIntro.h"
 
 namespace
 {
     const engine::SceneTransition kFade = engine::SceneTransition::fade(0.6f);
 }
 
+void TitleScene::onLoad()
+{
+    mLogo = LoadTexture("assets/images/logo.png");
+    SetTextureFilter(mLogo, TEXTURE_FILTER_POINT);
+}
+
+void TitleScene::onUnload()
+{
+    if (mLogo.id != 0)
+    {
+        UnloadTexture(mLogo);
+        mLogo = Texture2D{};
+    }
+}
+
+float TitleScene::introSeconds() const
+{
+    if (!mIntroPlaying)
+    {
+        return TitleIntro::END;
+    }
+    float music = mSounds.getBackgroundSeconds();
+    return music >= 0.0f ? music : (float)(GetTime() - mIntroStart); // Keeps time by itself when there's no sound
+}
+
 void TitleScene::onEnter()
 {
+    if (!mIntroSeen)
+    {
+        mIntroSeen = true;
+        mIntroPlaying = true;
+        mIntroStart = GetTime();
+    }
     mLeaving = false;
     mLastMouse = GetMousePosition();
     buildMainMenu();
@@ -47,7 +79,7 @@ void TitleScene::buildStageMenu()
         }
         mStageNames.push_back(name);
     }
-    mLayout.top = 64.0f;
+    mLayout.top = 76.0f;
     mLayout.width = 136.0f;
     mMenu.clear();
     for (int index = 0; index < (int)mStageNames.size(); ++index)
@@ -61,7 +93,7 @@ void TitleScene::buildMainMenu()
 {
     int selected = mInStageMenu ? 1 : 0; // Coming back from the stage select keeps it highlighted
     mInStageMenu = false;
-    mLayout.top = 70.0f;
+    mLayout.top = 76.0f;
     mLayout.width = 112.0f;
     mMenu.clear();
     mMenu.addAction("Arcade", [this]() { startArcade(0); });
@@ -105,6 +137,16 @@ void TitleScene::onUpdate(double, double)
     ++mTick;
     MenuInput input = mInput.getMenuInput();
     input.confirm = input.confirm || mInput.menuConfirmPressed(); // Start works here too
+    if (mIntroPlaying)
+    {
+        bool skip = input.up || input.down || input.left || input.right || input.confirm || input.back || IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+        if (skip || introSeconds() >= TitleIntro::END)
+        {
+            mIntroPlaying = false;
+            mLastMouse = GetMousePosition();
+        }
+        return; // The menu waits until its card is in place
+    }
     input.back = input.back && mInStageMenu;
     if (mMenu.update(input) == Menu::Result::Back)
     {
@@ -137,16 +179,32 @@ void TitleScene::onRenderOffscreen()
     float pan = (float)std::floor(GetTime() * 30.0);
     LakeBackdrop::draw(pan, (float)GetTime());
 
-    const char* title = "LAKE FIGHTER";
-    int x = (PixelCanvas::WIDTH - MeasureText(title, 20)) / 2;
-    DrawText(title, x + 1, 33, 20, Color{ 40, 30, 60, 255 });
-    DrawText(title, x, 32, 20, Color{ 255, 240, 200, 255 });
+    TitlePose pose = TitleIntro::poseAt(introSeconds(), (float)mLogo.height);
+    if (mLogo.id != 0)
+    {
+        float width = (float)mLogo.width * pose.logoScale;
+        float height = (float)mLogo.height * pose.logoScale;
+        Rectangle place{ std::round(pose.logoCentreX - width / 2), std::round(pose.logoCentreY - height / 2), std::round(width), std::round(height) };
+        DrawTexturePro(mLogo, Rectangle{ 0, 0, (float)mLogo.width, (float)mLogo.height }, place, Vector2{}, 0.0f, WHITE);
+    }
+    else
+    {
+        const char* title = "LAKE FIGHTER";
+        int x = (PixelCanvas::WIDTH - MeasureText(title, 20)) / 2;
+        DrawText(title, x + 1, 33, 20, Color{ 40, 30, 60, 255 });
+        DrawText(title, x, 32, 20, Color{ 255, 240, 200, 255 });
+    }
 
-    drawMenu(mMenu, mInStageMenu ? "STAGE SELECT" : "MAIN MENU", mLayout, mTick);
+    if (pose.cardOffset < (float)PixelCanvas::HEIGHT)
+    {
+        MenuLayout layout = mLayout;
+        layout.top += std::round(pose.cardOffset);
+        drawMenu(mMenu, mInStageMenu ? "STAGE SELECT" : "MAIN MENU", layout, mTick);
+    }
 
     PadStyle style = mInput.getPadStyle();
     std::string hint = std::string(style == PadStyle::Keyboard ? "Arrows or WASD: move    " : "D-pad or stick: move    ") + confirmLabel(style) + ": select";
-    drawCentredLabel(hint, PixelCanvas::HEIGHT - 14, Color{ 255, 240, 214, 255 });
+    drawCentredLabel(hint, PixelCanvas::HEIGHT - 14, Fade(Color{ 255, 240, 214, 255 }, pose.hintAlpha));
     mCanvas.end();
 }
 

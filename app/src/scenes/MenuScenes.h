@@ -26,6 +26,8 @@ private:
         Stages
     };
 
+    void onLoad() override;
+    void onUnload() override;
     void onEnter() override;
     void onRenderOffscreen() override;
     void onUpdate(double frameDt, double alpha) override;
@@ -34,6 +36,7 @@ private:
     void buildMainMenu();
     void buildStageMenu();
     void startArcade(int stage);
+    float introSeconds() const;
 
     Session& mSession;
     PlayerInput& mInput;
@@ -47,4 +50,8 @@ private:
     MenuSwitch mMenuSwitch = MenuSwitch::None;
     std::vector<std::string> mStageNames; // Read from the stage files when the stage select opens
     int mTick = 0;
+    Texture2D mLogo{};
+    bool mIntroPlaying = false;
+    bool mIntroSeen = false; // Only the first visit, when the game opens, plays the intro
+    double mIntroStart = 0.0;
 };

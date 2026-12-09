@@ -24,6 +24,7 @@ add_library(game_core STATIC
     src/stage/StageData.cpp
     src/stage/StageDirector.cpp
     src/ui/Menu.cpp
+    src/ui/TitleIntro.cpp
 )
 target_include_directories(game_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(game_core PUBLIC engine)

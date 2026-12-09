@@ -27,7 +27,7 @@ namespace
 
     void drawShadowedText(const std::string& text, int x, int y, Color color)
     {
-        DrawText(text.c_str(), x + 1, y + 1, 10, kShadow);
+        DrawText(text.c_str(), x + 1, y + 1, 10, ColorAlpha(kShadow, color.a / 255.0f)); // Fades along with the text
         DrawText(text.c_str(), x, y, 10, color);
     }
 
@@ -506,7 +506,7 @@ void drawLabel(const std::string& text, int x, int y, Color color)
     walkLabel(text, [&x, y, color](const std::string& run, int symbol) {
         if (symbol >= 0)
         {
-            drawShape(kPlayStationShapes[symbol], x, y + 1, kPlayStationColors[symbol]);
+            drawShape(kPlayStationShapes[symbol], x, y + 1, ColorAlpha(kPlayStationColors[symbol], color.a / 255.0f));
             x += 8;
             return;
         }
