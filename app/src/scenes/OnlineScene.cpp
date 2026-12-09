@@ -608,14 +608,37 @@ MenuInput OnlineScene::menuInput() const
 
 bool OnlineScene::startPressed() const
 {
+    return startPresser() >= 0;
+}
+
+int OnlineScene::startPresser() const
+{
     for (int player = 0; player < std::max(1, mSession.players); ++player)
     {
         if (mInputs[player]->pressedThisFrame(Button::Start))
         {
-            return true;
+            return player;
         }
     }
-    return false;
+    return -1;
+}
+
+std::vector<CommandRow> OnlineScene::commandRows() const
+{
+    std::vector<int> mine = mRoom.getMyPlayers();
+    int slot = mMenuOwner < (int)mine.size() ? mine[mMenuOwner] : 0;
+    const PlayerInput& owner = *mInputs[std::min(mMenuOwner, 1)];
+    if (const ArcadeRun* pRun = mRoom.getArcade())
+    {
+        const Fighter& fighter = pRun->getDirector().getEncounter().getArena().getFighter(slot);
+        return buildCommandRows(mArcade.player, fighter.getCommandMoves(), owner.getBindings(), owner.getPadStyle());
+    }
+    if (const VersusMatch* pMatch = mRoom.getMatch())
+    {
+        const Fighter& fighter = pMatch->getArena().getFighter(slot);
+        return buildCommandRows(mFighter, fighter.getCommandMoves(), owner.getBindings(), owner.getPadStyle());
+    }
+    return {};
 }
 
 std::vector<std::string> OnlineScene::playerNames() const
@@ -669,12 +692,27 @@ void OnlineScene::openMatchMenu()
     mMenuLayout.top = 70.0f;
     mMenuLayout.width = 150.0f;
     mMenu.addAction("Keep playing", [this]() { mMatchMenu = false; });
+    mMenu.addAction("Command list", [this]() { mCommands.open(); });
     mMenu.addAction("Leave the lobby", [this]() { mPending = [this]() { leaveRoom(); }; });
     mSounds.play("pause");
 }
 
 void OnlineScene::updateMatch(const MenuInput& input)
 {
+    if (mMatchMenu && mCommands.isOpen())
+    {
+        if (startPressed() && !input.back)
+        {
+            mCommands.close();
+            mMatchMenu = false;
+            return;
+        }
+        if (!mCommands.update(commandRows(), input, mInputs[0]->getTouch(), mCanvas))
+        {
+            mSounds.play("menu_back");
+        }
+        return;
+    }
     if (mMatchMenu)
     {
         if (startPressed() || input.back || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
@@ -688,8 +726,11 @@ void OnlineScene::updateMatch(const MenuInput& input)
         mSounds.playMenu(mMenu);
         return;
     }
-    if (startPressed())
+    int presser = startPresser();
+    if (presser >= 0)
     {
+        mMenuOwner = presser;
+        mCommands.close();
         openMatchMenu(); // The match carries on underneath: nobody can pause an online match
     }
 }
@@ -1067,7 +1108,11 @@ void OnlineScene::drawArcade() const
     {
         drawShadowTextCentred("Back to the lobby in a moment", PixelCanvas::HEIGHT - 26, kHudText);
     }
-    if (mMatchMenu)
+    if (mMatchMenu && mCommands.isOpen())
+    {
+        mCommands.draw(mInputs[std::min(mMenuOwner, 1)]->getPadStyle());
+    }
+    else if (mMatchMenu)
     {
         DrawRectangle(0, 0, PixelCanvas::WIDTH, PixelCanvas::HEIGHT, Fade(Color{ 8, 4, 20, 255 }, 0.5f));
         drawMenu(mMenu, "ONLINE ARCADE", mMenuLayout, mTick);
@@ -1105,7 +1150,11 @@ void OnlineScene::drawMatch() const
     {
         drawShadowTextCentred("Back to the lobby in a moment", PixelCanvas::HEIGHT - 26, kHudText);
     }
-    if (mMatchMenu)
+    if (mMatchMenu && mCommands.isOpen())
+    {
+        mCommands.draw(mInputs[std::min(mMenuOwner, 1)]->getPadStyle());
+    }
+    else if (mMatchMenu)
     {
         DrawRectangle(0, 0, PixelCanvas::WIDTH, PixelCanvas::HEIGHT, Fade(Color{ 8, 4, 20, 255 }, 0.5f));
         drawMenu(mMenu, "ONLINE MATCH", mMenuLayout, mTick);

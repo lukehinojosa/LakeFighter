@@ -141,6 +141,7 @@ void SkirmishScene::openPause(const std::string& reason)
     mMenuLayout.top = 60.0f;
     mMenuLayout.width = 140.0f;
     mMenu.addAction("Resume", [this]() { closePause(); });
+    mMenu.addAction("Command list", [this]() { mCommands.open(); });
     mMenu.addAction("Restart", [this]() { restart(); });
     mMenu.addAction("Back to title", [this]() { switchTo("title", engine::SceneTransition::fade(0.6f)); });
 #ifndef __EMSCRIPTEN__
@@ -151,6 +152,7 @@ void SkirmishScene::openPause(const std::string& reason)
 void SkirmishScene::closePause()
 {
     mPaused = false;
+    mCommands.close();
     mInput.resetTicks(); // The button that closed the menu shouldn't also attack
 }
 
@@ -183,6 +185,25 @@ void SkirmishScene::onUpdate(double, double)
     if (mInput.takeGamepadLost())
     {
         openPause("Controller disconnected");
+        return;
+    }
+    if (mPaused && mCommands.isOpen())
+    {
+        const MenuInput& input = mInput.getMenuInput();
+        if (mInput.pressedThisFrame(Button::Start) && !input.back)
+        {
+            closePause();
+            return;
+        }
+        if (mEncounter)
+        {
+            const Fighter& fighter = mEncounter->getArena().getFighter(Encounter::PLAYER);
+            if (!mCommands.update(buildCommandRows(mPlayerData, fighter.getCommandMoves(), mInput.getBindings(), mInput.getPadStyle()), input,
+                                  mInput.getTouch(), mCanvas))
+            {
+                mSounds.play("menu_back");
+            }
+        }
         return;
     }
     if (mPaused)
@@ -277,6 +298,11 @@ void SkirmishScene::drawOverlay() const
         }
         drawMenu(mMenu, cleared ? "WELL DONE" : "TRY AGAIN?", mMenuLayout, mUiTick);
         drawCentredLabel(confirmLabel(style) + ": select", PixelCanvas::HEIGHT - 14, kHudText);
+        return;
+    }
+    if (mPaused && mCommands.isOpen())
+    {
+        mCommands.draw(style);
         return;
     }
     if (mPaused)

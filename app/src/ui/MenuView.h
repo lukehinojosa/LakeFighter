@@ -76,6 +76,25 @@ constexpr int COMMAND_LIST_ROWS = 12;
 int scrollCommandList(int scroll, const MenuInput& input, int rowCount);
 void drawCommandListPage(const std::vector<CommandRow>& rows, int scroll, PadStyle style);
 
+// A pause menu's command list page, opened from the menu and scrolled until Back or confirm closes it
+class CommandListPage
+{
+public:
+    void open();
+    void close() { mOpen = false; }
+    bool isOpen() const { return mOpen; }
+
+    // Takes fresh rows each frame so the buttons follow the device in hand. Returns false once the page is left.
+    bool update(std::vector<CommandRow> rows, const MenuInput& input, const TouchControls& touch, const PixelCanvas& canvas);
+    void draw(PadStyle style) const;
+
+private:
+    bool mOpen = false;
+    int mScroll = 0;
+    std::vector<CommandRow> mRows;
+    TouchScroller mTouchScroll;
+};
+
 // Text that may hold PlayStation symbol codes, which are drawn as the symbols themselves
 int measureLabel(const std::string& text);
 void drawLabel(const std::string& text, int x, int y, Color color);

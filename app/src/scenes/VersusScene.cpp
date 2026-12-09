@@ -79,14 +79,19 @@ MenuInput VersusScene::menuInput() const
 
 bool VersusScene::startPressed() const
 {
+    return startPresser() >= 0;
+}
+
+int VersusScene::startPresser() const
+{
     for (int player = 0; player < mSetup.players; ++player)
     {
         if (mInputs[player]->pressedThisFrame(Button::Start))
         {
-            return true;
+            return player;
         }
     }
-    return false;
+    return -1;
 }
 
 void VersusScene::changeSides()
@@ -105,6 +110,7 @@ void VersusScene::openPause(const char* reason)
     mMenuLayout.top = 60.0f;
     mMenuLayout.width = 140.0f;
     mMenu.addAction("Resume", [this]() { closeMenu(); });
+    mMenu.addAction("Command list", [this]() { mCommands.open(); });
     mMenu.addAction("Restart match", [this]() { restart(); });
     mMenu.addAction("Change sides", [this]() { changeSides(); });
     mMenu.addAction("Back to title", [this]() { switchTo("title", kFade); });
@@ -126,6 +132,7 @@ void VersusScene::openResults()
 void VersusScene::closeMenu()
 {
     mMenuMode = MenuMode::None;
+    mCommands.close();
     onResume(); // The button that closed the menu shouldn't also attack
 }
 
@@ -205,6 +212,26 @@ void VersusScene::onUpdate(double, double)
         openPause("Controller disconnected");
         return;
     }
+    if (mMenuMode == MenuMode::Pause && mCommands.isOpen())
+    {
+        MenuInput input = menuInput();
+        if (startPressed() && !input.back)
+        {
+            closeMenu();
+            return;
+        }
+        if (mMatch)
+        {
+            const PlayerInput& owner = *mInputs[mPausedBy];
+            const Fighter& fighter = mMatch->getArena().getFighter(mPausedBy);
+            if (!mCommands.update(buildCommandRows(mPlayerData, fighter.getCommandMoves(), owner.getBindings(), owner.getPadStyle()), input,
+                                  mInputs[0]->getTouch(), mCanvas))
+            {
+                mSounds.play("menu_back");
+            }
+        }
+        return;
+    }
     if (mMenuMode == MenuMode::Pause)
     {
         MenuInput input = menuInput();
@@ -219,8 +246,10 @@ void VersusScene::onUpdate(double, double)
         mSounds.playMenu(mMenu);
         return;
     }
-    if (startPressed())
+    int presser = startPresser();
+    if (presser >= 0)
     {
+        mPausedBy = presser;
         openPause("");
     }
 }
@@ -240,7 +269,11 @@ void VersusScene::onRenderOffscreen()
         drawShadowText("Couldn't load Lampsilis:", 8, 8, kHudWarning);
         drawShadowTextWrapped(mLoadError, 8, 22, PixelCanvas::WIDTH - 16, kHudWarning);
     }
-    if (mMenuMode == MenuMode::Pause)
+    if (mMenuMode == MenuMode::Pause && mCommands.isOpen())
+    {
+        mCommands.draw(mInputs[mPausedBy]->getPadStyle());
+    }
+    else if (mMenuMode == MenuMode::Pause)
     {
         DrawRectangle(0, 0, PixelCanvas::WIDTH, PixelCanvas::HEIGHT, Fade(Color{ 8, 4, 20, 255 }, 0.6f));
         drawMenu(mMenu, "PAUSED", mMenuLayout, mUiTick);

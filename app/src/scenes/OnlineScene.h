@@ -63,6 +63,8 @@ private:
     void notice(const std::string& text);
     MenuInput menuInput() const;
     bool startPressed() const;
+    int startPresser() const; // Which of this device's players pressed Start, or -1
+    std::vector<CommandRow> commandRows() const;
     std::vector<std::string> playerNames() const;
 
     void drawCode() const;
@@ -113,6 +115,8 @@ private:
     InputDevice mSecondDevice{ InputDevice::Kind::Gamepad, -1 };
 
     bool mMatchMenu = false;
+    CommandListPage mCommands;
+    int mMenuOwner = 0; // Which of this device's players opened the match menu
     VersusMatch::Phase mSeenPhase = VersusMatch::Phase::RoundIntro;
     long long mMatchTicks = 0;
     int mResultsShown = 0;

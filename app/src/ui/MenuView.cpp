@@ -612,6 +612,32 @@ int scrollCommandList(int scroll, const MenuInput& input, int rowCount)
     return std::clamp(scroll, 0, std::max(0, rowCount - COMMAND_LIST_ROWS));
 }
 
+void CommandListPage::open()
+{
+    mOpen = true;
+    mScroll = 0;
+    mTouchScroll.reset();
+}
+
+bool CommandListPage::update(std::vector<CommandRow> rows, const MenuInput& input, const TouchControls& touch, const PixelCanvas& canvas)
+{
+    mRows = std::move(rows);
+    if (input.back || input.confirm || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
+    {
+        mOpen = false;
+        return false;
+    }
+    int dragged = mTouchScroll.rows(touch, canvas, 12.0f);
+    mScroll = scrollCommandList(mScroll + dragged, input, (int)mRows.size());
+    return true;
+}
+
+void CommandListPage::draw(PadStyle style) const
+{
+    DrawRectangle(0, 0, PixelCanvas::WIDTH, PixelCanvas::HEIGHT, Fade(Color{ 8, 4, 20, 255 }, 0.55f));
+    drawCommandListPage(mRows, mScroll, style);
+}
+
 void drawCommandListPage(const std::vector<CommandRow>& rows, int scroll, PadStyle style)
 {
     const Color shadow{ 20, 14, 34, 255 };

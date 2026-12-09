@@ -41,6 +41,7 @@ private:
     void restart();
     MenuInput menuInput() const;
     bool startPressed() const;
+    int startPresser() const; // Who pressed Start this frame, or -1
     void openPause(const char* reason);
     void openResults();
     void closeMenu();
@@ -63,5 +64,7 @@ private:
     const char* mPauseReason = "";
     Menu mMenu;
     MenuLayout mMenuLayout;
+    CommandListPage mCommands;
+    int mPausedBy = 0; // Whose buttons the command list shows
     Vector2 mLastMouse{};
 };

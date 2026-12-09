@@ -65,6 +65,7 @@ private:
     std::string mPauseReason;
     Menu mMenu;
     MenuLayout mMenuLayout;
+    CommandListPage mCommands;
     Vector2 mLastMouse{};
     bool mShowBoxes = false;
 
