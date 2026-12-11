@@ -503,7 +503,7 @@ namespace net
             return; // The same message by another relay
         }
         mSeenOrder.push_back(key);
-        if (mSeenOrder.size() > 512)
+        if (mSeenOrder.size() > 4096)
         {
             mSeen.erase(mSeenOrder.front());
             mSeenOrder.pop_front();

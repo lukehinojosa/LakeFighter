@@ -1082,7 +1082,7 @@ void OnlineScene::drawLobby() const
     float ping = mRoom.getPingMs();
     if (ping > 0.0f)
     {
-        std::string pingText = "Ping " + std::to_string((int)ping) + "ms";
+        std::string pingText = "Ping " + std::to_string((int)ping) + "ms" + (mRoom.getHub().isRelayed() ? " (relayed)" : "");
         drawShadowText(pingText, PixelCanvas::WIDTH - 8 - MeasureText(pingText.c_str(), 10), 8, kDimText);
     }
 
@@ -1116,7 +1116,7 @@ void OnlineScene::drawArcade() const
     float ping = mRoom.getPingMs();
     if (ping > 0.0f)
     {
-        std::string pingText = std::to_string((int)ping) + "ms";
+        std::string pingText = std::to_string((int)ping) + "ms" + (mRoom.getHub().isRelayed() ? " relayed" : "");
         drawShadowText(pingText, PixelCanvas::WIDTH - 4 - MeasureText(pingText.c_str(), 10), 4, kDimText);
     }
     if (mWaitingFrames > 20)
@@ -1158,7 +1158,7 @@ void OnlineScene::drawMatch() const
     float ping = mRoom.getPingMs();
     if (ping > 0.0f)
     {
-        std::string pingText = std::to_string((int)ping) + "ms";
+        std::string pingText = std::to_string((int)ping) + "ms" + (mRoom.getHub().isRelayed() ? " relayed" : "");
         drawShadowText(pingText, PixelCanvas::WIDTH - 4 - MeasureText(pingText.c_str(), 10), PixelCanvas::HEIGHT - 12, kDimText);
     }
     if (mWaitingFrames > 20)
